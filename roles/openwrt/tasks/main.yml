@@ -1,0 +1,47 @@
+---
+# Dispatcher for the OpenWrt slices. Run subsets with `--tags`:
+#   --tags network | system | packages | wireless | dhcp | firewall
+# preflight and secrets are tagged `always` (they gate/support every slice).
+# Without --tags the whole role runs.
+#
+# Each slice has a per-host enable toggle (defaults/main.yml) so a single
+# inventory can hold a main router and a bypass router with different roles.
+
+- name: Preflight (link type, switch mode, port topology)
+  ansible.builtin.import_tasks: preflight.yml
+  tags: [always]
+  when: network_enabled | default(true) | bool
+
+- name: Ensure secrets exist in the project vault
+  ansible.builtin.import_tasks: secrets.yml
+  tags: [always]
+
+- name: Configure the network (VLAN bridge, WAN, IPv4/IPv6, per-VLAN IPs)
+  ansible.builtin.import_tasks: network.yml
+  tags: [network]
+  when: network_enabled | default(true) | bool
+
+- name: Configure the system (hostname, timezone, NTP, dropbear, LuCI theme)
+  ansible.builtin.import_tasks: system.yml
+  tags: [system]
+  when: system_enabled | default(true) | bool
+
+- name: Install packages (wpad, SQM, AdGuard Home, momo, NetBird)
+  ansible.builtin.import_tasks: packages.yml
+  tags: [packages]
+  when: packages_enabled | default(true) | bool
+
+- name: Configure wireless (radios, regulatory domain, SSIDs, roaming)
+  ansible.builtin.import_tasks: wireless.yml
+  tags: [wireless]
+  when: wireless_enabled | default(true) | bool
+
+- name: Configure DHCP and DNS (per-zone dnsmasq instances)
+  ansible.builtin.import_tasks: dhcp.yml
+  tags: [dhcp]
+  when: dhcp_enabled | default(true) | bool
+
+- name: Configure the firewall (zones, forwarding, rules)
+  ansible.builtin.import_tasks: firewall.yml
+  tags: [firewall]
+  when: firewall_enabled | default(true) | bool

@@ -1,0 +1,125 @@
+# openwrt-iac
+
+Infrastructure-as-Code for one or more OpenWrt devices (e.g. a main router, a
+bypass router and a pure AP) from a single inventory. It is a direct Ansible
+port of the original interactive provisioning shell script and configures:
+
+- **network** — VLAN-aware `br-lan` bridge, 802.1Q VLANs, a parameterized WAN
+  (`pppoe`/`dhcp`/`static`/`none`), optional DHCPv6 WAN6 with prefix delegation,
+  per-VLAN static IPv4/IPv6 and packet steering; `network_mode: ap` bridges the
+  uplink into `br-lan` for a pure access point;
+- **system** — hostname, timezone, NTP sync, key-only dropbear, LuCI theme;
+- **packages** — apk mirror, `wpad-mbedtls`, SQM (cake), AdGuard Home, momo and
+  NetBird;
+- **wireless** — regulatory domain, per-band txpower, multi-SSID APs with
+  802.11r/k/v roaming and client isolation;
+- **dhcp/dns** — one dnsmasq instance per zone, per-zone DHCP, cross-zone name
+  resolution, AdGuard Home as the upstream resolver;
+- **firewall** — hardened defaults, per-zone policies, forwarding matrix and
+  explicit WAN/ADMIN/KID/GUEST/PROD/DEV/IOT rules (permissive LAN-only in AP
+  mode).
+
+OpenWrt images ship no Python, so the role talks to the device with
+`ansible.builtin.script` / `ansible.builtin.raw` only (see `AGENTS.md`).
+
+## Requirements
+
+- Ansible core >= 2.16 on the control node, plus `sshpass` for password logins.
+- Each OpenWrt device reachable over **Ethernet** (the preflight refuses a Wi-Fi
+  session) with at least two Ethernet ports and DSA (or plain-NIC) switching.
+
+## Quick start
+
+```sh
+# 1. Generate the vault password (outside the repo; idempotent).
+make ans-vault-init
+
+# 2. Create the local operator files from the committed examples.
+cp inventory/hosts.yml.example inventory/hosts.yml
+cp inventory/group_vars/openwrt/vars.yml.example \
+   inventory/group_vars/openwrt/vars.yml
+cp inventory/group_vars/openwrt/vault.yml.example \
+   inventory/group_vars/openwrt/vault.yml
+
+# 3. Fill in hosts.yml, the operator knobs in vars.yml, then edit the vault and
+#    set vault_root_pass / vault_pppoe_username / vault_pppoe_password (and
+#    vault_netbird_setup_key when NetBird is enabled).
+make ans-vault-edit
+
+# 4. Configure the device(s).
+make ans-openwrt
+
+# 5. (Optional) target a single device.
+make ans-openwrt ANS_LIMIT=openwrt-bypass
+```
+
+The Wi-Fi keys are generated automatically on the first run and printed once;
+they are then stored in the encrypted vault and never rotated. Set them in the
+vault beforehand to choose your own values.
+
+## Multiple devices (main + bypass + AP)
+
+One inventory can hold several devices. Shared settings live in
+`inventory/group_vars/openwrt/vars.yml`; only per-device differences go in
+`inventory/host_vars/<host>/main.yml`:
+
+| Setting | Main router | Bypass router | Pure AP |
+| --- | --- | --- | --- |
+| `network_mode` | `router` | `router` | `ap` |
+| `network_wan_proto` | `pppoe` | `dhcp` (or `static`) | forced `none` |
+| `network_vlans` | `192.168.x.1` | own subnets | `192.168.x.2` (same VLANs) |
+| `network_wan6_enabled` | `true` | `false` | `false` |
+| `dhcp_enabled` | `true` | `false` | `false` |
+| `firewall_enabled` | `true` | `true` | `true` (permissive, LAN-only) |
+| `secrets_per_host` | `false` | `true` (distinct keys) | `false` (roaming) |
+| Router-only extras | SQM/AdGuard/momo/NetBird | as needed | all off |
+
+Each slice has an enable toggle (`network_enabled`, `system_enabled`,
+`packages_enabled`, `wireless_enabled`, `dhcp_enabled`, `firewall_enabled`) that
+can be overridden per host. Ready templates:
+`inventory/host_vars/example/` (main), `inventory/host_vars/example-bypass/`
+(bypass) and `inventory/host_vars/example-ap/` (pure AP). When
+`secrets_per_host: true`, that device's auto-generated secrets are written to
+`host_vars/<host>/vault.yml` instead of the shared group vault; leave it `false`
+for an AP so it inherits the main router's Wi-Fi keys and clients roam.
+
+## Layout
+
+```
+.
+├── ansible.cfg
+├── .ansible-lint / .yamllint / requirements.yml
+├── inventory/
+│   ├── hosts.yml.example                 # device(s) (real hosts.yml is gitignored)
+│   ├── group_vars/openwrt/{vars,vault}.yml.example
+│   ├── host_vars/example/                # main-router overrides
+│   ├── host_vars/example-bypass/         # bypass-router overrides
+│   └── host_vars/example-ap/             # pure-AP overrides
+├── playbooks/openwrt.yml                 # connection probe + role
+└── roles/openwrt/
+    ├── defaults/main.yml                 # fallbacks for the operator knobs
+    ├── vars/main.yml                     # vault_* -> de-prefixed secret bridge
+    ├── tasks/{main,preflight,secrets,ensure_secrets,network,system,packages,wireless,dhcp,firewall}.yml
+    └── files/*.sh                        # target-side scripts (run via `script`)
+```
+
+## Secrets
+
+Sensitive values live only in the encrypted vault, under `vault_`-prefixed keys.
+Task files reference the de-prefixed name (e.g. `{{ pppoe_password }}`); the
+mapping is the single `roles/openwrt/vars/main.yml` bridge. The `ensure_secrets`
+slice is reused from `proxmox-iac`. The vault password stays outside the repo at
+`~/.config/projects/openwrt-iac/vault_pass` (created by `make ans-vault-init`).
+
+## Make targets
+
+| Target | Purpose |
+| --- | --- |
+| `make ans-vault-init` | Generate the vault password (idempotent) |
+| `make ans-vault-edit` | Edit the project vault (`FILE=` to override) |
+| `make ans-vault-view` | View the project vault (read-only) |
+| `make ans-syntax` | Ansible syntax check |
+| `make ans-lint` | Syntax check + ansible-lint + yamllint |
+| `make ans-openwrt` | Configure the device(s); `ANS_LIMIT=<host>` targets one |
+| `make deploy-all` | Alias for `make ans-openwrt` |
+| `make clean` | Remove caches/collections |

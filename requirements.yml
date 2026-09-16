@@ -1,0 +1,9 @@
+---
+# The OpenWrt role deliberately uses only ansible-core builtins (raw/script) plus
+# control-node-side helpers, so collections are optional. They are declared here
+# to keep the control-node setup aligned with the sibling proxmox-iac project.
+collections:
+  - name: community.general
+    version: ">=9.0.0,<11.0.0"
+  - name: ansible.posix
+    version: ">=1.5.0,<2.0.0"

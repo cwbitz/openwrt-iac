@@ -1,0 +1,45 @@
+---
+# Wireless slice: radios (country/txpower/cell-density), multi-SSID APs per
+# VLAN with 802.11r/k/v roaming on LAN/KID, and the bundled autotuning helper.
+
+- name: Configure wireless (radios, SSIDs, roaming)
+  ansible.builtin.script: wireless.sh
+  environment:
+    OWRT_WIFI_COUNTRY: "{{ wifi_country }}"
+    OWRT_WIFI_SSID_BASENAME: "{{ wifi_ssid_basename }}"
+    OWRT_WIFI_IOT_2G_ONLY: "{{ wifi_iot_2g_only | bool | lower }}"
+    OWRT_WIFI_TXPOWER_2G: "{{ wifi_txpower_2g }}"
+    OWRT_WIFI_TXPOWER_5G: "{{ wifi_txpower_5g }}"
+    OWRT_WIFI_TXPOWER_6G: "{{ wifi_txpower_6g }}"
+    OWRT_WIFI_ENCRYPTION: "{{ wifi_encryption }}"
+    OWRT_WIFI_LAN_KEY: "{{ wifi_lan_key }}"
+    OWRT_WIFI_KID_KEY: "{{ wifi_kid_key }}"
+    OWRT_WIFI_GUEST_KEY: "{{ wifi_guest_key }}"
+    OWRT_WIFI_IOT_KEY: "{{ wifi_iot_key }}"
+    OWRT_TIMEZONE_CODE: "{{ timezone_code }}"
+    OWRT_VLANS: >-
+      {% for name, vlan in network_vlans.items() -%}
+      {{ name }}:{{ vlan.id }}:{{ vlan.ipv4 }}:{{ 1 if vlan.ipv6 else 0 }}{{ ' ' if not loop.last }}
+      {%- endfor %}
+  register: openwrt_wireless
+  changed_when: "'__CHANGED__' in openwrt_wireless.stdout"
+  no_log: true
+  # noqa: command-instead-of-shell (script module is required; no target Python)
+
+- name: Deploy wifi-autotune.sh
+  ansible.builtin.raw: |
+    set -eu
+    dest={{ openwrt_script_dir }}/wifi-autotune.sh
+    mkdir -p {{ openwrt_script_dir }}
+    tmp="$(mktemp)"
+    printf '%s' '{{ lookup('file', role_path + '/files/wifi-autotune.sh') | b64encode }}' | base64 -d > "$tmp"
+    if [ -f "$dest" ] && cmp -s "$tmp" "$dest"; then
+      echo "__OK__"
+    else
+      install -m 0755 "$tmp" "$dest"
+      echo "__CHANGED__"
+    fi
+    rm -f "$tmp"
+    ln -sf "$dest" /usr/bin/wifi-autotune.sh
+  register: openwrt_wifi_autotune_script
+  changed_when: "'__CHANGED__' in openwrt_wifi_autotune_script.stdout"

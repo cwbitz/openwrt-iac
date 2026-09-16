@@ -1,0 +1,12 @@
+---
+# Firewall slice: hardened defaults, per-zone policies, the zone forwarding
+# matrix and the explicit WAN/ADMIN/KID/GUEST/PROD/DEV/IOT rules.
+
+- name: Configure the firewall (zones, forwarding, rules)
+  ansible.builtin.script: firewall.sh
+  environment:
+    OWRT_MODE: "{{ (openwrt_preflight | default({})).mode | default(network_mode) }}"
+    OWRT_IOT_HA_DEST_IP: "{{ firewall_iot_ha_dest_ip }}"
+  register: openwrt_firewall
+  changed_when: "'__CHANGED__' in openwrt_firewall.stdout"
+  # noqa: command-instead-of-shell (script module is required; no target Python)

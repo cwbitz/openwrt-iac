@@ -1,0 +1,15 @@
+---
+# Example per-host OpenWrt vault. Copy to host_vars/<host>/vault.yml and
+# edit/encrypt it (the real vault.yml is gitignored):
+#   cp vault.yml.example <host>/vault.yml
+#   make ans-vault-edit FILE=inventory/host_vars/<host>/vault.yml
+#
+# Per-host vault keys OVERRIDE the group vault (inventory/group_vars/openwrt/
+# vault.yml) for that host, and share the same mandatory `vault_` prefix. Use a
+# per-host vault when a device needs distinct PPPoE credentials or Wi-Fi keys.
+# Leave this file out entirely to use the group vault.
+#
+# Example (uncomment and fill in as needed):
+# vault_root_pass: ""
+# vault_pppoe_username: ""
+# vault_pppoe_password: ""

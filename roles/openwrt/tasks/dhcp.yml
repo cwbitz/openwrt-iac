@@ -1,0 +1,17 @@
+---
+# DHCP/DNS slice: one dnsmasq instance per zone, per-zone DHCP servers, cross-zone
+# name resolution and AdGuard Home as the upstream resolver.
+
+- name: Configure DHCP and DNS (per-zone dnsmasq instances)
+  ansible.builtin.script: dhcp.sh
+  environment:
+    OWRT_VLANS: >-
+      {% for name, vlan in network_vlans.items() -%}
+      {{ name }}:{{ vlan.id }}:{{ vlan.ipv4 }}:{{ 1 if vlan.ipv6 else 0 }}{{ ' ' if not loop.last }}
+      {%- endfor %}
+    OWRT_DNSMASQ_PORT: "{{ network_dnsmasq_port }}"
+    OWRT_UPSTREAM_PORT: "{{ network_upstream_port }}"
+    OWRT_DOMAIN_SUFFIX: "{{ network_domain_suffix }}"
+  register: openwrt_dhcp
+  changed_when: "'__CHANGED__' in openwrt_dhcp.stdout"
+  # noqa: command-instead-of-shell (script module is required; no target Python)

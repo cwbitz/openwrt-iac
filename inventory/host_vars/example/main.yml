@@ -1,0 +1,57 @@
+---
+# Per-host overrides for the MAIN router: copy to
+# inventory/host_vars/<main-host>/main.yml, e.g. host_vars/openwrt-main/.
+#
+# The main router is the internet edge: with `network_mode: router` it terminates
+# a PPPoE WAN and routes/NATs every VLAN to the internet, and it is the only
+# DHCP/DNS server. All other devices (bypass, AP) sit behind it.
+#
+# Suggested configuration (see the rationale below):
+#   * network_mode: router            -> route/NAT and terminate the WAN
+#   * network_wan_proto: pppoe        -> dial the ISP
+#   * network_vlans: 192.168.x.1         -> the main router owns the .1 addresses
+#   * dhcp_enabled: true              -> serve DHCP/DNS on every VLAN
+#   * firewall_enabled: true          -> full zone/forwarding firewall
+#   * same SSID basename + Wi-Fi keys -> shared with the AP so clients roam
+#   * sqm/adguard/momo/netbird on     -> router services run here
+#
+# PPPoE credentials live in the vault (vault_pppoe_username /
+# vault_pppoe_password, see vault.yml.example); they are REQUIRED because this
+# device sets network_wan_proto: pppoe.
+
+hostname: OpenWrt
+network_mode: router
+network_wan_proto: pppoe # the main router dials the ISP
+network_wan6_enabled: true
+network_require_wan: true
+network_require_ipv6: true
+# network_lan_ports: "wan lan1 lan2 lan3"   # uncomment to pin the WAN/LAN ports
+
+# The main router owns the VLAN plan; these match the group defaults in
+# inventory/group_vars/openwrt/vars.yml (shown here for clarity).
+network_vlans:
+  admin: { id: 5, ipv4: 192.168.5.1, ipv6: false }
+  lan: { id: 10, ipv4: 192.168.10.1, ipv6: true }
+  kid: { id: 20, ipv4: 192.168.20.1, ipv6: false }
+  guest: { id: 30, ipv4: 192.168.30.1, ipv6: false }
+  prod: { id: 40, ipv4: 192.168.40.1, ipv6: true }
+  dev: { id: 50, ipv4: 192.168.50.1, ipv6: true }
+  iot: { id: 60, ipv4: 192.168.60.1, ipv6: false }
+
+# The main router is the only DHCP/DNS server.
+dhcp_enabled: true
+# Full zone/forwarding firewall (router mode).
+firewall_enabled: true
+wireless_enabled: true
+system_enabled: true
+packages_enabled: true # needed for wpad-mbedtls (Wi-Fi)
+
+# Router services run on the main router.
+sqm_enabled: true
+install_adguardhome: true
+install_momo: true
+install_netbird: true
+
+# Share the group vault so the AP can inherit the same Wi-Fi keys (seamless
+# roaming). Set true only if this router must have a distinct SSID/key set.
+secrets_per_host: false

@@ -1,0 +1,29 @@
+---
+# Detect the SSH link type, the switch mode (DSA / none) and the WAN/LAN port
+# topology. Fails early on unsupported devices (single-arm, legacy swconfig,
+# Wi-Fi session) so later slices never touch the network on a bad link.
+
+- name: "Preflight: detect link type, switch mode and port topology"
+  ansible.builtin.script: preflight.sh
+  environment:
+    OWRT_MODE: "{{ network_mode }}"
+    OWRT_WAN_DEVICE: "{{ network_wan_device }}"
+    OWRT_LAN_PORTS: "{{ network_lan_ports }}"
+  register: openwrt_preflight_raw
+  changed_when: false
+  # noqa: command-instead-of-shell (script module is required; no target Python)
+
+- name: "Preflight: parse the detected topology"
+  ansible.builtin.set_fact:
+    openwrt_preflight: "{{ dict(openwrt_preflight_raw.stdout_lines | map('split', '=', 1) | list) }}"
+
+- name: "Preflight: report the detected topology"
+  ansible.builtin.debug:
+    msg:
+      mode: "{{ openwrt_preflight.mode }}"
+      switch_mode: "{{ openwrt_preflight.switch_mode }}"
+      wan_device: "{{ openwrt_preflight.wan_device }}"
+      lan_ports: "{{ openwrt_preflight.lan_ports }}"
+      trunk_port: "{{ openwrt_preflight.trunk_port }}"
+      lan_access_port: "{{ openwrt_preflight.lan_access_port | default('') }}"
+      blackhole_ports: "{{ openwrt_preflight.blackhole_ports | default('') }}"

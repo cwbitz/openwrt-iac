@@ -1,0 +1,17 @@
+---
+# Example per-host vault for the PURE AP. This file is OPTIONAL: the AP example
+# keeps `secrets_per_host: false`, so it shares the group vault (and therefore
+# the main router's Wi-Fi keys, which is what makes roaming work).
+#
+# Copy it to inventory/host_vars/<ap-host>/vault.yml only if this device needs
+# its own operator-set secrets (e.g. a different root password for the probe, or
+# its own NetBird key when install_netbird is enabled):
+#   cp vault.yml.example <ap-host>/vault.yml
+#   make ans-vault-edit FILE=inventory/host_vars/<ap-host>/vault.yml
+#
+# Every key is `vault_`-prefixed; the role exposes de-prefixed names to task
+# files. The real vault.yml is gitignored; only this *.example is committed.
+
+# --- Operator-set values -----------------------------------------------------
+# Root password for the connection probe (empty when an SSH key is used).
+vault_root_pass: ""

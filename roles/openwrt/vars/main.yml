@@ -1,0 +1,26 @@
+---
+# Secret bridge: the vault stores every sensitive value under a `vault_`-prefixed
+# key; the role exposes each one under a de-prefixed name so task files only ever
+# reference the de-prefixed placeholder (e.g. {{ pppoe_password }}). The vault
+# itself is loaded automatically by Ansible (group_vars host_vars) and refreshed
+# at runtime by the ensure_secrets slice after auto-generation.
+#
+# Per-host vaults (host_vars/<host>/vault.yml) override the group vault, so the
+# same de-prefixed names work for both.
+
+# --- Connection --------------------------------------------------------------
+root_pass: "{{ vault_root_pass | default('') }}"
+
+# --- WAN PPPoE ---------------------------------------------------------------
+pppoe_username: "{{ vault_pppoe_username | default('') }}"
+pppoe_password: "{{ vault_pppoe_password | default('') }}"
+
+# --- Wireless ----------------------------------------------------------------
+wifi_lan_key: "{{ vault_wifi_lan_key | default('') }}"
+wifi_kid_key: "{{ vault_wifi_kid_key | default('') }}"
+wifi_guest_key: "{{ vault_wifi_guest_key | default('') }}"
+wifi_iot_key: "{{ vault_wifi_iot_key | default('') }}"
+
+# --- NetBird -----------------------------------------------------------------
+netbird_management_url: "{{ vault_netbird_management_url | default('') }}"
+netbird_setup_key: "{{ vault_netbird_setup_key | default('') }}"

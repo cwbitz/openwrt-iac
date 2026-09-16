@@ -1,0 +1,25 @@
+---
+# Static inventory: the OpenWrt device(s). This file is local-only (gitignored);
+# copy it to `hosts.yml`, replace the host names/IPs below, and add a matching
+# `host_vars/<host>/main.yml` for every device that differs from the group
+# defaults. Ready-made templates:
+#   host_vars/example/         main router  (PPPoE WAN, DHCP/DNS)
+#   host_vars/example-bypass/  bypass router (DHCP WAN, no DHCP server)
+#   host_vars/example-ap/      pure AP (uplink bridged into br-lan, no WAN)
+#
+# The connection user is NOT set here: OpenWrt is reached as root, either with
+# the password in the vault (vault_root_pass) or with an SSH key held by the
+# running ssh-agent. The playbook probe selects the working credential per host.
+all:
+  children:
+    openwrt:
+      hosts:
+        # Main router: owns the internet uplink and serves DHCP/DNS.
+        openwrt-main:
+          ansible_host: 192.0.2.1 # TODO: your main router management IP
+        # Bypass router: DHCP/static uplink behind the main router.
+        openwrt-bypass:
+          ansible_host: 192.0.2.2 # TODO: your bypass router management IP
+        # Pure AP: bridged access point extending the main router's VLANs.
+        openwrt-ap:
+          ansible_host: 192.0.2.3 # TODO: your AP management IP

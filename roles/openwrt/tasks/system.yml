@@ -1,0 +1,14 @@
+---
+# System slice: hostname, timezone, NTP sync, dropbear (key-only) and LuCI theme.
+
+- name: Configure the system (hostname, timezone, NTP, dropbear, LuCI theme)
+  ansible.builtin.script: system.sh
+  environment:
+    OWRT_HOSTNAME: "{{ hostname }}"
+    OWRT_TIMEZONE: "{{ timezone }}"
+    OWRT_TIMEZONE_CODE: "{{ timezone_code }}"
+    OWRT_NTP_SERVERS: "{{ ntp_servers | join(' ') }}"
+    OWRT_LUCI_MEDIAURLBASE: "{{ luci_mediaurlbase | default('/luci-static/bootstrap-dark') }}"
+  register: openwrt_system
+  changed_when: "'__CHANGED__' in openwrt_system.stdout"
+  # noqa: command-instead-of-shell (script module is required; no target Python)

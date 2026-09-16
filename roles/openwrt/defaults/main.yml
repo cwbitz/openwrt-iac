@@ -1,0 +1,110 @@
+---
+# OpenWrt role internal defaults / fallback values. The operator entry point is
+# inventory/group_vars/openwrt/vars.yml (template vars.yml.example); the values
+# below mirror that template so the role still runs when a knob is absent.
+# Internal path bases are derived from playbook_dir (no '..' segments, which the
+# ensure_secrets path-safety guard rejects).
+
+project_ansible_dir: "{{ playbook_dir | dirname }}"
+# The repo root IS the Ansible project root (no nested ansible/ layer).
+project_root: "{{ project_ansible_dir }}"
+# Internal: the group vault on the controller, used by the reusable
+# ensure_secrets task for the auto-generated secrets.
+group_vault_file: "{{ project_ansible_dir }}/inventory/group_vars/openwrt/vault.yml"
+# Internal: per-host vault, used when secrets_per_host is true (distinct
+# Wi-Fi keys per device).
+host_vault_file: "{{ project_ansible_dir }}/inventory/host_vars/{{ inventory_hostname }}/vault.yml"
+# Internal: where the role deploys the bundled maintenance scripts.
+openwrt_script_dir: /etc/scripts
+
+# --- Slice toggles (per-host overridable) -------------------------------------
+# A bypass router typically sets network_wan_proto: dhcp (not pppoe) and
+# disables dhcp_enabled (the main router serves DHCP); a pure AP sets
+# network_mode: ap and disables dhcp_enabled.
+network_enabled: true
+system_enabled: true
+packages_enabled: true
+wireless_enabled: true
+dhcp_enabled: true
+firewall_enabled: true
+
+# --- System ------------------------------------------------------------------
+hostname: OpenWrt
+timezone: Asia/Shanghai
+timezone_code: CST-8
+ntp_servers:
+  - ntp.aliyun.com
+  - time1.cloud.tencent.com
+luci_mediaurlbase: /luci-static/bootstrap-dark
+
+# --- Network -----------------------------------------------------------------
+# Device role: router (default) routes/NATs and terminates the WAN; ap is a pure
+# L2 access point (uplink bridged into br-lan, no WAN interface).
+network_mode: router
+network_vlans:
+  admin: { id: 5, ipv4: 192.168.5.1, ipv6: false }
+  lan: { id: 10, ipv4: 192.168.10.1, ipv6: true }
+  kid: { id: 20, ipv4: 192.168.20.1, ipv6: false }
+  guest: { id: 30, ipv4: 192.168.30.1, ipv6: false }
+  prod: { id: 40, ipv4: 192.168.40.1, ipv6: true }
+  dev: { id: 50, ipv4: 192.168.50.1, ipv6: true }
+  iot: { id: 60, ipv4: 192.168.60.1, ipv6: false }
+network_netmask: 255.255.255.0
+network_blackhole_vlan: 666
+network_wan6_prefix_length: 62
+network_steering_ram_percent: 1
+network_dnsmasq_port: 54
+network_upstream_port: 1053
+network_domain_suffix: home.arpa
+network_wan_device: ""
+network_lan_ports: ""
+# WAN uplink type: pppoe (main router) | dhcp | static | none (bypass / leaf).
+network_wan_proto: pppoe
+# Static-WAN parameters (network_wan_proto: static only).
+network_wan_ipaddr: ""
+network_wan_netmask: 255.255.255.0
+network_wan_gateway: ""
+network_wan_dns: []
+# WAN6 (DHCPv6 + PD) is created for pppoe/dhcp WANs; set false to skip it.
+network_wan6_enabled: true
+# Fail the slice when the uplink does not come up (set false to warn only).
+network_require_wan: true
+network_require_ipv6: true
+
+# --- Secrets -----------------------------------------------------------------
+# false (default): auto-generated secrets live in the shared group vault.
+# true: each device gets its own vault (host_vars/<host>/vault.yml), so the
+# Wi-Fi keys differ per device.
+secrets_per_host: false
+
+# --- Wireless ----------------------------------------------------------------
+wifi_country: CN
+wifi_ssid_basename: MyWifi
+wifi_iot_2g_only: true
+wifi_txpower_2g: 16
+wifi_txpower_5g: 19
+wifi_txpower_6g: 20
+# Internal: WPA3-transition encryption for every SSID.
+wifi_encryption: sae-mixed
+
+# --- SQM ---------------------------------------------------------------------
+sqm_enabled: true
+sqm_speedtest_download_mbps: []
+sqm_speedtest_upload_mbps: []
+sqm_shaping_factor: 0.95
+sqm_link_type: ftth
+sqm_isp_vlan: single
+sqm_overhead_override: ""
+
+# --- Packages ----------------------------------------------------------------
+openwrt_package_mirror: https://mirrors.ustc.edu.cn/openwrt
+install_wpad_mbedtls: true
+install_adguardhome: true
+install_momo: true
+install_netbird: true
+# Opt-in: run the bundled netbird-update.sh right after install (needs GitHub
+# access; skipped by default to keep provisioning offline-friendly).
+netbird_update_enabled: false
+
+# --- Firewall ----------------------------------------------------------------
+firewall_iot_ha_dest_ip: 192.168.10.252

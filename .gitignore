@@ -1,0 +1,51 @@
+# ===== Ansible =====
+# hosts.yml is local-only (contains your real router IPs); hosts.yml.example is
+# the committed template.
+inventory/hosts.yml
+# group_vars/openwrt/vars.yml is the local-only operator entry point; only the
+# *.example template next to it is committed.
+inventory/group_vars/**/vars.yml
+collections/
+.cache/
+.ansible/
+*.retry
+*.log
+
+# Everything under host_vars/ is local-only, EXCEPT the example folders.
+inventory/host_vars/*
+!inventory/host_vars/example/
+!inventory/host_vars/example-bypass/
+!inventory/host_vars/example-ap/
+
+# ===== Secrets / keys =====
+*.pem
+id_rsa
+id_rsa.*
+id_ed25519
+id_ed25519.*
+*.key
+*.p12
+*.pfx
+.env
+.env.*
+# All vault*.yml files stay OUT of the repo (secrets are local-only); only the
+# *.example templates are committed.
+**/*vault*.yml
+!**/*.example
+
+# ===== Python / tooling =====
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ===== OS / editor =====
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.idea/
+.vscode/
