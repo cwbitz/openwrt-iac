@@ -4,8 +4,7 @@
 # the main router's Wi-Fi keys, which is what makes roaming work).
 #
 # Copy it to inventory/host_vars/<ap-host>/vault.yml only if this device needs
-# its own operator-set secrets (e.g. a different root password for the probe, or
-# its own NetBird key when install_netbird is enabled):
+# its own operator-set secrets (e.g. a different root password for the probe):
 #   cp vault.yml.example <ap-host>/vault.yml
 #   make ans-vault-edit FILE=inventory/host_vars/<ap-host>/vault.yml
 #
@@ -15,3 +14,5 @@
 # --- Operator-set values -----------------------------------------------------
 # Root password for the connection probe (empty when an SSH key is used).
 vault_root_pass: ""
+# Root SSH public key installed into /etc/dropbear/authorized_keys.
+vault_root_ssh_pubkey: ""

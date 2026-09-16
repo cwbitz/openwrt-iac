@@ -21,7 +21,7 @@ vlan_id_of() {
 }
 
 vlan_index_of() {
-    if [ "$1" -eq 5 ]; then echo 0; else echo $(( $1 / 10 )); fi
+    echo $(( $1 / 10 ))
 }
 
 key_of() {
@@ -45,6 +45,7 @@ all_radios="$(echo $all_radios)"
 
 if [ -z "$all_radios" ]; then
     echo "No wireless radios detected; skipping wireless configuration."
+    echo "HAS_WIFI=0"
     echo "__OK__"
     exit 0
 fi
@@ -133,6 +134,7 @@ for iface in lan kid guest iot; do
 done
 
 # --- Commit + reload only when the configuration changed ----------------------
+echo "HAS_WIFI=1"
 after="$(uci export wireless 2>/dev/null | md5sum)"
 if [ "$before" != "$after" ]; then
     uci commit wireless

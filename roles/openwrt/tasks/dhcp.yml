@@ -9,6 +9,7 @@
       {% for name, vlan in network_vlans.items() -%}
       {{ name }}:{{ vlan.id }}:{{ vlan.ipv4 }}:{{ 1 if vlan.ipv6 else 0 }}{{ ' ' if not loop.last }}
       {%- endfor %}
+    OWRT_IPV6_ENABLED: "{{ network_ipv6_enabled | bool | lower }}"
     OWRT_DNSMASQ_PORT: "{{ network_dnsmasq_port }}"
     OWRT_UPSTREAM_PORT: "{{ network_upstream_port }}"
     OWRT_DOMAIN_SUFFIX: "{{ network_domain_suffix }}"

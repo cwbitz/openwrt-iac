@@ -1,10 +1,17 @@
 #!/bin/sh
 # OpenWrt firewall configuration: hardened defaults, per-zone policies, zone
-# forwarding matrix and the explicit rules (WAN/ADMIN/KID/GUEST/PROD/DEV/IOT).
+# forwarding matrix and the explicit rules (WAN/KID/GUEST/PROD/DEV/IOT).
 # Rebuilds the managed sections and only commits + restarts when they differ.
 set -eu
 
 [ -f /etc/config/firewall.orig ] || cp -p /etc/config/firewall /etc/config/firewall.orig
+
+# IPv6 filtering is disabled entirely when the global IPv6 switch is off.
+if [ "${OWRT_IPV6_ENABLED:-true}" = "true" ]; then
+    ipv6_disable=0
+else
+    ipv6_disable=1
+fi
 
 # --- Pure AP mode: permissive LAN-only firewall ------------------------------
 # An AP bridges at L2 (the main router enforces policy), so it needs no zones.
@@ -18,6 +25,7 @@ if [ "${OWRT_MODE:-router}" = "ap" ]; then
     uci set firewall.defaults.output=ACCEPT
     uci set firewall.defaults.forward=ACCEPT
     uci set firewall.defaults.drop_invalid=0
+    uci set firewall.defaults.disable_ipv6="$ipv6_disable"
     after="$(uci export firewall 2>/dev/null | md5sum)"
     if [ "$before" != "$after" ]; then
         uci commit firewall
@@ -69,7 +77,7 @@ uci set firewall.defaults.tcp_window_scaling='1'
 uci set firewall.defaults.accept_redirects='0'
 uci set firewall.defaults.accept_source_route='0'
 uci set firewall.defaults.custom_chains='1'
-uci set firewall.defaults.disable_ipv6='0'
+uci set firewall.defaults.disable_ipv6="$ipv6_disable"
 uci set firewall.defaults.flow_offloading='0'
 uci set firewall.defaults.flow_offloading_hw='0'
 uci set firewall.defaults.tcp_reject_code='0'
@@ -91,7 +99,7 @@ uci set firewall.wan.output='ACCEPT'
 uci set firewall.wan.forward='REJECT'
 uci set firewall.wan.log='0'
 
-for zone in lan kid prod dev netbird; do
+for zone in lan kid prod dev; do
     uci set "firewall.$zone=zone"
     uci set "firewall.$zone.name=$zone"
     uci add_list "firewall.$zone.network=$zone"
@@ -101,7 +109,7 @@ for zone in lan kid prod dev netbird; do
     uci set "firewall.$zone.log=0"
 done
 
-for zone in admin guest iot; do
+for zone in guest iot; do
     uci set "firewall.$zone=zone"
     uci set "firewall.$zone.name=$zone"
     uci add_list "firewall.$zone.network=$zone"
@@ -112,17 +120,14 @@ for zone in admin guest iot; do
 done
 
 # --- Forwarding matrix --------------------------------------------------------
-for src in admin lan kid guest prod dev iot netbird; do
+for src in lan kid guest prod dev iot; do
     fwd "$src" wan
 done
-for dest in admin kid guest prod dev iot netbird; do
+for dest in kid guest prod dev iot; do
     fwd lan "$dest"
 done
 fwd kid prod
 fwd iot lan
-for dest in lan prod dev; do
-    fwd netbird "$dest"
-done
 
 # --- WAN rules ----------------------------------------------------------------
 rule wan_allow_icmp 'WAN-Allow-ICMP' wan '' icmp '' ACCEPT
@@ -161,19 +166,6 @@ for t in echo-request echo-reply destination-unreachable packet-too-big \
 done
 uci set firewall.wan_to_all_allow_icmpv6.limit='1000/sec'
 uci set firewall.wan_to_all_allow_icmpv6.family='ipv6'
-
-# --- ADMIN rules --------------------------------------------------------------
-rule admin_allow_icmpv4 'ADMIN-Allow-ICMPv4' admin '' icmp '' ACCEPT
-uci set firewall.admin_allow_icmpv4.family='ipv4'
-rule admin_allow_dhcp_server 'ADMIN-Allow-DHCP-Server' admin '' udp '67-68' ACCEPT
-uci set firewall.admin_allow_dhcp_server.family='ipv4'
-
-rule admin_to_wan_allow_do53 'ADMIN-to-WAN-Allow-Do53' admin wan 'udp,tcp' '53' ACCEPT
-rule admin_to_wan_allow_doh 'ADMIN-to-WAN-Allow-DoH' admin wan tcp '443' ACCEPT
-rule admin_to_wan_allow_dot 'ADMIN-to-WAN-Allow-DoT' admin wan tcp '853' ACCEPT
-rule admin_to_wan_allow_doq 'ADMIN-to-WAN-Allow-DoQ' admin wan udp '784' ACCEPT
-rule admin_to_wan_allow_http 'ADMIN-to-WAN-Allow-HTTP' admin wan tcp '80' ACCEPT
-rule admin_to_wan_allow_https 'ADMIN-to-WAN-Allow-HTTPS' admin wan tcp '443' ACCEPT
 
 # --- KID rules ----------------------------------------------------------------
 rule kid_block_ssh 'KID-Block-SSH' kid '' tcp '22' REJECT

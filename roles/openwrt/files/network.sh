@@ -8,6 +8,7 @@ set -eu
 
 cfg=/etc/config/network
 fail() { echo "ERROR: $*" >&2; exit 1; }
+ipv6_enabled="${OWRT_IPV6_ENABLED:-true}"
 
 # --- Back up the original network config once ---------------------------------
 [ -f "$cfg.orig" ] || cp -p "$cfg" "$cfg.orig"
@@ -54,11 +55,7 @@ for rec in $OWRT_VLANS; do
     ipv4="${rest%%:*}"
     ipv6="${rest##*:}"
 
-    if [ "$id" -eq 5 ]; then
-        index=0
-    else
-        index=$(( id / 10 ))
-    fi
+    index=$(( id / 10 ))
 
     entry="${name}${id}"
     uci set "network.${entry}=bridge-vlan"
@@ -75,7 +72,7 @@ for rec in $OWRT_VLANS; do
     uci set "network.${name}.proto=static"
     uci set "network.${name}.ipaddr=$ipv4"
     uci set "network.${name}.netmask=${OWRT_NETMASK}"
-    if [ "$ipv6" = "1" ]; then
+    if [ "$ipv6_enabled" = "true" ] && [ "$ipv6" = "1" ]; then
         uci set "network.${name}.ip6assign=64"
         uci set "network.${name}.ip6hint=$index"
         uci set "network.${name}.ip6ifaceid=random"
@@ -129,7 +126,7 @@ if [ "$wan_proto" != "none" ]; then
 fi
 
 # --- WAN6 (DHCPv6 + prefix delegation) ----------------------------------------
-if [ "$wan_proto" != "none" ] && [ "${OWRT_WAN6_ENABLED:-true}" = "true" ]; then
+if [ "$wan_proto" != "none" ] && [ "$ipv6_enabled" = "true" ]; then
     uci set network.wan6=interface
     uci set network.wan6.device='@wan'
     uci set network.wan6.proto='dhcpv6'
@@ -178,7 +175,7 @@ if [ "$changed" = "1" ] && [ "$wan_proto" != "none" ]; then
     fi
 fi
 
-if [ "$changed" = "1" ] && [ "$wan_proto" != "none" ] && [ "${OWRT_WAN6_ENABLED:-true}" = "true" ]; then
+if [ "$changed" = "1" ] && [ "$wan_proto" != "none" ] && [ "$ipv6_enabled" = "true" ]; then
     if wait_iface wan6 20; then
         prefix="$(ubus call network.interface.wan6 status 2>/dev/null \
                   | jsonfilter -e '@["ipv6-prefix"][0].address' 2>/dev/null || true)"
@@ -198,6 +195,26 @@ if [ "$changed" = "1" ] && [ "$wan_proto" != "none" ] && [ "${OWRT_WAN6_ENABLED:
         fail "WAN6 did not receive an IPv6 address/prefix within 20s."
     else
         echo "WARNING: WAN6 did not receive IPv6 within 20s." >&2
+    fi
+fi
+
+# --- Kernel-level IPv6 toggle (tied to the global switch) ---------------------
+# When the global IPv6 switch is off, disable IPv6 in the kernel too (ports the
+# ImageBuilder disable-ipv6 module's sysctl behaviour); remove the file when on.
+sysctl_conf=/etc/sysctl.d/99-disable-ipv6.conf
+if [ "$ipv6_enabled" = "true" ]; then
+    if [ -f "$sysctl_conf" ]; then
+        rm -f "$sysctl_conf"
+        changed=1
+    fi
+else
+    desired="net.ipv6.conf.all.disable_ipv6=1
+net.ipv6.conf.default.disable_ipv6=1
+net.ipv6.conf.lo.disable_ipv6=1"
+    if [ ! -f "$sysctl_conf" ] || [ "$(cat "$sysctl_conf" 2>/dev/null)" != "$desired" ]; then
+        printf '%s\n' "$desired" > "$sysctl_conf"
+        sysctl -p "$sysctl_conf" >/dev/null 2>&1 || true
+        changed=1
     fi
 fi
 

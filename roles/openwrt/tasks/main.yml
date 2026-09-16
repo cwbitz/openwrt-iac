@@ -26,7 +26,7 @@
   tags: [system]
   when: system_enabled | default(true) | bool
 
-- name: Install packages (wpad, SQM, AdGuard Home, momo, NetBird)
+- name: Install packages (wpad, SQM, AdGuard Home)
   ansible.builtin.import_tasks: packages.yml
   tags: [packages]
   when: packages_enabled | default(true) | bool

@@ -11,9 +11,10 @@
 #   * network_mode: router            -> route/NAT (double-NAT bypass)
 #   * network_wan_proto: dhcp         -> uplink from the main router
 #   * network_vlans: 192.168.x.1         -> its own subnets behind the main router
+#   * network_ipv6_enabled: false     -> no IPv6 delegation behind the main router
 #   * dhcp_enabled: false             -> the main router serves DHCP/DNS
 #   * firewall_enabled: true          -> full zone/forwarding firewall
-#   * sqm/adguard/momo as needed      -> router services, adjust per deployment
+#   * sqm/adguard as needed           -> router services, adjust per deployment
 #   * secrets_per_host: true          -> distinct Wi-Fi keys for this device
 #
 # Topology note: this example uses its own (different) subnets — a "router
@@ -26,14 +27,13 @@
 hostname: OpenWrt-Bypass
 network_mode: router
 network_wan_proto: dhcp # uplink is provided by the main router
-network_wan6_enabled: false # no IPv6 delegation behind the main router
+network_ipv6_enabled: false # no IPv6 delegation behind the main router
 network_require_wan: true
 network_require_ipv6: false
 # network_lan_ports: "wan lan1 lan2 lan3"   # uncomment to pin the WAN/LAN ports
 
 # Distinct VLAN ranges for the bypass.
 network_vlans:
-  admin: { id: 5, ipv4: 192.168.5.1, ipv6: false }
   lan: { id: 10, ipv4: 192.168.10.1, ipv6: false }
   kid: { id: 20, ipv4: 192.168.20.1, ipv6: false }
   guest: { id: 30, ipv4: 192.168.30.1, ipv6: false }
@@ -52,8 +52,6 @@ packages_enabled: true # needed for wpad-mbedtls (Wi-Fi)
 # Router services as needed; adjust per deployment.
 sqm_enabled: true
 install_adguardhome: false
-install_momo: true
-install_netbird: true
 
 # Keep this device's Wi-Fi keys distinct from the main router/AP.
 secrets_per_host: true

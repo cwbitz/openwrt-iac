@@ -1,0 +1,10 @@
+---
+# Deferred handlers (run at the end of the play).
+#
+# The dropbear restart is detached (nohup + short delay) so the handler returns
+# before the service actually restarts, letting Ansible read the task result
+# without the SSH session being killed mid-play. The next run connects to the
+# new instance.
+- name: Restart dropbear
+  ansible.builtin.raw: "nohup sh -c 'sleep 3; /etc/init.d/dropbear restart' >/dev/null 2>&1 &"
+  changed_when: false

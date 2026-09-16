@@ -1,13 +1,19 @@
 #!/bin/sh
 # OpenWrt system configuration: hostname, timezone, NTP sync, dropbear and the
-# LuCI dark theme. Idempotent: only commits + restarts when something differs.
+# LuCI dark theme. Idempotent. Dropbear management is OPT-IN (OWRT_MANAGE_DROPBEAR)
+# because restarting the SSH server can drop the connection running this script;
+# when enabled, the service restart is deferred to a playbook handler.
 set -eu
+
+manage_dropbear="${OWRT_MANAGE_DROPBEAR:-true}"
 
 for c in system dropbear luci; do
     [ -f "/etc/config/$c.orig" ] || cp -p "/etc/config/$c" "/etc/config/$c.orig"
 done
 
-before="$( { uci export system; uci export dropbear; uci export luci; } 2>/dev/null | md5sum)"
+sys_before="$( { uci export system; uci export luci; } 2>/dev/null | md5sum)"
+db_before=""
+[ "$manage_dropbear" = "true" ] && db_before="$(uci export dropbear 2>/dev/null | md5sum)"
 
 # --- Hostname + timezone ------------------------------------------------------
 uci -q get system.@system[0] >/dev/null 2>&1 || uci add system system
@@ -15,33 +21,62 @@ uci set "system.@system[0].hostname=$OWRT_HOSTNAME"
 uci set "system.@system[0].zonename=$OWRT_TIMEZONE"
 uci set "system.@system[0].timezone=$OWRT_TIMEZONE_CODE"
 
-# --- dropbear (key-only, LAN interface) --------------------------------------
-for section in $(uci show dropbear | cut -d= -f1 | cut -d. -f2); do
-    uci -q delete "dropbear.$section"
-done
-uci set dropbear.main=dropbear
-uci set dropbear.main.PasswordAuth='off'
-uci set dropbear.main.RootPasswordAuth='off'
-uci set dropbear.main.Port='22'
-uci set dropbear.main.Interface='lan'
-
 # --- LuCI theme --------------------------------------------------------------
 uci set luci.main=core
 uci set luci.main.mediaurlbase="${OWRT_LUCI_MEDIAURLBASE:-/luci-static/bootstrap-dark}"
 
-after="$( { uci export system; uci export dropbear; uci export luci; } 2>/dev/null | md5sum)"
-if [ "$before" != "$after" ]; then
+# --- dropbear (LAN interface; password auth optional) -------------------------
+if [ "$manage_dropbear" = "true" ]; then
+    for section in $(uci show dropbear | cut -d= -f1 | cut -d. -f2); do
+        uci -q delete "dropbear.$section"
+    done
+    uci set dropbear.main=dropbear
+    uci set dropbear.main.Port='22'
+    uci set dropbear.main.Interface='lan'
+    if [ "${OWRT_PASSWORD_AUTH:-false}" = "true" ]; then
+        uci set dropbear.main.PasswordAuth='on'
+        uci set dropbear.main.RootPasswordAuth='on'
+    else
+        uci set dropbear.main.PasswordAuth='off'
+        uci set dropbear.main.RootPasswordAuth='off'
+    fi
+fi
+
+sys_after="$( { uci export system; uci export luci; } 2>/dev/null | md5sum)"
+
+changed=0
+db_changed=0
+if [ "$sys_before" != "$sys_after" ]; then
     uci commit system
-    uci commit dropbear
     uci commit luci
     service system restart 2>/dev/null || true
-    service dropbear reload 2>/dev/null || true
     changed=1
 else
     uci revert system 2>/dev/null || true
-    uci revert dropbear 2>/dev/null || true
     uci revert luci 2>/dev/null || true
-    changed=0
+fi
+
+if [ "$manage_dropbear" = "true" ]; then
+    db_after="$(uci export dropbear 2>/dev/null | md5sum)"
+    if [ "$db_before" != "$db_after" ]; then
+        uci commit dropbear
+        changed=1
+        db_changed=1
+    else
+        uci revert dropbear 2>/dev/null || true
+    fi
+fi
+
+# --- Root authorized key (read per connection; no dropbear restart needed) ----
+if [ -n "${OWRT_ROOT_SSH_PUBKEY:-}" ]; then
+    auth=/etc/dropbear/authorized_keys
+    mkdir -p /etc/dropbear
+    touch "$auth"
+    if ! grep -qxF "$OWRT_ROOT_SSH_PUBKEY" "$auth" 2>/dev/null; then
+        printf '%s\n' "$OWRT_ROOT_SSH_PUBKEY" >> "$auth"
+        changed=1
+    fi
+    chmod 600 "$auth"
 fi
 
 # --- Synchronize system time (first reachable server) -------------------------
@@ -59,6 +94,7 @@ done
 [ "$synced" = "1" ] || echo "WARNING: time synchronization failed on all NTP servers." >&2
 service sysntpd start 2>/dev/null || true
 
+echo "DROPBEAR_CHANGED=$db_changed"
 if [ "$changed" = "1" ]; then
     echo "__CHANGED__"
 else

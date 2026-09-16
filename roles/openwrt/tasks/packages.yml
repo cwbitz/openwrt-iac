@@ -1,15 +1,16 @@
 ---
-# Package slice: apk feed mirror, wpad-mbedtls, SQM, AdGuard Home, momo and
-# NetBird, plus the bundled netbird-update.sh helper.
+# Package slice: apk feed mirror, AdGuard Home and extra packages, plus SQM.
+# dnsmasq-full / wpad-mbedtls must be baked into the firmware and are verified,
+# not installed, here.
 
-- name: Install packages (apk mirror, wpad, AdGuard Home, momo, NetBird)
+- name: Install packages (apk mirror, AdGuard Home, extras)
   ansible.builtin.script: packages.sh
   environment:
     OWRT_PACKAGE_MIRROR: "{{ openwrt_package_mirror }}"
-    OWRT_INSTALL_WPAD: "{{ install_wpad_mbedtls | bool | lower }}"
     OWRT_INSTALL_ADGUARDHOME: "{{ install_adguardhome | bool | lower }}"
-    OWRT_INSTALL_MOMO: "{{ install_momo | bool | lower }}"
-    OWRT_INSTALL_NETBIRD: "{{ install_netbird | bool | lower }}"
+    OWRT_EXTRA_PACKAGES: "{{ openwrt_extra_packages | join(' ') }}"
+    OWRT_REQUIRE_DNSMASQ_FULL: "{{ (require_dnsmasq_full and dhcp_enabled) | bool | lower }}"
+    OWRT_REQUIRE_WPAD_MBEDTLS: "{{ (require_wpad_mbedtls and wireless_enabled) | bool | lower }}"
   register: openwrt_packages
   changed_when: "'__CHANGED__' in openwrt_packages.stdout"
   # noqa: command-instead-of-shell (script module is required; no target Python)
@@ -26,51 +27,4 @@
     OWRT_SQM_OVERHEAD_OVERRIDE: "{{ sqm_overhead_override }}"
   register: openwrt_sqm
   changed_when: "'__CHANGED__' in openwrt_sqm.stdout"
-  # noqa: command-instead-of-shell (script module is required; no target Python)
-
-- name: Deploy netbird-update.sh
-  ansible.builtin.raw: |
-    set -eu
-    dest={{ openwrt_script_dir }}/netbird-update.sh
-    mkdir -p {{ openwrt_script_dir }}
-    tmp="$(mktemp)"
-    printf '%s' '{{ lookup('file', role_path + '/files/netbird-update.sh') | b64encode }}' | base64 -d > "$tmp"
-    if [ -f "$dest" ] && cmp -s "$tmp" "$dest"; then
-      echo "__OK__"
-    else
-      install -m 0755 "$tmp" "$dest"
-      echo "__CHANGED__"
-    fi
-    rm -f "$tmp"
-    ln -sf "$dest" /usr/bin/netbird-update.sh
-  register: openwrt_netbird_update_script
-  changed_when: "'__CHANGED__' in openwrt_netbird_update_script.stdout"
-
-- name: Update NetBird to the latest release (opt-in)
-  ansible.builtin.raw: "{{ openwrt_script_dir }}/netbird-update.sh update < /dev/null"
-  register: openwrt_netbird_update
-  changed_when: "'Update successful' in openwrt_netbird_update.stdout"
-  failed_when: false
-  when: install_netbird | bool and netbird_update_enabled | bool
-
-- name: Warn when the opt-in NetBird update failed
-  ansible.builtin.debug:
-    msg: >-
-      netbird-update.sh failed (usually no GitHub access). The installed
-      package version stays in place; re-run netbird-update.sh manually later.
-  when:
-    - install_netbird | bool and netbird_update_enabled | bool
-    - openwrt_netbird_update.rc is defined and openwrt_netbird_update.rc != 0
-
-- name: Configure NetBird (resolver, wt0 interface, registration)
-  ansible.builtin.script: netbird.sh
-  environment:
-    OWRT_INSTALL_NETBIRD: "{{ install_netbird | bool | lower }}"
-    OWRT_NETBIRD_MGMT_URL: "{{ netbird_management_url }}"
-    OWRT_NETBIRD_SETUP_KEY: "{{ netbird_setup_key }}"
-    OWRT_LAN_IP: "{{ network_vlans.lan.ipv4 }}"
-  register: openwrt_netbird
-  changed_when: "'__CHANGED__' in openwrt_netbird.stdout"
-  no_log: true
-  when: install_netbird | bool
   # noqa: command-instead-of-shell (script module is required; no target Python)

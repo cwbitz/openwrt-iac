@@ -3,11 +3,10 @@
 # `vars.yml` in this same directory and fill in real values; vars.yml is
 # gitignored (local-only), only this *.example template is committed.
 #
-# Sensitive values do NOT belong here: PPPoE credentials, Wi-Fi keys and the
-# NetBird setup key/management URL live in the encrypted `vault.yml` next to
-# this file (see vault.yml.example). The role exposes each of them under a
-# de-prefixed name (e.g. `pppoe_password`, `wifi_lan_key`) so task files never
-# mention the `vault_` prefix.
+# Sensitive values do NOT belong here: PPPoE credentials and Wi-Fi keys live in
+# the encrypted `vault.yml` next to this file (see vault.yml.example). The role
+# exposes each of them under a de-prefixed name (e.g. `pppoe_password`,
+# `wifi_lan_key`) so task files never mention the `vault_` prefix.
 
 # --- System ------------------------------------------------------------------
 hostname: OpenWrt # [OPTIONAL] router hostname
@@ -16,6 +15,12 @@ timezone_code: CST-8 # [OPTIONAL] POSIX TZ string written to UCI
 ntp_servers: # [OPTIONAL] NTP servers used to sync time after configuration
   - ntp.aliyun.com
   - time1.cloud.tencent.com
+# [OPTIONAL] Manage dropbear (SSH) config. false = leave the stock SSH config
+# untouched (safer while testing; restarting dropbear can drop the session).
+system_manage_dropbear: true
+# [OPTIONAL] false = disable SSH password auth (key-only) once a root key is
+# installed; true = keep password auth (use if you only have vault_root_pass).
+system_password_auth: false
 
 # --- Network -----------------------------------------------------------------
 # Device role: router (default) routes/NATs and terminates the WAN; ap is a
@@ -23,10 +28,9 @@ ntp_servers: # [OPTIONAL] NTP servers used to sync time after configuration
 # creates a WAN interface (network_wan_proto is forced to none).
 network_mode: router
 # VLAN table (name / 802.1Q id / management IPv4 / IPv6 prefix delegation).
-# Order is significant: the first entry is VLAN 5 (admin), and the name is used
-# as the UCI interface section and the DNS domain label.
+# The name is used as the UCI interface section and the DNS domain label; the
+# `ipv6` flag opts a VLAN into IPv6 when network_ipv6_enabled is true.
 network_vlans:
-  admin: { id: 5, ipv4: 192.168.5.1, ipv6: false }
   lan: { id: 10, ipv4: 192.168.10.1, ipv6: true }
   kid: { id: 20, ipv4: 192.168.20.1, ipv6: false }
   guest: { id: 30, ipv4: 192.168.30.1, ipv6: false }
@@ -39,7 +43,7 @@ network_wan6_prefix_length: 62 # [OPTIONAL] minimum delegated IPv6 prefix length
 network_steering_ram_percent: 1 # [OPTIONAL] flow steering budget (% of RAM / core)
 network_dnsmasq_port: 54 # [OPTIONAL] per-zone dnsmasq listen port
 network_upstream_port: 1053 # [OPTIONAL] AdGuard Home DNS upstream port
-network_domain_suffix: home.arpa # [OPTIONAL] internal DNS domain suffix
+network_domain_suffix: internal # [OPTIONAL] internal DNS domain suffix (e.g. internal -> guest.internal)
 # [OPTIONAL] Override WAN/LAN port detection (auto-detected from /etc/board.json
 # when empty). Useful for boards whose board.json differs from the cabling.
 network_wan_device: ""
@@ -51,7 +55,7 @@ network_wan_ipaddr: "" # [OPTIONAL] network_wan_proto: static only
 network_wan_netmask: 255.255.255.0 # [OPTIONAL] static only
 network_wan_gateway: "" # [OPTIONAL] static only
 network_wan_dns: [] # [OPTIONAL] static only
-network_wan6_enabled: true # [OPTIONAL] DHCPv6 + PD on the WAN
+network_ipv6_enabled: true # [OPTIONAL] global IPv6 (WAN6 PD + per-VLAN IPv6 + RA + kernel)
 network_require_wan: true # [OPTIONAL] fail when the WAN does not come up
 network_require_ipv6: true # [OPTIONAL] fail when no IPv6 prefix (/<=62) is delegated
 
@@ -78,7 +82,7 @@ wifi_iot_2g_only: true # [OPTIONAL] publish the IoT SSID on 2.4 GHz only
 wifi_txpower_2g: 16 # [OPTIONAL] initial txpower (dBm); autotuned later
 wifi_txpower_5g: 19
 wifi_txpower_6g: 20
-# SSIDs are derived from the VLAN index (admin=0, lan=1, kid=2, guest=3, ...).
+# SSIDs are derived from the VLAN index (lan=1, kid=2, guest=3, prod=4, ...).
 
 # --- SQM ---------------------------------------------------------------------
 sqm_enabled: true # [OPTIONAL] install/configure SQM (cake)
@@ -92,17 +96,22 @@ sqm_isp_vlan: single # [OPTIONAL] none | single | qinq
 sqm_overhead_override: "" # [OPTIONAL] set a number to bypass the calculation
 
 # --- Packages ----------------------------------------------------------------
+# dnsmasq-full and wpad-mbedtls MUST be baked into the firmware: they conflict
+# with the stock dnsmasq / wpad-basic-mbedtls, and swapping them at runtime can
+# break DNS (so the package fetch itself fails). Build with:
+#   -dnsmasq +dnsmasq-full -wpad-basic-mbedtls +wpad-mbedtls
+# The role only verifies they are present (require_*), it never swaps them.
 openwrt_package_mirror: https://mirrors.ustc.edu.cn/openwrt # [OPTIONAL] apk feed mirror
-install_wpad_mbedtls: true # [OPTIONAL] 802.11r/k/v capable wpad
-install_adguardhome: true # [OPTIONAL]
-install_momo: true # [OPTIONAL]
-install_netbird: true # [OPTIONAL]
-netbird_update_enabled: false # [OPTIONAL] run netbird-update.sh right after install
+require_dnsmasq_full: true # [OPTIONAL] fail if the image lacks dnsmasq-full
+require_wpad_mbedtls: true # [OPTIONAL] fail if the image lacks wpad-mbedtls
+install_adguardhome: true # [OPTIONAL] AdGuard Home via the apk feed
+# [OPTIONAL] Extra packages installed verbatim. Ready-made sets:
+#   base:   [openssl-util, openssh-sftp-server, rsync]
+#   extras: [curl, vim-full, diffutils, bind-dig, nping, conntrack, tcpdump]
+#   i18n:   [luci-i18n-base-zh-cn, luci-i18n-firewall-zh-cn]
+#   stats:  [luci-app-statistics, collectd-mod-irq, collectd-mod-sensors]
+openwrt_extra_packages: []
 luci_mediaurlbase: /luci-static/bootstrap-dark # [OPTIONAL] LuCI theme
-
-# --- NetBird -----------------------------------------------------------------
-# netbird_management_url / netbird_setup_key come from the vault (see
-# vault.yml.example). The setup key is REQUIRED when install_netbird is true.
 
 # --- Firewall ----------------------------------------------------------------
 firewall_iot_ha_dest_ip: 192.168.10.252 # [OPTIONAL] IoT -> LAN allow rule target

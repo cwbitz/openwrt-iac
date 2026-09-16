@@ -26,20 +26,42 @@
   no_log: true
   # noqa: command-instead-of-shell (script module is required; no target Python)
 
-- name: Deploy wifi-autotune.sh
+# Deploy the autotuning helper only when the device actually has Wi-Fi radios
+# (the wireless slice reports HAS_WIFI=1). Deploy the script in small base64
+# chunks: a single large raw command exceeds the device SSH server's
+# command-size limit and drops the connection.
+- name: Load wifi-autotune.sh as base64
+  ansible.builtin.set_fact:
+    openwrt_wifi_autotune_b64: "{{ lookup('file', role_path + '/files/wifi-autotune.sh') | b64encode }}"
+
+- name: Reset the staged base64 buffer
+  ansible.builtin.raw: ": > /tmp/.openwrt-wifi-autotune.b64"
+  changed_when: false
+  when: "'HAS_WIFI=1' in openwrt_wireless.stdout"
+
+- name: Upload wifi-autotune.sh (base64 chunks)
+  ansible.builtin.raw: "printf '%s' '{{ openwrt_wifi_autotune_b64[item : item + 2000] }}' >> /tmp/.openwrt-wifi-autotune.b64"
+  loop: "{{ range(0, openwrt_wifi_autotune_b64 | length, 2000) | list }}"
+  changed_when: false
+  when: "'HAS_WIFI=1' in openwrt_wireless.stdout"
+
+- name: Install wifi-autotune.sh and symlink
   ansible.builtin.raw: |
     set -eu
     dest={{ openwrt_script_dir }}/wifi-autotune.sh
-    mkdir -p {{ openwrt_script_dir }}
     tmp="$(mktemp)"
-    printf '%s' '{{ lookup('file', role_path + '/files/wifi-autotune.sh') | b64encode }}' | base64 -d > "$tmp"
-    if [ -f "$dest" ] && cmp -s "$tmp" "$dest"; then
+    openssl base64 -d -A < /tmp/.openwrt-wifi-autotune.b64 > "$tmp"
+    rm -f /tmp/.openwrt-wifi-autotune.b64
+    if [ -f "$dest" ] && [ "$(md5sum < "$tmp" | cut -d' ' -f1)" = "$(md5sum < "$dest" | cut -d' ' -f1)" ]; then
       echo "__OK__"
     else
-      install -m 0755 "$tmp" "$dest"
+      mkdir -p {{ openwrt_script_dir }}
+      cp "$tmp" "$dest"
+      chmod 0755 "$dest"
       echo "__CHANGED__"
     fi
     rm -f "$tmp"
     ln -sf "$dest" /usr/bin/wifi-autotune.sh
   register: openwrt_wifi_autotune_script
   changed_when: "'__CHANGED__' in openwrt_wifi_autotune_script.stdout"
+  when: "'HAS_WIFI=1' in openwrt_wireless.stdout"

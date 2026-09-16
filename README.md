@@ -5,19 +5,19 @@ bypass router and a pure AP) from a single inventory. It is a direct Ansible
 port of the original interactive provisioning shell script and configures:
 
 - **network** — VLAN-aware `br-lan` bridge, 802.1Q VLANs, a parameterized WAN
-  (`pppoe`/`dhcp`/`static`/`none`), optional DHCPv6 WAN6 with prefix delegation,
-  per-VLAN static IPv4/IPv6 and packet steering; `network_mode: ap` bridges the
-  uplink into `br-lan` for a pure access point;
+  (`pppoe`/`dhcp`/`static`/`none`), a global IPv6 switch (WAN6 DHCPv6 + prefix
+  delegation, per-VLAN IPv6 and RA), per-VLAN static IPv4 and packet steering;
+  `network_mode: ap` bridges the uplink into `br-lan` for a pure access point;
 - **system** — hostname, timezone, NTP sync, key-only dropbear, LuCI theme;
-- **packages** — apk mirror, `wpad-mbedtls`, SQM (cake), AdGuard Home, momo and
-  NetBird;
+- **packages** — apk mirror, SQM (cake), AdGuard Home and an arbitrary
+  extra-package list (`openwrt_extra_packages`); `dnsmasq-full` / `wpad-mbedtls`
+  must be baked into the firmware (they conflict with the stock packages);
 - **wireless** — regulatory domain, per-band txpower, multi-SSID APs with
   802.11r/k/v roaming and client isolation;
 - **dhcp/dns** — one dnsmasq instance per zone, per-zone DHCP, cross-zone name
   resolution, AdGuard Home as the upstream resolver;
 - **firewall** — hardened defaults, per-zone policies, forwarding matrix and
-  explicit WAN/ADMIN/KID/GUEST/PROD/DEV/IOT rules (permissive LAN-only in AP
-  mode).
+  explicit WAN/KID/GUEST/PROD/DEV/IOT rules (permissive LAN-only in AP mode).
 
 OpenWrt images ship no Python, so the role talks to the device with
 `ansible.builtin.script` / `ansible.builtin.raw` only (see `AGENTS.md`).
@@ -42,8 +42,7 @@ cp inventory/group_vars/openwrt/vault.yml.example \
    inventory/group_vars/openwrt/vault.yml
 
 # 3. Fill in hosts.yml, the operator knobs in vars.yml, then edit the vault and
-#    set vault_root_pass / vault_pppoe_username / vault_pppoe_password (and
-#    vault_netbird_setup_key when NetBird is enabled).
+#    set vault_root_pass / vault_pppoe_username / vault_pppoe_password.
 make ans-vault-edit
 
 # 4. Configure the device(s).
@@ -57,6 +56,30 @@ The Wi-Fi keys are generated automatically on the first run and printed once;
 they are then stored in the encrypted vault and never rotated. Set them in the
 vault beforehand to choose your own values.
 
+## Firmware bootstrap vs Ansible
+
+The custom firmware only needs to get the device reachable, authenticated and
+running the packages that cannot be swapped at runtime. **Bake into the image:**
+
+1. **A management IP/interface that is up on first boot** (e.g. `192.168.10.1/24`
+   on `lan`) — required here because the LAN uses `192.168.0.0/16` rather than the
+   stock `192.168.1.1`.
+2. **`dnsmasq-full` and `wpad-mbedtls`** — they conflict with the stock
+   `dnsmasq` / `wpad-basic-mbedtls`, and swapping them at runtime can break DNS
+   (so the package fetch itself fails). Build with
+   `-dnsmasq +dnsmasq-full -wpad-basic-mbedtls +wpad-mbedtls`.
+3. **LuCI** is assumed present (it ships with the ImageBuilder `base` set and the
+   official images); add `luci` to `openwrt_extra_packages` if your image lacks it.
+
+The management credential is **not** baked: provide `vault_root_pass` (set once
+via LuCI/console on stock OpenWrt) and/or `vault_root_ssh_pubkey`, which the
+`system` slice installs; the connection probe uses them.
+
+Everything else belongs in this project: PPPoE, VLANs, hostname/timezone, IPv6,
+firewall, wireless, DHCP/DNS, AdGuard Home and arbitrary extra packages. The
+baked values are static and survive `sysupgrade` with "keep configuration";
+online upgrades via ASU/`owut` preserve `/etc/config` and the overlay.
+
 ## Multiple devices (main + bypass + AP)
 
 One inventory can hold several devices. Shared settings live in
@@ -68,11 +91,11 @@ One inventory can hold several devices. Shared settings live in
 | `network_mode` | `router` | `router` | `ap` |
 | `network_wan_proto` | `pppoe` | `dhcp` (or `static`) | forced `none` |
 | `network_vlans` | `192.168.x.1` | own subnets | `192.168.x.2` (same VLANs) |
-| `network_wan6_enabled` | `true` | `false` | `false` |
+| `network_ipv6_enabled` | `true` | `false` | `false` |
 | `dhcp_enabled` | `true` | `false` | `false` |
 | `firewall_enabled` | `true` | `true` | `true` (permissive, LAN-only) |
 | `secrets_per_host` | `false` | `true` (distinct keys) | `false` (roaming) |
-| Router-only extras | SQM/AdGuard/momo/NetBird | as needed | all off |
+| Router-only extras | SQM/AdGuard | as needed | all off |
 
 Each slice has an enable toggle (`network_enabled`, `system_enabled`,
 `packages_enabled`, `wireless_enabled`, `dhcp_enabled`, `firewall_enabled`) that

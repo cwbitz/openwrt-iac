@@ -4,9 +4,12 @@ SHELL := /bin/bash
 # Extra Ansible vars appended to every playbook invocation, e.g.
 #   make ans-openwrt ANS_EXTRA='-e wifi_country=US'
 ANS_EXTRA ?=
-# Restrict a run to one device (any Ansible host pattern), e.g.
+# Restrict a run to one device (any Ansible host pattern). `localhost` is added
+# automatically because the playbook's connection-probe play runs on localhost
+# (otherwise `--limit <host>` skips it and no credentials are injected), e.g.
 #   make ans-openwrt ANS_LIMIT=openwrt-bypass
 ANS_LIMIT ?=
+ANS_LIMIT_ARG := $(if $(ANS_LIMIT),--limit $(ANS_LIMIT):localhost,)
 
 ANS_PLAY := ansible-playbook
 INV      := inventory/hosts.yml
@@ -40,10 +43,10 @@ ans-vault-init: ## One-time: generate the vault password (idempotent)
 	fi
 	@test "$$(wc -c < $(VAULT_PASS))" -ge 44 || { echo "ERROR: vault password too weak"; exit 1; }
 
-ans-vault-edit: ans-vault-init ## Edit a vault file; pass FILE=<path> (default: group vault)
+ans-vault-edit: ans-vault-init ## Edit a vault file; VAULT_FILE=<path> (default: group vault)
 	@ansible-vault edit $(VAULT_FILE)
 
-ans-vault-view: ## View a vault file (read-only); pass FILE=<path>
+ans-vault-view: ## View a vault file (read-only); VAULT_FILE=<path>
 	@ansible-vault view $(VAULT_FILE)
 
 # -------------------------------------------------------------- Ansible ----
@@ -83,7 +86,7 @@ ans-lint: ## Syntax check + ansible-lint + yamllint
 
 ans-openwrt: check-ansible-collections ans-vault-init ## Configure the OpenWrt device(s); ANS_LIMIT=<host> to target one
 	@test -f $(INV) || { echo "ERROR: $(INV) missing — copy inventory/hosts.yml.example to inventory/hosts.yml first."; exit 1; }
-	$(ANS_PLAY) -i $(INV) playbooks/openwrt.yml $(if $(ANS_LIMIT),--limit $(ANS_LIMIT),) $(ANS_EXTRA)
+	$(ANS_PLAY) -i $(INV) playbooks/openwrt.yml $(ANS_LIMIT_ARG) $(ANS_EXTRA)
 
 deploy-all: ans-openwrt ## Alias: full device configuration
 

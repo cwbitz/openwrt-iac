@@ -6,6 +6,7 @@
 set -eu
 
 [ -f /etc/config/dhcp.orig ] || cp -p /etc/config/dhcp /etc/config/dhcp.orig
+ipv6_enabled="${OWRT_IPV6_ENABLED:-true}"
 
 vlan_field() {
     for rec in $OWRT_VLANS; do
@@ -122,7 +123,7 @@ for iface in lan kid guest prod dev iot; do
         uci set "dhcp.${iface}.limit=150"
     fi
 
-    if [ "$iface" = "lan" ] || [ "$iface" = "prod" ] || [ "$iface" = "dev" ]; then
+    if [ "$ipv6_enabled" = "true" ] && [ "$ipv6" = "1" ]; then
         uci set "dhcp.${iface}.ra=server"
         uci set "dhcp.${iface}.ra_slaac=1"
         uci set "dhcp.${iface}.ra_dns=0"

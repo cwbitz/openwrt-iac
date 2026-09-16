@@ -14,7 +14,7 @@
     OWRT_WAN_NETMASK: "{{ network_wan_netmask }}"
     OWRT_WAN_GATEWAY: "{{ network_wan_gateway }}"
     OWRT_WAN_DNS: "{{ network_wan_dns | join(' ') }}"
-    OWRT_WAN6_ENABLED: "{{ network_wan6_enabled | bool | lower }}"
+    OWRT_IPV6_ENABLED: "{{ network_ipv6_enabled | bool | lower }}"
     OWRT_WAN_DEVICE: "{{ openwrt_preflight.wan_device }}"
     OWRT_LAN_PORTS: "{{ openwrt_preflight.lan_ports }}"
     OWRT_TRUNK_PORT: "{{ openwrt_preflight.trunk_port }}"

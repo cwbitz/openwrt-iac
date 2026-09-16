@@ -36,13 +36,18 @@ ntp_servers:
   - ntp.aliyun.com
   - time1.cloud.tencent.com
 luci_mediaurlbase: /luci-static/bootstrap-dark
+# Manage dropbear (SSH server) config. Disable to leave the stock SSH config
+# untouched (safer while testing: a dropbear restart can drop the session).
+system_manage_dropbear: true
+# Keep SSH password auth enabled (true) or disable it once a root key is
+# installed (false, default). Set true if you only have the root password.
+system_password_auth: false
 
 # --- Network -----------------------------------------------------------------
 # Device role: router (default) routes/NATs and terminates the WAN; ap is a pure
 # L2 access point (uplink bridged into br-lan, no WAN interface).
 network_mode: router
 network_vlans:
-  admin: { id: 5, ipv4: 192.168.5.1, ipv6: false }
   lan: { id: 10, ipv4: 192.168.10.1, ipv6: true }
   kid: { id: 20, ipv4: 192.168.20.1, ipv6: false }
   guest: { id: 30, ipv4: 192.168.30.1, ipv6: false }
@@ -55,7 +60,7 @@ network_wan6_prefix_length: 62
 network_steering_ram_percent: 1
 network_dnsmasq_port: 54
 network_upstream_port: 1053
-network_domain_suffix: home.arpa
+network_domain_suffix: internal
 network_wan_device: ""
 network_lan_ports: ""
 # WAN uplink type: pppoe (main router) | dhcp | static | none (bypass / leaf).
@@ -65,8 +70,12 @@ network_wan_ipaddr: ""
 network_wan_netmask: 255.255.255.0
 network_wan_gateway: ""
 network_wan_dns: []
-# WAN6 (DHCPv6 + PD) is created for pppoe/dhcp WANs; set false to skip it.
-network_wan6_enabled: true
+# Global IPv6 switch. When true: a DHCPv6 + prefix-delegation WAN6 interface is
+# created (pppoe/dhcp WAN) and every VLAN whose `ipv6` flag is true gets a /64
+# (ip6assign) with router advertisements. When false: no WAN6, no per-VLAN IPv6,
+# RA disabled, IPv6 firewall filtering turned off, and IPv6 is disabled at the
+# kernel level too (/etc/sysctl.d/99-disable-ipv6.conf).
+network_ipv6_enabled: true
 # Fail the slice when the uplink does not come up (set false to warn only).
 network_require_wan: true
 network_require_ipv6: true
@@ -97,14 +106,22 @@ sqm_isp_vlan: single
 sqm_overhead_override: ""
 
 # --- Packages ----------------------------------------------------------------
+# dnsmasq-full and wpad-mbedtls are NOT installed here: they conflict with the
+# stock dnsmasq / wpad-basic-mbedtls and must be swapped in at image-build time
+# (ImageBuilder `-dnsmasq +dnsmasq-full -wpad-basic-mbedtls +wpad-mbedtls`).
+# The role only verifies they are present (see require_* below).
 openwrt_package_mirror: https://mirrors.ustc.edu.cn/openwrt
-install_wpad_mbedtls: true
 install_adguardhome: true
-install_momo: true
-install_netbird: true
-# Opt-in: run the bundled netbird-update.sh right after install (needs GitHub
-# access; skipped by default to keep provisioning offline-friendly).
-netbird_update_enabled: false
+# Extra packages installed verbatim (base/extras/LuCI i18n/statistics all go
+# here). Recommended sets:
+#   base:    openssl-util openssh-sftp-server rsync
+#   extras:  curl vim-full diffutils bind-dig nping conntrack tcpdump
+#   i18n:    luci-i18n-base-zh-cn luci-i18n-firewall-zh-cn
+#   stats:   luci-app-statistics collectd-mod-irq collectd-mod-sensors
+openwrt_extra_packages: []
+# Fail early when the firmware does not provide packages that must be baked.
+require_dnsmasq_full: true
+require_wpad_mbedtls: true
 
 # --- Firewall ----------------------------------------------------------------
 firewall_iot_ha_dest_ip: 192.168.10.252

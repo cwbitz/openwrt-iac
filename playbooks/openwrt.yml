@@ -39,6 +39,8 @@
       changed_when: false
       failed_when: false
       no_log: true
+      # Always run so a `--tags <slice>` run still injects the connection vars.
+      tags: [always]
       register: openwrt_probe
       # noqa: command-instead-of-shell (sshpass needs an inline SSHPASS env var)
 
@@ -55,6 +57,7 @@
       loop: "{{ openwrt_probe.results }}"
       loop_control:
         label: "{{ item.item }}"
+      tags: [always]
 
     - name: "Select the connection profile per host"
       ansible.builtin.add_host:
@@ -69,6 +72,8 @@
       loop: "{{ openwrt_probe.results }}"
       loop_control:
         label: "{{ item.item }}"
+      changed_when: false
+      tags: [always]
 
 - name: "OpenWrt device (network + system + packages + wireless + dhcp + firewall)"
   hosts: openwrt

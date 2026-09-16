@@ -10,6 +10,9 @@
 
 # --- Connection --------------------------------------------------------------
 root_pass: "{{ vault_root_pass | default('') }}"
+# Root SSH public key installed into /etc/dropbear/authorized_keys (key-based
+# management; required before password auth is disabled).
+root_ssh_pubkey: "{{ vault_root_ssh_pubkey | default('') }}"
 
 # --- WAN PPPoE ---------------------------------------------------------------
 pppoe_username: "{{ vault_pppoe_username | default('') }}"
@@ -20,7 +23,3 @@ wifi_lan_key: "{{ vault_wifi_lan_key | default('') }}"
 wifi_kid_key: "{{ vault_wifi_kid_key | default('') }}"
 wifi_guest_key: "{{ vault_wifi_guest_key | default('') }}"
 wifi_iot_key: "{{ vault_wifi_iot_key | default('') }}"
-
-# --- NetBird -----------------------------------------------------------------
-netbird_management_url: "{{ vault_netbird_management_url | default('') }}"
-netbird_setup_key: "{{ vault_netbird_setup_key | default('') }}"
