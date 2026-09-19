@@ -6,13 +6,18 @@
   ansible.builtin.script: dhcp.sh
   environment:
     OWRT_VLANS: >-
-      {% for name, vlan in network_vlans.items() -%}
-      {{ name }}:{{ vlan.id }}:{{ vlan.ipv4 }}:{{ 1 if vlan.ipv6 else 0 }}{{ ' ' if not loop.last }}
+      {% for name, vlan in openwrt_vlans_active.items() -%}
+      {{ name }}:{{ vlan.id }}:{{ vlan.ipv4 }}:{{ 1 if (vlan.ipv6 | default(true)) else 0 }}{{ ' ' if not loop.last }}
       {%- endfor %}
+    OWRT_ENABLED_VLANS: "{{ openwrt_vlans_active.keys() | join(' ') }}"
     OWRT_IPV6_ENABLED: "{{ network_ipv6_enabled | bool | lower }}"
     OWRT_DNSMASQ_PORT: "{{ network_dnsmasq_port }}"
     OWRT_UPSTREAM_PORT: "{{ network_upstream_port }}"
     OWRT_DOMAIN_SUFFIX: "{{ network_domain_suffix }}"
+    OWRT_OPENNDS_ENABLED: "{{ opennds_enabled | bool | lower }}"
+    OWRT_OPENNDS_IFACE: "{{ opennds_interface }}"
+    OWRT_OPENNDS_GATEWAY_FQDN: "{{ opennds_gateway_fqdn }}"
+    OWRT_OPENNDS_CPD_URL: "http://{{ opennds_gateway_fqdn }}"
   register: openwrt_dhcp
   changed_when: "'__CHANGED__' in openwrt_dhcp.stdout"
   # noqa: command-instead-of-shell (script module is required; no target Python)

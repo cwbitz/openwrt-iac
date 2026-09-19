@@ -1,0 +1,39 @@
+---
+# AdGuard Home slice: render and inject AdGuardHome.yaml, then (re)start the
+# service. Enabled by `adguardhome_enabled` (per host). The config puts AGH on
+# :53 and points local-domain lookups at the per-zone dnsmasq instances
+# (127.0.0.1:network_dnsmasq_port); the dhcp slice must therefore expose dnsmasq
+# on that port and hand :53 to AdGuard Home.
+
+- name: Render the AdGuard Home config
+  ansible.builtin.set_fact:
+    adguardhome_cfg_b64: "{{ lookup('template', role_path + '/templates/AdGuardHome.yaml.j2') | b64encode }}"
+
+- name: Reset the staged config buffer
+  ansible.builtin.raw: ": > /tmp/.adguardhome.yaml.b64"
+  changed_when: false
+
+- name: Upload the AdGuard Home config (base64 chunks)
+  ansible.builtin.raw: "printf '%s' '{{ adguardhome_cfg_b64[item : item + 2000] }}' >> /tmp/.adguardhome.yaml.b64"
+  loop: "{{ range(0, adguardhome_cfg_b64 | length, 2000) | list }}"
+  changed_when: false
+
+- name: Install the AdGuard Home config and restart the service
+  ansible.builtin.raw: |
+    set -eu
+    dest=/etc/adguardhome/adguardhome.yaml
+    mkdir -p /etc/adguardhome
+    tmp="$(mktemp)"
+    openssl base64 -d -A < /tmp/.adguardhome.yaml.b64 > "$tmp"
+    rm -f /tmp/.adguardhome.yaml.b64
+    if [ -f "$dest" ] && [ "$(md5sum < "$tmp" | cut -d' ' -f1)" = "$(md5sum < "$dest" | cut -d' ' -f1)" ]; then
+      echo "__OK__"
+    else
+      cp "$tmp" "$dest"
+      chmod 0600 "$dest"
+      service adguardhome restart
+      echo "__CHANGED__"
+    fi
+    rm -f "$tmp"
+  register: openwrt_adguardhome
+  changed_when: "'__CHANGED__' in openwrt_adguardhome.stdout"

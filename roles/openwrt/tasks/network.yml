@@ -4,6 +4,12 @@
 # IPv4/IPv6 and packet steering. Rebuilds the managed /etc/config/network
 # sections and only commits + restarts when the resulting configuration differs.
 
+- name: Assert the LAN VLAN is always enabled
+  ansible.builtin.assert:
+    that:
+      - network_vlans.lan.enabled | default(true) | bool
+    fail_msg: "network_vlans.lan.enabled must stay true (the LAN VLAN cannot be disabled)."
+
 - name: Configure the network (VLAN bridge, WAN, per-VLAN IPs)
   ansible.builtin.script: network.sh
   environment:
@@ -21,8 +27,8 @@
     OWRT_LAN_ACCESS_PORT: "{{ openwrt_preflight.lan_access_port | default('') }}"
     OWRT_BLACKHOLE_PORTS: "{{ openwrt_preflight.blackhole_ports | default('') }}"
     OWRT_VLANS: >-
-      {% for name, vlan in network_vlans.items() -%}
-      {{ name }}:{{ vlan.id }}:{{ vlan.ipv4 }}:{{ 1 if vlan.ipv6 else 0 }}{{ ' ' if not loop.last }}
+      {% for name, vlan in openwrt_vlans_active.items() -%}
+      {{ name }}:{{ vlan.id }}:{{ vlan.ipv4 }}:{{ 1 if (vlan.ipv6 | default(true)) else 0 }}{{ ' ' if not loop.last }}
       {%- endfor %}
     OWRT_NETMASK: "{{ network_netmask }}"
     OWRT_BLACKHOLE_VLAN: "{{ network_blackhole_vlan }}"

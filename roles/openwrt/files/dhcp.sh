@@ -15,11 +15,11 @@ vlan_field() {
         id="${rest%%:*}"
         rest="${rest#*:}"
         ipv4="${rest%%:*}"
-        flag="${rest##*:}"
+        ipv6="${rest##*:}"
         if [ "$n" = "$1" ]; then
             case "$2" in
                 ipv4) echo "$ipv4" ;;
-                flag) echo "$flag" ;;
+                ipv6) echo "$ipv6" ;;
             esac
             return 0
         fi
@@ -44,9 +44,9 @@ uci set dhcp.odhcpd.loglevel='4'
 
 suffix="$OWRT_DOMAIN_SUFFIX"
 
-for iface in lan kid guest prod dev iot; do
+for iface in $OWRT_ENABLED_VLANS; do
     ip_addr="$(vlan_field "$iface" ipv4)"
-    ipv6="$(vlan_field "$iface" flag)"
+    ipv6="$(vlan_field "$iface" ipv6)"
     domain="${iface}.${suffix}"
     instance="dnsmasq_${iface}"
 
@@ -91,13 +91,24 @@ for iface in lan kid guest prod dev iot; do
     uci add_list "dhcp.${iface}.dhcp_option=15,${iface}.${suffix}"
     uci set "dhcp.${iface}.dhcpv6=disabled"
 
+    # RFC 8910 captive-portal identification (option 114) for the openNDS zone.
+    # openNDS would manage this itself through dhcp_option_force, but this slice
+    # owns /etc/config/dhcp, so the role sets it (openNDS dhcp_default_url_enable
+    # is disabled) to keep the two from fighting over the same option. The CPD
+    # FQDN is resolved explicitly because non-LAN instances set nohosts=1.
+    if [ "$iface" = "${OWRT_OPENNDS_IFACE:-guest}" ] && [ "${OWRT_OPENNDS_ENABLED:-false}" = "true" ]; then
+        uci add_list "dhcp.${iface}.dhcp_option_force=114,${OWRT_OPENNDS_CPD_URL:-http://status.client}"
+        uci add_list "dhcp.${instance}.address=/${OWRT_OPENNDS_GATEWAY_FQDN:-status.client}/${ip_addr}"
+    fi
+
     if [ "$iface" = "lan" ]; then
         uci set "dhcp.${instance}.localservice=1"
         uci set "dhcp.${instance}.add_local_fqdn=1"
         uci set "dhcp.${instance}.nohosts=0"
         uci set "dhcp.${instance}.filterwin2k=0"
         uci set "dhcp.${instance}.filter_aaaa=0"
-        for other in kid guest prod dev iot; do
+        for other in $OWRT_ENABLED_VLANS; do
+            [ "$other" = "lan" ] && continue
             other_ip="$(vlan_field "$other" ipv4)"
             uci add_list "dhcp.${instance}.server=/${other}.${suffix}/${other_ip}#${OWRT_DNSMASQ_PORT}"
         done

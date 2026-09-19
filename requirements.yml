@@ -1,9 +1,11 @@
 ---
 # The OpenWrt role deliberately uses only ansible-core builtins (raw/script) plus
-# control-node-side helpers, so collections are optional. They are declared here
-# to keep the control-node setup aligned with the sibling proxmox-iac project.
+# control-node-side helpers, so collections are optional. They are declared here,
+# pinned exactly, to keep the control-node setup aligned with the sibling
+# proxmox-iac project; Renovate tracks the pins via the built-in ansible-galaxy
+# manager (review-required, never auto-merged — see renovate.json).
 collections:
   - name: community.general
-    version: ">=9.0.0,<11.0.0"
+    version: "11.4.2"
   - name: ansible.posix
-    version: ">=1.5.0,<2.0.0"
+    version: "2.1.0"

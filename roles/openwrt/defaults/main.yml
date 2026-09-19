@@ -47,13 +47,27 @@ system_password_auth: false
 # Device role: router (default) routes/NATs and terminates the WAN; ap is a pure
 # L2 access point (uplink bridged into br-lan, no WAN interface).
 network_mode: router
+# VLAN table. `enabled` is the per-VLAN switch: lan is always enabled (asserted),
+# the rest default to off and can be turned on per host. The network / dhcp /
+# wireless / firewall slices all iterate the ENABLED set only. `ipv6` is the
+# per-VLAN IPv6 opt-in (default true); it only takes effect when the global
+# network_ipv6_enabled is true, so a VLAN can be excluded (e.g. iot) for a
+# smaller attack surface. id/ipv4/ipv6 are all operator-customizable.
 network_vlans:
-  lan: { id: 10, ipv4: 192.168.10.1, ipv6: true }
-  kid: { id: 20, ipv4: 192.168.20.1, ipv6: false }
-  guest: { id: 30, ipv4: 192.168.30.1, ipv6: false }
-  prod: { id: 40, ipv4: 192.168.40.1, ipv6: true }
-  dev: { id: 50, ipv4: 192.168.50.1, ipv6: true }
-  iot: { id: 60, ipv4: 192.168.60.1, ipv6: false }
+  lan: { id: 10, ipv4: 192.168.10.1, enabled: true, ipv6: true }
+  kid: { id: 20, ipv4: 192.168.20.1, enabled: false, ipv6: true }
+  guest: { id: 30, ipv4: 192.168.30.1, enabled: false, ipv6: true }
+  prod: { id: 40, ipv4: 192.168.40.1, enabled: false, ipv6: true }
+  dev: { id: 50, ipv4: 192.168.50.1, enabled: false, ipv6: true }
+  iot: { id: 60, ipv4: 192.168.60.1, enabled: false, ipv6: true }
+# Derived: lan + every VLAN whose enabled flag is true (order preserved).
+openwrt_vlans_active: >-
+  {{ (
+       (network_vlans | dict2items | selectattr('key', 'equalto', 'lan') | list)
+       + (network_vlans | dict2items | rejectattr('key', 'equalto', 'lan')
+          | selectattr('value.enabled', 'defined')
+          | selectattr('value.enabled') | list)
+     ) | items2dict }}
 network_netmask: 255.255.255.0
 network_blackhole_vlan: 666
 network_wan6_prefix_length: 62
@@ -106,22 +120,82 @@ sqm_isp_vlan: single
 sqm_overhead_override: ""
 
 # --- Packages ----------------------------------------------------------------
-# dnsmasq-full and wpad-mbedtls are NOT installed here: they conflict with the
-# stock dnsmasq / wpad-basic-mbedtls and must be swapped in at image-build time
-# (ImageBuilder `-dnsmasq +dnsmasq-full -wpad-basic-mbedtls +wpad-mbedtls`).
-# The role only verifies they are present (see require_* below).
+# Which dnsmasq/wpad variant the image ships is the operator's ImageBuilder/ASU
+# choice and is NOT preset here; the role probes capabilities where used.
 openwrt_package_mirror: https://mirrors.ustc.edu.cn/openwrt
-install_adguardhome: true
-# Extra packages installed verbatim (base/extras/LuCI i18n/statistics all go
-# here). Recommended sets:
+# AdGuard Home is opt-in and CONFIGURED by this role when enabled (config file
+# is injected). Service toggles are named <service>_enabled and manage both the
+# package and its configuration.
+adguardhome_enabled: false
+# daede (dae/daed eBPF proxy + luci-app-daede) is NOT an apk feed package, so it
+# is installed by its own slice with the upstream one-liner and never belongs in
+# openwrt_extra_packages. `daede_core` selects the backend (DAEDE_CORE); the
+# slice converges on the core binary unless `daede_reinstall` forces a re-run.
+daede_enabled: false
+daede_core: daed
+daede_install_url: https://raw.githubusercontent.com/kenzok8/openwrt-daede/refs/heads/main/scripts/install.sh
+daede_reinstall: false
+# Attended Sysupgrade web UI + auto upgrade check (sets auto_search/upgrade_packages).
+install_attendedsysupgrade: true
+# Extra packages installed verbatim and NOT configured by this role. Anything
+# that needs configuration belongs in a slice + <service>_enabled toggle, not
+# here. Recommended sets:
 #   base:    openssl-util openssh-sftp-server rsync
 #   extras:  curl vim-full diffutils bind-dig nping conntrack tcpdump
 #   i18n:    luci-i18n-base-zh-cn luci-i18n-firewall-zh-cn
 #   stats:   luci-app-statistics collectd-mod-irq collectd-mod-sensors
+#   resize:  parted fdisk resize2fs   (online rootfs expansion)
 openwrt_extra_packages: []
-# Fail early when the firmware does not provide packages that must be baked.
-require_dnsmasq_full: true
-require_wpad_mbedtls: true
+
+# --- AdGuard Home (used when adguardhome_enabled=true) ------------------------
+# The role injects AdGuardHome.yaml with the "family-safe, ultra-stable" filter
+# set (AdGuard DNS filter + OISD Big + CHN AdRules + URLHaus).
+adguardhome_http_port: 8080
+adguardhome_language: zh-cn
+adguardhome_upstream_dns:
+  - 223.5.5.5
+  - 119.29.29.29
+adguardhome_bootstrap_dns:
+  - 223.5.5.5
+adguardhome_aaaa_disabled: true
+adguardhome_user_rules: []
+
+# --- openNDS captive portal (used when opennds_enabled=true) ------------------
+# openNDS is in the apk feed but is CONFIGURED by this role, so it is a
+# <service>_enabled toggle and NOT part of openwrt_extra_packages. It captures
+# unauthenticated clients on `opennds_interface` and grants access through a FAS
+# (Forward Authentication Service) after login.
+#   local  : a PHP FAS (php8-cgi) served by lighttpd on the router, validating
+#            the vault-managed accounts/vouchers.
+#   remote : an external HTTPS FAS; the FAS/RADIUS itself lives outside this
+#            repo, the role only points openNDS at it.
+opennds_enabled: false
+opennds_interface: guest
+opennds_gateway_name: Guest WiFi
+# Simulated FQDN used for CPD status / RFC8910 option 114. Must not be a site
+# the guest actually needs before login.
+opennds_gateway_fqdn: status.client
+opennds_fas_mode: local
+# local: fas_secure 2 (http, AES-256-CBC). remote: 3 (https + authmon).
+opennds_fas_secure_enabled: 2
+# Remote FAS FQDN (no scheme); required when opennds_fas_mode=remote.
+opennds_fas_host: ""
+# Local FAS must not use port 80 (openNDS forbids it); remote typically 443.
+opennds_fas_port: 2080
+opennds_fas_path: /fas-aes.php
+# Preauthenticated walled garden (autonomous). The remote FAS FQDN (and 443) is
+# added automatically in remote mode.
+opennds_walled_garden_fqdn: []
+opennds_walled_garden_ports: []
+# Reserved quota/session knobs (empty = unlimited / openNDS default). Applied
+# globally; per-account values can be wired later through the FAS/BinAuth API.
+opennds_session_timeout: ""
+opennds_uploadrate: ""
+opennds_downloadrate: ""
+opennds_uploadquota: ""
+opennds_downloadquota: ""
+opennds_fup_upload_throttle_rate: ""
+opennds_fup_download_throttle_rate: ""
 
 # --- Firewall ----------------------------------------------------------------
 firewall_iot_ha_dest_ip: 192.168.10.252

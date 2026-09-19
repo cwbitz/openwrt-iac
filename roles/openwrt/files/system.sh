@@ -80,19 +80,21 @@ if [ -n "${OWRT_ROOT_SSH_PUBKEY:-}" ]; then
 fi
 
 # --- Synchronize system time (first reachable server) -------------------------
-service sysntpd stop 2>/dev/null || true
-synced=0
-for server in $OWRT_NTP_SERVERS; do
-    if command -v ntpd >/dev/null 2>&1; then
-        if timeout 10 ntpd -q -n -p "$server" >/dev/null 2>&1; then
+if command -v ntpd >/dev/null 2>&1; then
+    service sysntpd stop 2>/dev/null || true
+    synced=0
+    for server in $OWRT_NTP_SERVERS; do
+        if ntpd -q -n -N -p "$server" >/dev/null 2>&1; then
             echo "Time synchronized with $server."
             synced=1
             break
         fi
-    fi
-done
-[ "$synced" = "1" ] || echo "WARNING: time synchronization failed on all NTP servers." >&2
-service sysntpd start 2>/dev/null || true
+    done
+    [ "$synced" = "1" ] || echo "WARNING: NTP step failed on all servers; sysntpd will keep syncing." >&2
+    service sysntpd start 2>/dev/null || true
+else
+    service sysntpd restart 2>/dev/null || true
+fi
 
 echo "DROPBEAR_CHANGED=$db_changed"
 if [ "$changed" = "1" ]; then

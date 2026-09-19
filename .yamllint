@@ -24,3 +24,6 @@ rules:
 ignore:
   - "*.tpl"
   - "*.j2"
+  # GitHub Actions workflows are not Ansible YAML; their `on:` key trips the
+  # YAML 1.1 truthy rule (a false positive). GitHub validates them.
+  - ".github/"

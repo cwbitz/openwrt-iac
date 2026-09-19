@@ -42,6 +42,13 @@ venv/
 .mypy_cache/
 .ruff_cache/
 
+# ===== Version managers =====
+# Per-machine overrides; the committed project config is mise.toml plus the
+# single-source-of-truth .tool-versions (read by mise, asdf, ...).
+.mise.local.toml
+mise.local.toml
+.mise/
+
 # ===== OS / editor =====
 .DS_Store
 Thumbs.db

@@ -33,12 +33,12 @@ network_require_ipv6: false
 # The AP extends the main router's VLANs, so it uses the SAME VLAN ids and
 # subnets but DIFFERENT host addresses (192.168.x.2 instead of 192.168.x.1).
 network_vlans:
-  lan: { id: 10, ipv4: 192.168.10.2, ipv6: false }
-  kid: { id: 20, ipv4: 192.168.20.2, ipv6: false }
-  guest: { id: 30, ipv4: 192.168.30.2, ipv6: false }
-  prod: { id: 40, ipv4: 192.168.40.2, ipv6: false }
-  dev: { id: 50, ipv4: 192.168.50.2, ipv6: false }
-  iot: { id: 60, ipv4: 192.168.60.2, ipv6: false }
+  lan: { id: 10, ipv4: 192.168.10.2, enabled: true, ipv6: true }
+  kid: { id: 20, ipv4: 192.168.20.2, enabled: true, ipv6: true }
+  guest: { id: 30, ipv4: 192.168.30.2, enabled: true, ipv6: true }
+  prod: { id: 40, ipv4: 192.168.40.2, enabled: true, ipv6: true }
+  dev: { id: 50, ipv4: 192.168.50.2, enabled: true, ipv6: true }
+  iot: { id: 60, ipv4: 192.168.60.2, enabled: true, ipv6: false }
 
 # The main router is the only DHCP/DNS server.
 dhcp_enabled: false
@@ -50,7 +50,7 @@ packages_enabled: true # needed for wpad-mbedtls (Wi-Fi)
 
 # Router-only services are disabled on the AP.
 sqm_enabled: false
-install_adguardhome: false
+adguardhome_enabled: false
 
 # Share the group vault so the Wi-Fi keys match the main router (seamless
 # roaming). Use secrets_per_host: true only if this AP must have a distinct

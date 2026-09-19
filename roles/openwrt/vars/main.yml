@@ -9,10 +9,11 @@
 # same de-prefixed names work for both.
 
 # --- Connection --------------------------------------------------------------
-root_pass: "{{ vault_root_pass | default('') }}"
-# Root SSH public key installed into /etc/dropbear/authorized_keys (key-based
-# management; required before password auth is disabled).
-root_ssh_pubkey: "{{ vault_root_ssh_pubkey | default('') }}"
+root_password: "{{ vault_root_password | default('') }}"
+# Root SSH public key FILE on the control node; its contents are installed into
+# /etc/dropbear/authorized_keys (key-based management; required before password
+# auth is disabled).
+root_ssh_pubkey_file: "{{ vault_root_ssh_pubkey_file | default('') }}"
 
 # --- WAN PPPoE ---------------------------------------------------------------
 pppoe_username: "{{ vault_pppoe_username | default('') }}"
@@ -23,3 +24,11 @@ wifi_lan_key: "{{ vault_wifi_lan_key | default('') }}"
 wifi_kid_key: "{{ vault_wifi_kid_key | default('') }}"
 wifi_guest_key: "{{ vault_wifi_guest_key | default('') }}"
 wifi_iot_key: "{{ vault_wifi_iot_key | default('') }}"
+
+# --- openNDS captive portal --------------------------------------------------
+# Pre-shared FAS key (auto-generated) and the local FAS credential tables
+# (operator-set lists in the vault; plaintext passwords are hashed when the
+# role renders the PHP FAS).
+opennds_faskey: "{{ vault_opennds_faskey | default('') }}"
+opennds_accounts: "{{ vault_opennds_accounts | default([]) }}"
+opennds_vouchers: "{{ vault_opennds_vouchers | default([]) }}"

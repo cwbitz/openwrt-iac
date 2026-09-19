@@ -8,7 +8,7 @@
 #   host_vars/example-ap/      pure AP (uplink bridged into br-lan, no WAN)
 #
 # The connection user is NOT set here: OpenWrt is reached as root, either with
-# the password in the vault (vault_root_pass) or with an SSH key held by the
+# the password in the vault (vault_root_password) or with an SSH key held by the
 # running ssh-agent. The playbook probe selects the working credential per host.
 all:
   children:

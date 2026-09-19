@@ -63,6 +63,49 @@ Consequences to respect when editing:
   print `__CHANGED__` / `__OK__` markers; `.ansible-lint` treats
   `command-instead-of-shell` as a false positive here).
 
+## Control-node Toolchain & Version Managers (Mandatory)
+
+The pinned control-node toolchain is declared once in **`.tool-versions`** (the
+asdf format, read natively by mise, asdf and other asdf-compatible managers).
+
+- **Single source of truth**: never repeat tool versions. `mise.toml` holds only
+  mise-specific config (tasks/env) and MUST NOT have a `[tools]` section.
+- **Manager-agnostic code**: the Makefile and role code resolve tools from
+  `PATH` (`command -v`) and must work with mise, asdf, pipx or a system install.
+  `make ans-deps-tools` installs the pins with whichever manager is present
+  (`mise install` / `asdf install`).
+- **Prerequisites**: `make check-deps` is a fast preflight — `ansible-core` is
+  fatal; `openssl` / `ansible-lint` / `yamllint` are advisory; `sshpass` is
+  auto-installed (passwordless `sudo apt-get`, else the rootless
+  `make install-sshpass-local` into `~/.local/bin`). `ansible-lint` and
+  `yamllint` are intentionally NOT pinned; `make ans-lint` warns and skips when
+  absent.
+- **CI**: `.github/workflows/ci.yml` installs the same `.tool-versions` with
+  `jdx/mise-action` and runs `make ans-syntax` / `make ans-lint` /
+  `make verify-keychain-pin` against the vault-free `ci/` inventory, so
+  local == CI tool versions. Never point CI at a real device or vault.
+
+## SSH Agent & Keychain (Mandatory)
+
+The connection probe tries the `root` password first, then a `root` SSH-agent
+key; no `-i` key path is passed, so Ansible relies on `SSH_AUTH_SOCK`.
+
+- **Default (permissions fixable)**: no agent manager is needed. The operator
+  loads the private key into any running agent (`ssh-add`, a desktop keyring,
+  ...). The alternative is the root password (auto-used by the probe).
+- **Fallback (permissions NOT fixable, e.g. WSL `/mnt/c` mode 0777)**: use the
+  pinned Keychain 3 (`keychain.pin`) as the long-running agent. `make
+  agent-setup` wires it into `~/.bashrc`; `make ssh-agent-load` starts/reuses the
+  agent and loads the keys; `make check-ssh-agent` verifies identities are
+  loaded.
+- Key loading lives in `playbooks/ssh-agent-load.yml` (not Keychain) so a key
+  whose mode OpenSSH rejects can still be loaded via stdin (`ssh-add - < key`).
+- `ans-openwrt` depends on `ssh-agent-load` and re-evaluates the Keychain agent
+  in the same shell as the playbook, so `SSH_AUTH_SOCK` reaches Ansible and its
+  localhost `shell` tasks.
+- `keychain.pin` is bumped only by Renovate (version + digest together);
+  `make verify-keychain-pin` (also run in CI) confirms the digest.
+
 ## Role Layout & Slices (Mandatory)
 
 One playbook + one role: `playbooks/openwrt.yml` (`hosts: openwrt`) +
@@ -73,8 +116,8 @@ One playbook + one role: `playbooks/openwrt.yml` (`hosts: openwrt`) +
   legacy `swconfig`, resolves the WAN/LAN port topology into facts.
 - `secrets` (tag `always`) — reuses `ensure_secrets.yml`; auto-generates the
   Wi-Fi keys, asserts the operator-set secrets exist.
-- `network` / `system` / `packages` / `wireless` / `dhcp` / `firewall` — one
-  slice each.
+- `network` / `system` / `packages` / `wireless` / `dhcp` / `firewall` /
+  `adguardhome` / `daede` / `opennds` — one slice each.
 
 Adding a slice = add one `tasks/<name>.yml` (+ optional `files/<name>.sh`) and
 one `import_tasks` line in `main.yml`.
@@ -114,10 +157,27 @@ defaults live in `group_vars/openwrt/vars.yml`; **only differences** go in
   `host_vars/<host>/vault.yml` instead of the shared group vault, so the Wi-Fi
   keys differ per device. The `secrets` slice passes `ensure_secrets_vault_file`
   / `ensure_secrets_per_host` accordingly.
-- **AdGuard Home** is enabled/started by the `packages` slice (not `dhcp`), so a
-  bypass can run DNS without serving DHCP.
-- Wi-Fi keys, AdGuard Home, etc. still come from the same variable names; the
-  playbook probe and the role run per host, so no other change is needed.
+- **AdGuard Home**: `adguardhome_enabled` (default false) makes the `packages`
+  slice install `adguardhome` + `luci-app-adguardhome` and the `adguardhome`
+  slice inject `templates/AdGuardHome.yaml.j2` (AGH on `:53`, local lookups to
+  the per-zone dnsmasq on `network_dnsmasq_port`). Enable it together with
+  `dhcp_enabled` (dnsmasq must be moved off `:53`).
+- **daede**: `daede_enabled` (default false) runs the `daede` slice, which
+  installs the dae/daed eBPF proxy + `luci-app-daede` with the upstream
+  one-liner (`wget -O - .../scripts/install.sh | ash`; `daede_core: dae | daed |
+  both`). It is NOT an apk feed package, so it never goes through
+  `openwrt_extra_packages`; `daede_reinstall` forces a re-run to upgrade.
+- **openNDS**: `opennds_enabled` (default false) runs the `opennds` slice on the
+  guest VLAN. `opennds_fas_mode: local` serves a PHP FAS from the router
+  (lighttpd + php8-cgi, credentials from `vault_opennds_accounts` /
+  `vault_opennds_vouchers`); `remote` points openNDS at an external HTTPS FAS
+  (the FAS/RADIUS itself is out of scope). When enabled, the `firewall` slice
+  stops forwarding guest→WAN and the `dhcp` slice sends RFC 8910 option 114, so
+  internet access is granted per client by openNDS after login. The `faskey` is
+  auto-generated (`vault_opennds_faskey`).
+- Wi-Fi keys, AdGuard Home, daede, openNDS, etc. still come from the same
+  variable names; the playbook probe and the role run per host, so no other
+  change is needed.
 
 ## Secrets & Vault (Mandatory)
 
@@ -133,10 +193,10 @@ defaults live in `group_vars/openwrt/vars.yml`; **only differences** go in
   with `openssl` on the control node, never rotates existing values, encrypts
   them into the vault, loads them into the run, and prints them once.
 - Auto-generated keys: `vault_wifi_{lan,kid,guest,iot}_key`. Operator-set keys:
-  `vault_root_pass`, `vault_root_ssh_pubkey`, `vault_pppoe_username`,
+  `vault_root_password`, `vault_root_ssh_pubkey_file`, `vault_pppoe_username`,
   `vault_pppoe_password`.
 - The vault password lives OUTSIDE the repo at
-  `~/.config/projects/openwrt-iac/vault_pass`, generated by
+  `~/.config/projects/openwrt-iac/ansible_vault_password`, generated by
   `make ans-vault-init` (exported as `ANSIBLE_VAULT_PASSWORD_FILE` and set in
   `ansible.cfg`). Real `vault*.yml` files are gitignored; only `*.example`
   templates are committed.
@@ -152,25 +212,37 @@ defaults live in `group_vars/openwrt/vars.yml`; **only differences** go in
   as fallbacks so the role still runs when a knob is absent.
 - Secret bridge variables live in `roles/openwrt/vars/main.yml` (see above).
 - Connection credentials are selected per host by the playbook probe: `root`
-  password (`vault_root_pass`), then a `root` SSH-agent key. `hosts.yml` never
+  password (`vault_root_password`), then a `root` SSH-agent key. `hosts.yml` never
   sets a connection user.
-- Package selection: `install_adguardhome` and `openwrt_extra_packages` (the
-  ImageBuilder base/extras/LuCI-i18n/statistics sets all go here).
-  `dnsmasq-full` / `wpad-mbedtls` must be baked into the firmware (they conflict
-  with the stock packages) and are only verified via `require_dnsmasq_full` /
-  `require_wpad_mbedtls`. `system_manage_dropbear` gates all dropbear (SSH
-  server) changes; `system_password_auth` and `root_ssh_pubkey`
-  (`vault_root_ssh_pubkey`) control dropbear hardening + root key installation.
-  The dropbear restart is a deferred end-of-play handler so it can never kill
-  the connection of a running task.
+- **Package vs service toggles (MANDATORY)**: `openwrt_extra_packages` is ONLY
+  for packages installed via `apk` and used verbatim (the ImageBuilder
+  base/extras/LuCI-i18n/statistics sets go here); it installs them and does
+  **NOT** configure them. Every package installed by any other means (e.g. an
+  upstream installer script, like daede) or that needs automated configuration
+  after an `apk` install MUST be defined as a service with a `<service>_enabled`
+  toggle (e.g. `adguardhome_enabled`, `daede_enabled`, `opennds_enabled`) whose
+  matching slice installs it and, when it has managed configuration,
+  injects/commits that config. Never put those packages in
+  `openwrt_extra_packages`.
+- **No package-variant assumptions**: which `dnsmasq`/`wpad` variant the image
+  ships is the operator's ImageBuilder/ASU choice and is NOT preset here. The
+  role probes capabilities where it uses them (e.g. `wireless.sh` checks for
+  `wpad-mbedtls` before enabling 802.11k/v) and degrades with an explicit
+  warning instead of hard-failing.
+- `system_manage_dropbear`, `system_password_auth` and `root_ssh_pubkey_file`
+  (`vault_root_ssh_pubkey_file`) control dropbear hardening + root key
+  installation. The qemu guest agent is auto-detected and installed/started only
+  when the device is a VM (internal, not a user knob). The dropbear restart is a
+  deferred end-of-play handler so it can never kill the connection of a running
+  task.
 
 ## Firmware Bootstrap (image vs Ansible)
 
 The image must only (1) bring up a management IP/interface on first boot, (2)
-provide `dnsmasq-full` + `wpad-mbedtls` (they conflict with the stock packages
-and must be swapped at build time, not runtime), and (3) ship LuCI. The
-management credential is user-provided (`vault_root_pass` /
-`vault_root_ssh_pubkey`), not baked. Everything else (PPPoE, VLANs,
+ship the packages the operator chose (dnsmasq/wpad variants are an
+ImageBuilder/ASU decision; the role probes capabilities), and (3) ship LuCI. The
+management credential is user-provided (`vault_root_password` /
+`vault_root_ssh_pubkey_file`), not baked. Everything else (PPPoE, VLANs,
 hostname/timezone, IPv6, firewall, wireless, DHCP/DNS, AdGuard Home, extra
 packages) is owned by this role and exposed as variables. The baked values are
 static and survive `sysupgrade` with "keep configuration". Do NOT add per-device
@@ -186,7 +258,7 @@ unless the operator **explicitly asks for them in the current conversation**:
 - `dhcp` — rebuilds dnsmasq/odhcpd (DNS + DHCP for the whole LAN).
 - `firewall` — rebuilds zones/forwarding/rules (can lock out SSH/LuCI).
 - `system` SSH hardening — disabling password auth without a working key
-  (`system_password_auth: false` with an empty `vault_root_ssh_pubkey`).
+  (`system_password_auth: false` with an empty `vault_root_ssh_pubkey_file`).
 
 Safe to run without extra approval: `packages`, `wireless` (no radios = no-op),
 and `system` while `system_password_auth: true`.
@@ -198,6 +270,10 @@ console access to the device. For test devices, keep `network_enabled`,
 
 ## Validation Commands
 
+- `make check-deps` — verify the control-node prerequisites (auto-installs sshpass).
+- `make ans-deps-tools` — install the pinned toolchain (mise/asdf).
+- `make verify-keychain-pin` — verify the pinned Keychain asset SHA256.
+- `make ssh-agent-load` — load the configured keys into the Keychain agent.
 - `make ans-syntax` — `ansible-playbook --syntax-check` (uses a temp copy of the
   example inventory).
 - `make ans-lint` — syntax check + `ansible-lint` (production profile) +

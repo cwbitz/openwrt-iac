@@ -1,8 +1,9 @@
 #!/bin/sh
-# OpenWrt package installation: apk feed mirror, AdGuard Home and an arbitrary
-# extra-package list. dnsmasq-full and wpad-mbedtls must already be baked into
-# the firmware (they conflict with the stock dnsmasq / wpad-basic-mbedtls and a
-# runtime swap can break DNS/Wi-Fi), so they are only verified here.
+# OpenWrt package installation: apk feed mirror, AdGuard Home, Attended
+# Sysupgrade (ASU), a VM guest agent (only when running in a VM) and an
+# arbitrary extra-package list. Which dnsmasq/wpad variant the firmware ships
+# is the operator's ImageBuilder choice; the role probes capabilities where it
+# needs them (see wireless.sh) instead of hard-requiring a package.
 set -eu
 
 changed=0
@@ -18,6 +19,20 @@ ensure_pkg() {
     changed=1
 }
 
+is_virtual_machine() {
+    grep -qw hypervisor /proc/cpuinfo 2>/dev/null && return 0
+    [ -n "$(ls -A /sys/bus/virtio/devices 2>/dev/null)" ] && return 0
+    [ -n "$(ls -A /dev/virtio-ports 2>/dev/null)" ] && return 0
+    for f in /sys/class/dmi/id/sys_vendor /sys/class/dmi/id/product_name \
+             /sys/class/dmi/id/board_vendor /sys/class/dmi/id/chassis_vendor; do
+        [ -f "$f" ] || continue
+        if grep -qiE 'qemu|kvm|vmware|virtualbox|innotek|oracle|xen|bhyve|bochs|parallels|microsoft corporation|amazon ec2|google compute|alibaba cloud' "$f"; then
+            return 0
+        fi
+    done
+    return 1
+}
+
 # --- apk feed mirror ----------------------------------------------------------
 if [ -n "${OWRT_PACKAGE_MIRROR:-}" ] && [ -f /etc/apk/repositories.d/distfeeds.list ]; then
     if grep -q "$upstream" /etc/apk/repositories.d/distfeeds.list 2>/dev/null; then
@@ -28,21 +43,55 @@ fi
 
 apk update
 
-# --- Verify packages that must come from the firmware -------------------------
-if [ "${OWRT_REQUIRE_DNSMASQ_FULL:-true}" = "true" ] && ! pkg_installed dnsmasq-full; then
-    echo "ERROR: dnsmasq-full is required in the firmware image (build with -dnsmasq +dnsmasq-full)." >&2
-    exit 1
-fi
-if [ "${OWRT_REQUIRE_WPAD_MBEDTLS:-true}" = "true" ] && ! pkg_installed wpad-mbedtls; then
-    echo "ERROR: wpad-mbedtls is required in the firmware image (build with -wpad-basic-mbedtls +wpad-mbedtls)." >&2
-    exit 1
+# --- AdGuard Home (installed here; configured by the adguardhome slice) -------
+if [ "${OWRT_ADGUARDHOME_ENABLED:-false}" = "true" ]; then
+    ensure_pkg adguardhome
+    ensure_pkg luci-app-adguardhome
+    service adguardhome enable 2>/dev/null || true
 fi
 
-# --- AdGuard Home -------------------------------------------------------------
-if [ "${OWRT_INSTALL_ADGUARDHOME:-true}" = "true" ]; then
-    ensure_pkg adguardhome
-    service adguardhome enable 2>/dev/null || true
-    service adguardhome start 2>/dev/null || true
+# --- openNDS captive portal (installed here; configured by the opennds slice) --
+# openNDS itself is in the apk feed; the local PHP FAS additionally needs a web
+# server with php-cgi (there is no uhttpd PHP module), sha256sum is a hard
+# runtime requirement.
+if [ "${OWRT_OPENNDS_ENABLED:-false}" = "true" ]; then
+    ensure_pkg opennds
+    ensure_pkg coreutils-sha256sum
+    if [ "${OWRT_OPENNDS_FAS_MODE:-local}" = "local" ]; then
+        ensure_pkg lighttpd
+        ensure_pkg lighttpd-mod-cgi
+        ensure_pkg php8-cgi
+        ensure_pkg php8-mod-openssl
+    fi
+fi
+
+# --- Attended Sysupgrade (ASU) web UI + enable the auto upgrade check ---------
+if [ "${OWRT_INSTALL_ATTENDEDSYSUPGRADE:-true}" = "true" ]; then
+    ensure_pkg luci-app-attendedsysupgrade
+    asu_before="$(uci export attendedsysupgrade 2>/dev/null | md5sum)"
+    uci -q get attendedsysupgrade.client >/dev/null 2>&1 || uci set attendedsysupgrade.client=client
+    uci set attendedsysupgrade.client.auto_search='1'
+    uci set attendedsysupgrade.client.advanced_mode='1'
+    uci set attendedsysupgrade.client.upgrade_packages='1'
+    asu_after="$(uci export attendedsysupgrade 2>/dev/null | md5sum)"
+    if [ "$asu_before" != "$asu_after" ]; then
+        uci commit attendedsysupgrade
+        changed=1
+    else
+        uci revert attendedsysupgrade 2>/dev/null || true
+    fi
+fi
+
+# --- Guest agent (auto-detected: installed only when running in a VM) ---------
+if is_virtual_machine; then
+    ensure_pkg qemu-ga
+    for svc in qemu-ga qemu-guest-agent; do
+        if [ -x "/etc/init.d/$svc" ]; then
+            service "$svc" enable 2>/dev/null || true
+            service "$svc" start 2>/dev/null || true
+            break
+        fi
+    done
 fi
 
 # --- extra packages -----------------------------------------------------------

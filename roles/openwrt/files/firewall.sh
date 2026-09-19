@@ -57,6 +57,15 @@ fwd() {
     uci set "firewall.fwd_$1_$2.dest=$2"
 }
 
+# True when a VLAN is enabled (see network_vlans[].enabled). Only enabled VLANs
+# get zones / forwardings / rules. `lan` is always enabled.
+vlan_enabled() {
+    for v in $OWRT_ENABLED_VLANS; do
+        [ "$v" = "$1" ] && return 0
+    done
+    return 1
+}
+
 before="$(uci export firewall 2>/dev/null | md5sum)"
 for section in $(uci show firewall 2>/dev/null | cut -d'=' -f1 | sed 's/\.[^.]*$//' | sort -u); do
     uci -q delete "$section"
@@ -100,6 +109,7 @@ uci set firewall.wan.forward='REJECT'
 uci set firewall.wan.log='0'
 
 for zone in lan kid prod dev; do
+    vlan_enabled "$zone" || continue
     uci set "firewall.$zone=zone"
     uci set "firewall.$zone.name=$zone"
     uci add_list "firewall.$zone.network=$zone"
@@ -110,6 +120,7 @@ for zone in lan kid prod dev; do
 done
 
 for zone in guest iot; do
+    vlan_enabled "$zone" || continue
     uci set "firewall.$zone=zone"
     uci set "firewall.$zone.name=$zone"
     uci add_list "firewall.$zone.network=$zone"
@@ -120,14 +131,24 @@ for zone in guest iot; do
 done
 
 # --- Forwarding matrix --------------------------------------------------------
-for src in lan kid guest prod dev iot; do
+for src in $OWRT_ENABLED_VLANS; do
+    # A captive-portal zone is authorised by openNDS (nftables fwmark), not by an
+    # fw4 forwarding; adding it here would let clients bypass the portal login.
+    if [ "${OWRT_OPENNDS_ENABLED:-false}" = "true" ] && [ "$src" = "${OWRT_OPENNDS_IFACE:-guest}" ]; then
+        continue
+    fi
     fwd "$src" wan
 done
-for dest in kid guest prod dev iot; do
+for dest in $OWRT_ENABLED_VLANS; do
+    [ "$dest" = "lan" ] && continue
     fwd lan "$dest"
 done
-fwd kid prod
-fwd iot lan
+if vlan_enabled kid && vlan_enabled prod; then
+    fwd kid prod
+fi
+if vlan_enabled iot; then
+    fwd iot lan
+fi
 
 # --- WAN rules ----------------------------------------------------------------
 rule wan_allow_icmp 'WAN-Allow-ICMP' wan '' icmp '' ACCEPT
@@ -168,20 +189,26 @@ uci set firewall.wan_to_all_allow_icmpv6.limit='1000/sec'
 uci set firewall.wan_to_all_allow_icmpv6.family='ipv6'
 
 # --- KID rules ----------------------------------------------------------------
+if vlan_enabled kid; then
 rule kid_block_ssh 'KID-Block-SSH' kid '' tcp '22' REJECT
 uci set firewall.kid_block_ssh.enabled='1'
 rule kid_deny_luci_http 'KID-Deny-LuCI-HTTP' kid '' tcp '80' REJECT
 uci set firewall.kid_deny_luci_http.enabled='1'
 rule kid_deny_luci_https 'KID-Deny-LuCI-HTTPS' kid '' tcp '443' REJECT
 uci set firewall.kid_deny_luci_https.enabled='1'
+fi
 
 # --- GUEST rules --------------------------------------------------------------
+if vlan_enabled guest; then
 rule guest_allow_icmpv4 'GUEST-Allow-ICMPv4' guest '' icmp '' ACCEPT
 uci set firewall.guest_allow_icmpv4.family='ipv4'
 uci set firewall.guest_allow_icmpv4.enabled='1'
 rule guest_allow_dhcp_server 'GUEST-Allow-DHCP-Server' guest '' udp '67-68' ACCEPT
 uci set firewall.guest_allow_dhcp_server.family='ipv4'
 uci set firewall.guest_allow_dhcp_server.enabled='1'
+# With the captive portal enabled, guest internet access is granted per client by
+# openNDS after login; these blanket allows would bypass that and are skipped.
+if [ "${OWRT_OPENNDS_ENABLED:-false}" != "true" ] || [ "${OWRT_OPENNDS_IFACE:-guest}" != "guest" ]; then
 rule guest_to_wan_allow_ntp 'GUEST-to-WAN-Allow-NTP' guest wan udp '123' ACCEPT
 rule guest_to_wan_allow_do53 'GUEST-to-WAN-Allow-Do53' guest wan 'udp,tcp' '53' ACCEPT
 rule guest_to_wan_allow_doh 'GUEST-to-WAN-Allow-DoH' guest wan tcp '443' ACCEPT
@@ -189,24 +216,31 @@ rule guest_to_wan_allow_dot 'GUEST-to-WAN-Allow-DoT' guest wan tcp '853' ACCEPT
 rule guest_to_wan_allow_doq 'GUEST-to-WAN-Allow-DoQ' guest wan udp '784' ACCEPT
 rule guest_to_wan_allow_http 'GUEST-to-WAN-Allow-HTTP' guest wan tcp '80' ACCEPT
 rule guest_to_wan_allow_https 'GUEST-to-WAN-Allow-HTTPS' guest wan tcp '443' ACCEPT
+fi
+fi
 
 # --- PROD rules ---------------------------------------------------------------
+if vlan_enabled prod; then
 rule prod_block_ssh 'PROD-Block-SSH' prod '' tcp '22' REJECT
 uci set firewall.prod_block_ssh.enabled='1'
 rule prod_deny_luci_http 'PROD-Deny-LuCI-HTTP' prod '' tcp '80' REJECT
 uci set firewall.prod_deny_luci_http.enabled='1'
 rule prod_deny_luci_https 'PROD-Deny-LuCI-HTTPS' prod '' tcp '443' REJECT
 uci set firewall.prod_deny_luci_https.enabled='1'
+fi
 
 # --- DEV rules ----------------------------------------------------------------
+if vlan_enabled dev; then
 rule dev_block_ssh 'DEV-Block-SSH' dev '' tcp '22' REJECT
 uci set firewall.dev_block_ssh.enabled='1'
 rule dev_deny_luci_http 'DEV-Deny-LuCI-HTTP' dev '' tcp '80' REJECT
 uci set firewall.dev_deny_luci_http.enabled='1'
 rule dev_deny_luci_https 'DEV-Deny-LuCI-HTTPS' dev '' tcp '443' REJECT
 uci set firewall.dev_deny_luci_https.enabled='1'
+fi
 
 # --- IOT rules ----------------------------------------------------------------
+if vlan_enabled iot; then
 rule iot_allow_icmpv4 'IOT-Allow-ICMPv4' iot '' icmp '' ACCEPT
 uci set firewall.iot_allow_icmpv4.family='ipv4'
 uci set firewall.iot_allow_icmpv4.enabled='1'
@@ -243,6 +277,7 @@ rule iot_to_lan_allow_zigbee_1 'IOT-to-LAN-Allow-Zigbee-1' iot lan udp '19788' A
 uci set firewall.iot_to_lan_allow_zigbee_1.enabled='1'
 rule iot_to_lan_allow_zigbee_2 'IOT-to-LAN-Allow-Zigbee-2' iot lan udp '48899' ACCEPT
 uci set firewall.iot_to_lan_allow_zigbee_2.enabled='1'
+fi
 
 after="$(uci export firewall 2>/dev/null | md5sum)"
 if [ "$before" != "$after" ]; then

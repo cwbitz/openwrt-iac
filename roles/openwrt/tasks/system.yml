@@ -4,13 +4,13 @@
 - name: Warn when SSH password auth is disabled without an installed key
   ansible.builtin.debug:
     msg: >-
-      system_password_auth is false but vault_root_ssh_pubkey is empty: the
+      system_password_auth is false but vault_root_ssh_pubkey_file is empty: the
       device will reject password logins after this run. Make sure the
-      connecting key is already authorized, or provide vault_root_ssh_pubkey,
+      connecting key is already authorized, or provide vault_root_ssh_pubkey_file,
       or set system_password_auth: true.
   when:
     - not (system_password_auth | bool)
-    - root_ssh_pubkey | length == 0
+    - root_ssh_pubkey_file | length == 0
 
 - name: Configure the system (hostname, timezone, NTP, dropbear, root key, LuCI theme)
   ansible.builtin.script: system.sh
@@ -22,7 +22,9 @@
     OWRT_LUCI_MEDIAURLBASE: "{{ luci_mediaurlbase | default('/luci-static/bootstrap-dark') }}"
     OWRT_MANAGE_DROPBEAR: "{{ system_manage_dropbear | bool | lower }}"
     OWRT_PASSWORD_AUTH: "{{ system_password_auth | bool | lower }}"
-    OWRT_ROOT_SSH_PUBKEY: "{{ root_ssh_pubkey }}"
+    OWRT_ROOT_SSH_PUBKEY: >-
+      {{ (lookup('file', root_ssh_pubkey_file) | trim)
+         if (root_ssh_pubkey_file | length > 0) else '' }}
   register: openwrt_system
   changed_when: "'__CHANGED__' in openwrt_system.stdout"
   # noqa: command-instead-of-shell (script module is required; no target Python)

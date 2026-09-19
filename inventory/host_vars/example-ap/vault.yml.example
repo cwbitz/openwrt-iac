@@ -13,6 +13,6 @@
 
 # --- Operator-set values -----------------------------------------------------
 # Root password for the connection probe (empty when an SSH key is used).
-vault_root_pass: ""
+vault_root_password: ""
 # Root SSH public key installed into /etc/dropbear/authorized_keys.
-vault_root_ssh_pubkey: ""
+vault_root_ssh_pubkey_file: ""

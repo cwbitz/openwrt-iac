@@ -7,7 +7,10 @@
   environment:
     OWRT_MODE: "{{ (openwrt_preflight | default({})).mode | default(network_mode) }}"
     OWRT_IPV6_ENABLED: "{{ network_ipv6_enabled | bool | lower }}"
+    OWRT_ENABLED_VLANS: "{{ openwrt_vlans_active.keys() | join(' ') }}"
     OWRT_IOT_HA_DEST_IP: "{{ firewall_iot_ha_dest_ip }}"
+    OWRT_OPENNDS_ENABLED: "{{ opennds_enabled | bool | lower }}"
+    OWRT_OPENNDS_IFACE: "{{ opennds_interface }}"
   register: openwrt_firewall
   changed_when: "'__CHANGED__' in openwrt_firewall.stdout"
   # noqa: command-instead-of-shell (script module is required; no target Python)

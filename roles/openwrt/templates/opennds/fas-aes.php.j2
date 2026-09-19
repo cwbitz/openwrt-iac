@@ -1,0 +1,157 @@
+<?php
+/*
+ * Local Forward Authentication Service (FAS) for openNDS.
+ *
+ * Rendered and deployed by the openwrt-iac role; do not edit on the device.
+ * fas_secure_enabled=2: openNDS sends the request as AES-256-CBC data (base64)
+ * with a per-request IV, encrypted with the pre-shared faskey below.
+ *
+ * Credentials live in credentials.json (sha256 password/voucher hashes), which
+ * the role renders from the vault. A voucher is signed in with no password; an
+ * account requires the matching password.
+ */
+date_default_timezone_set("UTC");
+
+$key         = "{{ opennds_faskey }}";
+$gatewayname = "{{ opennds_gateway_name | replace('\\', '\\\\') | replace('"', '\\"') }}";
+$cipher      = "AES-256-CBC";
+
+$accounts = array();
+$vouchers = array();
+$creds_file = "/etc/opennds/fas/credentials.json";
+if (is_readable($creds_file)) {
+    $creds = json_decode(file_get_contents($creds_file), true);
+    if (is_array($creds)) {
+        if (isset($creds["accounts"]) && is_array($creds["accounts"])) {
+            $accounts = $creds["accounts"];
+        }
+        if (isset($creds["vouchers"]) && is_array($creds["vouchers"])) {
+            $vouchers = $creds["vouchers"];
+        }
+    }
+}
+
+$fas           = isset($_GET["fas"]) ? $_GET["fas"] : "";
+$iv            = isset($_GET["iv"]) ? $_GET["iv"] : "";
+$clientip      = $clientmac = $hid = $gatewayaddress = $gatewaymac = "";
+$authdir       = $originurl = $clientif = "";
+$ndsparams     = array("clientip", "clientmac", "gatewayname", "hid",
+                       "gatewayaddress", "gatewaymac", "authdir",
+                       "originurl", "clientif");
+
+if ($fas !== "" && $iv !== "") {
+    $decrypted = openssl_decrypt(base64_decode($fas), $cipher, $key, 0, $iv);
+    if ($decrypted !== false) {
+        foreach (explode(", ", $decrypted) as $pair) {
+            $parts = explode("=", $pair, 2);
+            if (count($parts) === 2 && in_array($parts[0], $ndsparams, true)) {
+                ${$parts[0]} = $parts[1];
+            }
+        }
+    }
+}
+
+if ($gatewayaddress === "") {
+    $gatewayaddress = isset($_SERVER["SERVER_ADDR"]) ? $_SERVER["SERVER_ADDR"] : "127.0.0.1";
+}
+if ($authdir === "") {
+    $authdir = "opennds_auth";
+}
+if ($gatewayname === "") {
+    $gatewayname = "{{ opennds_gateway_name | replace('\\', '\\\\') | replace('"', '\\"') }}";
+}
+
+function header_html($gatewayname) {
+    header("Cache-Control: no-cache");
+    echo "<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\">";
+    echo "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">";
+    echo "<title>" . htmlspecialchars($gatewayname) . "</title>";
+    echo "<style>body{font-family:sans-serif;background:#f2f2f2;margin:0;padding:16px;color:#111}"
+       . ".card{max-width:420px;margin:40px auto;background:#fff;border-radius:12px;padding:24px;"
+       . "box-shadow:0 2px 10px rgba(0,0,0,.1)}h1{font-size:1.3em;color:#1a7856;margin-top:0}"
+       . "label{display:block;margin:12px 0 4px}"
+       . "input[type=text],input[type=password]{width:100%;box-sizing:border-box;padding:10px;"
+       . "font-size:1em;border:1px solid #ccc;border-radius:8px}"
+       . "button{margin-top:16px;width:100%;padding:12px;font-size:1em;font-weight:bold;color:#fff;"
+       . "background:#1a7856;border:0;border-radius:8px}.err{color:#c20801;margin-top:12px}"
+       . ".muted{color:#666;font-size:.85em}</style></head><body><div class=\"card\">";
+}
+
+function footer_html() {
+    echo "</div></body></html>";
+}
+
+if (isset($_GET["status"])) {
+    header_html($gatewayname);
+    echo "<h1>Already signed in</h1><p>This device already has Internet access.</p>";
+    footer_html();
+    exit(0);
+}
+
+if (isset($_GET["landing"])) {
+    header_html($gatewayname);
+    echo "<h1>You are online</h1><p>Internet access has been granted.</p>";
+    footer_html();
+    exit(0);
+}
+
+if (isset($_GET["terms"])) {
+    header_html($gatewayname);
+    echo "<h1>Terms of use</h1><p>This hotspot is for guest use only. By signing in you accept "
+       . "that your device's network details may be logged. Do not use the service for unlawful "
+       . "activity.</p><button onclick=\"history.back()\">Back</button>";
+    footer_html();
+    exit(0);
+}
+
+$error = "";
+
+if (isset($_GET["login"])) {
+    $user = isset($_GET["username"]) ? trim($_GET["username"]) : "";
+    $password = isset($_GET["password"]) ? (string)$_GET["password"] : "";
+
+    $ok = false;
+    if ($user !== "" && $password === "" && in_array($user, $vouchers, true)) {
+        $ok = true;
+    } elseif ($user !== "" && isset($accounts[$user]) && hash("sha256", $password) === $accounts[$user]) {
+        $ok = true;
+    }
+
+    if ($ok) {
+        $tok        = hash("sha256", $hid . $key);
+        $authaction = "http://" . $gatewayaddress . "/" . trim($authdir, "/") . "/";
+        $port       = isset($_SERVER["SERVER_PORT"]) ? $_SERVER["SERVER_PORT"] : "2080";
+        $redir      = "http://" . $gatewayaddress . ":" . $port . "/fas-aes.php?landing=1";
+        $custom     = base64_encode("user=" . $user);
+
+        header_html($gatewayname);
+        echo "<h1>Signing you in&hellip;</h1>";
+        echo "<p class=\"muted\">If nothing happens, tap Continue.</p>";
+        echo "<form method=\"get\" action=\"" . htmlspecialchars($authaction) . "\">";
+        echo "<input type=\"hidden\" name=\"tok\" value=\"" . htmlspecialchars($tok) . "\">";
+        echo "<input type=\"hidden\" name=\"custom\" value=\"" . htmlspecialchars($custom) . "\">";
+        echo "<input type=\"hidden\" name=\"redir\" value=\"" . htmlspecialchars($redir) . "\">";
+        echo "<button type=\"submit\">Continue</button></form>";
+        echo "<script>document.forms[0].submit();</script>";
+        footer_html();
+        exit(0);
+    }
+    $error = "Invalid voucher or account. Please try again.";
+}
+
+header_html($gatewayname);
+echo "<h1>" . htmlspecialchars($gatewayname) . "</h1>";
+if ($error !== "") {
+    echo "<p class=\"err\">" . htmlspecialchars($error) . "</p>";
+}
+echo "<form method=\"get\" action=\"\">";
+echo "<input type=\"hidden\" name=\"fas\" value=\"" . htmlspecialchars($fas) . "\">";
+echo "<input type=\"hidden\" name=\"iv\" value=\"" . htmlspecialchars($iv) . "\">";
+echo "<label for=\"username\">Voucher code or username</label>";
+echo "<input type=\"text\" id=\"username\" name=\"username\" autocomplete=\"off\" autofocus>";
+echo "<label for=\"password\">Password (leave blank for a voucher)</label>";
+echo "<input type=\"password\" id=\"password\" name=\"password\" autocomplete=\"off\">";
+echo "<button type=\"submit\" name=\"login\" value=\"1\">Sign in</button>";
+echo "<p class=\"muted\">By signing in you accept the <a href=\"?terms=1\">terms of use</a>.</p>";
+echo "</form>";
+footer_html();

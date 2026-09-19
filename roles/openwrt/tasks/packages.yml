@@ -7,10 +7,11 @@
   ansible.builtin.script: packages.sh
   environment:
     OWRT_PACKAGE_MIRROR: "{{ openwrt_package_mirror }}"
-    OWRT_INSTALL_ADGUARDHOME: "{{ install_adguardhome | bool | lower }}"
+    OWRT_ADGUARDHOME_ENABLED: "{{ adguardhome_enabled | bool | lower }}"
+    OWRT_OPENNDS_ENABLED: "{{ opennds_enabled | bool | lower }}"
+    OWRT_OPENNDS_FAS_MODE: "{{ opennds_fas_mode }}"
+    OWRT_INSTALL_ATTENDEDSYSUPGRADE: "{{ install_attendedsysupgrade | bool | lower }}"
     OWRT_EXTRA_PACKAGES: "{{ openwrt_extra_packages | join(' ') }}"
-    OWRT_REQUIRE_DNSMASQ_FULL: "{{ (require_dnsmasq_full and dhcp_enabled) | bool | lower }}"
-    OWRT_REQUIRE_WPAD_MBEDTLS: "{{ (require_wpad_mbedtls and wireless_enabled) | bool | lower }}"
   register: openwrt_packages
   changed_when: "'__CHANGED__' in openwrt_packages.stdout"
   # noqa: command-instead-of-shell (script module is required; no target Python)

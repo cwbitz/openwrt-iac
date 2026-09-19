@@ -9,9 +9,11 @@ port of the original interactive provisioning shell script and configures:
   delegation, per-VLAN IPv6 and RA), per-VLAN static IPv4 and packet steering;
   `network_mode: ap` bridges the uplink into `br-lan` for a pure access point;
 - **system** — hostname, timezone, NTP sync, key-only dropbear, LuCI theme;
-- **packages** — apk mirror, SQM (cake), AdGuard Home and an arbitrary
-  extra-package list (`openwrt_extra_packages`); `dnsmasq-full` / `wpad-mbedtls`
-  must be baked into the firmware (they conflict with the stock packages);
+- **packages** — apk mirror, SQM (cake), AdGuard Home, daede (dae/daed eBPF
+  proxy + LuCI app, installed via its upstream one-liner), openNDS (guest splash
+  / captive portal), Attended Sysupgrade and an arbitrary extra-package list
+  (`openwrt_extra_packages`); the dnsmasq/wpad variant is the operator's
+  ImageBuilder choice (the role probes capabilities);
 - **wireless** — regulatory domain, per-band txpower, multi-SSID APs with
   802.11r/k/v roaming and client isolation;
 - **dhcp/dns** — one dnsmasq instance per zone, per-zone DHCP, cross-zone name
@@ -24,13 +26,28 @@ OpenWrt images ship no Python, so the role talks to the device with
 
 ## Requirements
 
-- Ansible core >= 2.16 on the control node, plus `sshpass` for password logins.
+- A version manager (**mise** or **asdf**) to install the pinned control-node
+  toolchain declared in `.tool-versions` (Python + Ansible core):
+
+  ```sh
+  mise install     # or: asdf install
+  ```
+
+- `sshpass` (only for root-password logins) is auto-installed by
+  `make check-deps` (passwordless `sudo apt-get`, else rootless into
+  `~/.local/bin`). `openssl` (auto-generates the vault secrets) comes from the
+  OS package manager.
+- `ansible-lint` + `yamllint` (optional; `make ans-lint` warns and skips them
+  when absent), e.g. `pipx install ansible-lint yamllint`.
 - Each OpenWrt device reachable over **Ethernet** (the preflight refuses a Wi-Fi
   session) with at least two Ethernet ports and DSA (or plain-NIC) switching.
 
 ## Quick start
 
 ```sh
+# 0. Install the pinned control-node toolchain (mise or asdf).
+mise install
+
 # 1. Generate the vault password (outside the repo; idempotent).
 make ans-vault-init
 
@@ -42,7 +59,7 @@ cp inventory/group_vars/openwrt/vault.yml.example \
    inventory/group_vars/openwrt/vault.yml
 
 # 3. Fill in hosts.yml, the operator knobs in vars.yml, then edit the vault and
-#    set vault_root_pass / vault_pppoe_username / vault_pppoe_password.
+#    set vault_root_password / vault_pppoe_username / vault_pppoe_password.
 make ans-vault-edit
 
 # 4. Configure the device(s).
@@ -64,21 +81,21 @@ running the packages that cannot be swapped at runtime. **Bake into the image:**
 1. **A management IP/interface that is up on first boot** (e.g. `192.168.10.1/24`
    on `lan`) — required here because the LAN uses `192.168.0.0/16` rather than the
    stock `192.168.1.1`.
-2. **`dnsmasq-full` and `wpad-mbedtls`** — they conflict with the stock
-   `dnsmasq` / `wpad-basic-mbedtls`, and swapping them at runtime can break DNS
-   (so the package fetch itself fails). Build with
-   `-dnsmasq +dnsmasq-full -wpad-basic-mbedtls +wpad-mbedtls`.
+2. **The packages the operator chose** (e.g. `luci`, `dnsmasq-full`,
+   `wpad-mbedtls`). The dnsmasq/wpad variant is an ImageBuilder/ASU decision; the
+   role probes the capabilities it needs and warns when one is unavailable.
 3. **LuCI** is assumed present (it ships with the ImageBuilder `base` set and the
    official images); add `luci` to `openwrt_extra_packages` if your image lacks it.
 
-The management credential is **not** baked: provide `vault_root_pass` (set once
-via LuCI/console on stock OpenWrt) and/or `vault_root_ssh_pubkey`, which the
+The management credential is **not** baked: provide `vault_root_password` (set once
+via LuCI/console on stock OpenWrt) and/or `vault_root_ssh_pubkey_file`, which the
 `system` slice installs; the connection probe uses them.
 
 Everything else belongs in this project: PPPoE, VLANs, hostname/timezone, IPv6,
-firewall, wireless, DHCP/DNS, AdGuard Home and arbitrary extra packages. The
-baked values are static and survive `sysupgrade` with "keep configuration";
-online upgrades via ASU/`owut` preserve `/etc/config` and the overlay.
+firewall, wireless, DHCP/DNS, AdGuard Home, daede, openNDS and arbitrary extra
+packages. The baked values are static and survive `sysupgrade` with "keep
+configuration"; online upgrades via ASU/`owut` preserve `/etc/config` and the
+overlay.
 
 ## Multiple devices (main + bypass + AP)
 
@@ -98,8 +115,9 @@ One inventory can hold several devices. Shared settings live in
 | Router-only extras | SQM/AdGuard | as needed | all off |
 
 Each slice has an enable toggle (`network_enabled`, `system_enabled`,
-`packages_enabled`, `wireless_enabled`, `dhcp_enabled`, `firewall_enabled`) that
-can be overridden per host. Ready templates:
+`packages_enabled`, `wireless_enabled`, `dhcp_enabled`, `firewall_enabled`,
+`adguardhome_enabled`, `daede_enabled`, `opennds_enabled`) that can be
+overridden per host. Ready templates:
 `inventory/host_vars/example/` (main), `inventory/host_vars/example-bypass/`
 (bypass) and `inventory/host_vars/example-ap/` (pure AP). When
 `secrets_per_host: true`, that device's auto-generated secrets are written to
@@ -110,8 +128,13 @@ for an AP so it inherits the main router's Wi-Fi keys and clients roam.
 
 ```
 .
+├── .tool-versions                        # pinned toolchain (single source of truth)
+├── mise.toml                             # mise tasks (never repeats tool versions)
+├── keychain.pin                          # pinned Keychain 3 version + SHA256
 ├── ansible.cfg
-├── .ansible-lint / .yamllint / requirements.yml
+├── .ansible-lint / .yamllint / requirements.yml / renovate.json
+├── .github/workflows/ci.yml              # lint/syntax on a vault-free inventory
+├── ci/{ansible-ci.cfg,inventory.yml}     # CI-only config (no vault, no device)
 ├── inventory/
 │   ├── hosts.yml.example                 # device(s) (real hosts.yml is gitignored)
 │   ├── group_vars/openwrt/{vars,vault}.yml.example
@@ -119,10 +142,11 @@ for an AP so it inherits the main router's Wi-Fi keys and clients roam.
 │   ├── host_vars/example-bypass/         # bypass-router overrides
 │   └── host_vars/example-ap/             # pure-AP overrides
 ├── playbooks/openwrt.yml                 # connection probe + role
+├── playbooks/ssh-agent-load.yml          # load host root keys (stdin fallback)
 └── roles/openwrt/
     ├── defaults/main.yml                 # fallbacks for the operator knobs
     ├── vars/main.yml                     # vault_* -> de-prefixed secret bridge
-    ├── tasks/{main,preflight,secrets,ensure_secrets,network,system,packages,wireless,dhcp,firewall}.yml
+    ├── tasks/{main,preflight,secrets,ensure_secrets,network,system,packages,wireless,dhcp,firewall,adguardhome,daede,opennds}.yml
     └── files/*.sh                        # target-side scripts (run via `script`)
 ```
 
@@ -132,15 +156,50 @@ Sensitive values live only in the encrypted vault, under `vault_`-prefixed keys.
 Task files reference the de-prefixed name (e.g. `{{ pppoe_password }}`); the
 mapping is the single `roles/openwrt/vars/main.yml` bridge. The `ensure_secrets`
 slice is reused from `proxmox-iac`. The vault password stays outside the repo at
-`~/.config/projects/openwrt-iac/vault_pass` (created by `make ans-vault-init`).
+`~/.config/projects/openwrt-iac/ansible_vault_password` (created by `make ans-vault-init`).
+
+## SSH agent & Keychain
+
+The connection probe tries the `root` password first, then a `root` SSH-agent
+key (no `-i` key path, so Ansible uses `SSH_AUTH_SOCK`).
+
+- **Normal case** (the private key's permissions can be fixed): no agent manager
+  is required. Load the key into any running agent with `ssh-add`, or just use
+  the root password.
+- **WSL `/mnt/c` or other unfixable permissions (mode 0777)**: use the pinned
+  Keychain 3 as the long-running agent. `make agent-setup` wires it into
+  `~/.bashrc` (idempotent); `make ssh-agent-load` starts/reuses the agent and
+  loads every key derived from the hosts' `vault_root_ssh_pubkey_file`;
+  `make check-ssh-agent` verifies identities are loaded.
+
+Key loading lives in `playbooks/ssh-agent-load.yml`: it first tries
+`ssh-add <key>` and, when OpenSSH rejects the file mode, falls back to
+`ssh-add - < <key>` (stdin), which skips the permission check. Keychain itself
+cannot bypass that check, which is why the loader is a playbook.
+`make ans-openwrt` runs `ssh-agent-load` first and re-evaluates the agent in the
+same shell, so Ansible and its localhost tasks inherit `SSH_AUTH_SOCK`.
+
+## CI
+
+`.github/workflows/ci.yml` runs on GitHub with no secrets and never touches a
+real device: it installs the same `.tool-versions` toolchain
+(`jdx/mise-action`), installs the pinned collections, then runs `sh -n`,
+`make ans-syntax`, `make ans-lint` and `make verify-keychain-pin` against the
+vault-free `ci/` inventory. Local and CI therefore use identical tool versions.
 
 ## Make targets
 
 | Target | Purpose |
 | --- | --- |
 | `make ans-vault-init` | Generate the vault password (idempotent) |
+| `make check-deps` | Verify prerequisites; auto-installs sshpass |
+| `make ans-deps-tools` | Install the pinned toolchain (mise/asdf) |
 | `make ans-vault-edit` | Edit the project vault (`FILE=` to override) |
 | `make ans-vault-view` | View the project vault (read-only) |
+| `make agent-setup` | Wire the Keychain agent into `~/.bashrc` (idempotent) |
+| `make ssh-agent-load` | Load the host root keys into the Keychain agent |
+| `make check-ssh-agent` | Ensure the agent has identities loaded |
+| `make verify-keychain-pin` | Verify the pinned Keychain asset SHA256 |
 | `make ans-syntax` | Ansible syntax check |
 | `make ans-lint` | Syntax check + ansible-lint + yamllint |
 | `make ans-openwrt` | Configure the device(s); `ANS_LIMIT=<host>` targets one |

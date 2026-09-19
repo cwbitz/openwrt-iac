@@ -7,6 +7,14 @@ set -eu
 
 fail() { echo "ERROR: $*" >&2; exit 1; }
 
+# Capability probe: 802.11k/v (rrm_*, time advertisement) require the full
+# `wpad-mbedtls`; the default `wpad-basic-mbedtls` only supports 802.11r. When
+# the full wpad is absent we keep 802.11r and skip k/v with a warning.
+has_full_wpad=0
+if apk list --installed 2>/dev/null | grep -q '^wpad-mbedtls-'; then
+    has_full_wpad=1
+fi
+
 vlan_id_of() {
     for rec in $OWRT_VLANS; do
         n="${rec%%:*}"
@@ -103,11 +111,15 @@ create_ap() {
             uci set "wireless.${section}.ft_over_ds=0"
             uci set "wireless.${section}.ft_psk_generate_local=1"
             uci set "wireless.${section}.reassociation_deadline=20000"
-            uci set "wireless.${section}.ieee80211k=1"
-            uci set "wireless.${section}.rrm_neighbor_report=1"
-            uci set "wireless.${section}.rrm_beacon_report=1"
-            uci set "wireless.${section}.time_advertisement=2"
-            uci set "wireless.${section}.time_zone=${OWRT_TIMEZONE_CODE}"
+            if [ "$has_full_wpad" = "1" ]; then
+                uci set "wireless.${section}.ieee80211k=1"
+                uci set "wireless.${section}.rrm_neighbor_report=1"
+                uci set "wireless.${section}.rrm_beacon_report=1"
+                uci set "wireless.${section}.time_advertisement=2"
+                uci set "wireless.${section}.time_zone=${OWRT_TIMEZONE_CODE}"
+            else
+                echo "WARNING: wpad-mbedtls not installed; skipping 802.11k/v (802.11r only)." >&2
+            fi
             ;;
         guest|iot)
             uci set "wireless.${section}.isolate=1"
@@ -118,7 +130,11 @@ create_ap() {
     esac
 }
 
-for iface in lan kid guest iot; do
+for iface in $OWRT_ENABLED_VLANS; do
+    case "$iface" in
+        lan|kid|guest|iot) ;;
+        *) continue ;;
+    esac
     if [ -n "$first_2g" ]; then
         create_ap "w${iface}_2g" "$first_2g" "$iface"
     fi

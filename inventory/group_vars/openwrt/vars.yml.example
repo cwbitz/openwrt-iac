@@ -19,7 +19,7 @@ ntp_servers: # [OPTIONAL] NTP servers used to sync time after configuration
 # untouched (safer while testing; restarting dropbear can drop the session).
 system_manage_dropbear: true
 # [OPTIONAL] false = disable SSH password auth (key-only) once a root key is
-# installed; true = keep password auth (use if you only have vault_root_pass).
+# installed; true = keep password auth (use if you only have vault_root_password).
 system_password_auth: false
 
 # --- Network -----------------------------------------------------------------
@@ -27,16 +27,20 @@ system_password_auth: false
 # pure L2 access point that bridges its uplink port into br-lan and never
 # creates a WAN interface (network_wan_proto is forced to none).
 network_mode: router
-# VLAN table (name / 802.1Q id / management IPv4 / IPv6 prefix delegation).
-# The name is used as the UCI interface section and the DNS domain label; the
-# `ipv6` flag opts a VLAN into IPv6 when network_ipv6_enabled is true.
+# VLAN table. `enabled` is the per-VLAN switch: `lan` is always enabled and
+# cannot be turned off; the others default to off and can be enabled per host.
+# Enabling a VLAN creates its network interface, firewall zone and (for
+# lan/kid/guest/iot) its Wi-Fi SSIDs. `ipv6` opts a VLAN into IPv6 and only
+# applies when network_ipv6_enabled is true (default true; disable e.g. iot to
+# shrink its attack surface). id/ipv4/ipv6 are all operator-customizable; lan's
+# ipv4 is NOT auto-detected (the router's LAN address is a design choice).
 network_vlans:
-  lan: { id: 10, ipv4: 192.168.10.1, ipv6: true }
-  kid: { id: 20, ipv4: 192.168.20.1, ipv6: false }
-  guest: { id: 30, ipv4: 192.168.30.1, ipv6: false }
-  prod: { id: 40, ipv4: 192.168.40.1, ipv6: true }
-  dev: { id: 50, ipv4: 192.168.50.1, ipv6: true }
-  iot: { id: 60, ipv4: 192.168.60.1, ipv6: false }
+  lan: { id: 10, ipv4: 192.168.10.1, enabled: true, ipv6: true }
+  kid: { id: 20, ipv4: 192.168.20.1, enabled: false, ipv6: true }
+  guest: { id: 30, ipv4: 192.168.30.1, enabled: false, ipv6: true }
+  prod: { id: 40, ipv4: 192.168.40.1, enabled: false, ipv6: true }
+  dev: { id: 50, ipv4: 192.168.50.1, enabled: false, ipv6: true }
+  iot: { id: 60, ipv4: 192.168.60.1, enabled: false, ipv6: false }
 network_netmask: 255.255.255.0 # [OPTIONAL] IPv4 netmask for every VLAN
 network_blackhole_vlan: 666 # [OPTIONAL] VLAN id blackholing unused access ports
 network_wan6_prefix_length: 62 # [OPTIONAL] minimum delegated IPv6 prefix length
@@ -96,20 +100,58 @@ sqm_isp_vlan: single # [OPTIONAL] none | single | qinq
 sqm_overhead_override: "" # [OPTIONAL] set a number to bypass the calculation
 
 # --- Packages ----------------------------------------------------------------
-# dnsmasq-full and wpad-mbedtls MUST be baked into the firmware: they conflict
-# with the stock dnsmasq / wpad-basic-mbedtls, and swapping them at runtime can
-# break DNS (so the package fetch itself fails). Build with:
-#   -dnsmasq +dnsmasq-full -wpad-basic-mbedtls +wpad-mbedtls
-# The role only verifies they are present (require_*), it never swaps them.
+# Which dnsmasq/wpad variant the firmware ships (dnsmasq-full, wpad-mbedtls, ...)
+# is the operator's ImageBuilder/ASU choice and is NOT preset by this project.
+# The role probes the capabilities it needs (e.g. 802.11k/v) and degrades with a
+# warning when a feature is unavailable, instead of hard-failing.
 openwrt_package_mirror: https://mirrors.ustc.edu.cn/openwrt # [OPTIONAL] apk feed mirror
-require_dnsmasq_full: true # [OPTIONAL] fail if the image lacks dnsmasq-full
-require_wpad_mbedtls: true # [OPTIONAL] fail if the image lacks wpad-mbedtls
-install_adguardhome: true # [OPTIONAL] AdGuard Home via the apk feed
-# [OPTIONAL] Extra packages installed verbatim. Ready-made sets:
+# Service toggles: <service>_enabled installs the package AND injects/commits
+# its configuration via the matching slice. Default off; enable per host.
+adguardhome_enabled: false # [OPTIONAL] AdGuard Home (install + config injection)
+# [OPTIONAL] daede (dae/daed eBPF proxy + LuCI app). NOT an apk feed package:
+# installed by the dedicated daede slice via the upstream one-liner, so it must
+# never be listed in openwrt_extra_packages. daede_core: dae | daed | both;
+# daede_reinstall: true re-runs the installer to upgrade an existing install.
+daede_enabled: false
+daede_core: daed
+daede_install_url: https://raw.githubusercontent.com/kenzok8/openwrt-daede/refs/heads/main/scripts/install.sh
+daede_reinstall: false
+install_attendedsysupgrade: true # [OPTIONAL] ASU web UI + auto upgrade check
+# [OPTIONAL] openNDS captive portal for the guest VLAN (splash + login).
+# Installed via apk but configured by the role, so it is a <service>_enabled
+# toggle and must never be listed in openwrt_extra_packages.
+#   fas_mode: local  -> PHP FAS on the router (lighttpd + php8-cgi),
+#                      validates vault_opennds_accounts / vault_opennds_vouchers.
+#             remote -> external HTTPS FAS (FAS/RADIUS lives outside this repo);
+#                      set opennds_fas_host, opennds_fas_port: 443 and secure 3.
+opennds_enabled: false
+opennds_interface: guest
+opennds_gateway_name: Guest WiFi
+opennds_gateway_fqdn: status.client # [OPTIONAL] CPD status page FQDN (option 114)
+opennds_fas_mode: local
+opennds_fas_secure_enabled: 2 # [OPTIONAL] 2 local (http) / 3 remote (https)
+opennds_fas_host: "" # [OPTIONAL] remote FAS FQDN, no scheme
+opennds_fas_port: 2080 # [OPTIONAL] local: 2080 (port 80 forbidden); remote: 443
+opennds_fas_path: /fas-aes.php
+opennds_walled_garden_fqdn: [] # [OPTIONAL] preauthenticated FQDNs (remote FAS auto-added)
+opennds_walled_garden_ports: [] # [OPTIONAL] preauthenticated ports
+# Reserved quota/session knobs (empty = unlimited). Global; per-account values can
+# be wired later via the FAS/BinAuth interface.
+opennds_session_timeout: ""
+opennds_uploadrate: ""
+opennds_downloadrate: ""
+opennds_uploadquota: ""
+opennds_downloadquota: ""
+opennds_fup_upload_throttle_rate: ""
+opennds_fup_download_throttle_rate: ""
+# [OPTIONAL] Extra packages installed verbatim and NOT configured by this role.
+# Anything needing configuration belongs in a slice + <service>_enabled toggle.
+# Ready-made sets:
 #   base:   [openssl-util, openssh-sftp-server, rsync]
 #   extras: [curl, vim-full, diffutils, bind-dig, nping, conntrack, tcpdump]
 #   i18n:   [luci-i18n-base-zh-cn, luci-i18n-firewall-zh-cn]
 #   stats:  [luci-app-statistics, collectd-mod-irq, collectd-mod-sensors]
+#   resize: [parted, fdisk, resize2fs]   (online rootfs expansion)
 openwrt_extra_packages: []
 luci_mediaurlbase: /luci-static/bootstrap-dark # [OPTIONAL] LuCI theme
 

@@ -1,0 +1,52 @@
+---
+# openNDS captive-portal slice: points openNDS at a local (PHP) or remote FAS,
+# rebuilds the managed UCI options, deploys the local FAS assets and restarts
+# only when the rendered config changed. The `opennds` package (and, for a local
+# FAS, lighttpd + php8-cgi) is installed by the packages slice; the vault
+# credentials reach the device only through script environment variables.
+
+- name: Assert the captive-portal interface is an enabled VLAN
+  ansible.builtin.assert:
+    that:
+      - opennds_interface in openwrt_vlans_active
+    fail_msg: >-
+      opennds_interface '{{ opennds_interface }}' is not an enabled VLAN on
+      {{ inventory_hostname }}. Enable it in network_vlans (and run the network
+      slice) before enabling the captive portal.
+
+- name: Render the local FAS front-end and credential table
+  ansible.builtin.set_fact:
+    opennds_fas_b64: "{{ lookup('template', role_path + '/templates/opennds/fas-aes.php.j2') | b64encode }}"
+    opennds_creds_b64: "{{ lookup('template', role_path + '/templates/opennds/credentials.json.j2') | b64encode }}"
+  no_log: true
+
+- name: Configure openNDS (local/remote FAS, walled garden, session/quota knobs)
+  ansible.builtin.script: opennds.sh
+  environment:
+    OWRT_OPENNDS_ENABLED: "{{ opennds_enabled | bool | lower }}"
+    OWRT_OPENNDS_IFACE: "{{ opennds_interface }}"
+    OWRT_OPENNDS_IFACE_IP: "{{ network_vlans[opennds_interface].ipv4 | default('') }}"
+    OWRT_OPENNDS_GATEWAY_NAME: "{{ opennds_gateway_name }}"
+    OWRT_OPENNDS_GATEWAY_PORT: "2050"
+    OWRT_OPENNDS_GATEWAY_FQDN: "{{ opennds_gateway_fqdn }}"
+    OWRT_OPENNDS_FAS_MODE: "{{ opennds_fas_mode }}"
+    OWRT_OPENNDS_FAS_SECURE_ENABLED: "{{ opennds_fas_secure_enabled }}"
+    OWRT_OPENNDS_FAS_HOST: "{{ opennds_fas_host }}"
+    OWRT_OPENNDS_FAS_PORT: "{{ opennds_fas_port }}"
+    OWRT_OPENNDS_FAS_PATH: "{{ opennds_fas_path }}"
+    OWRT_OPENNDS_WALLED_FQDN: "{{ opennds_walled_garden_fqdn | join(' ') }}"
+    OWRT_OPENNDS_WALLED_PORTS: "{{ opennds_walled_garden_ports | join(' ') }}"
+    OWRT_OPENNDS_SESSION_TIMEOUT: "{{ opennds_session_timeout }}"
+    OWRT_OPENNDS_UPLOADRATE: "{{ opennds_uploadrate }}"
+    OWRT_OPENNDS_DOWNLOADRATE: "{{ opennds_downloadrate }}"
+    OWRT_OPENNDS_UPLOADQUOTA: "{{ opennds_uploadquota }}"
+    OWRT_OPENNDS_DOWNLOADQUOTA: "{{ opennds_downloadquota }}"
+    OWRT_OPENNDS_FUP_UP: "{{ opennds_fup_upload_throttle_rate }}"
+    OWRT_OPENNDS_FUP_DOWN: "{{ opennds_fup_download_throttle_rate }}"
+    OWRT_OPENNDS_FAKEY: "{{ opennds_faskey }}"
+    OWRT_OPENNDS_FAS_B64: "{{ opennds_fas_b64 }}"
+    OWRT_OPENNDS_CREDS_B64: "{{ opennds_creds_b64 }}"
+  register: openwrt_opennds
+  changed_when: "'__CHANGED__' in openwrt_opennds.stdout"
+  no_log: true
+  # noqa: command-instead-of-shell (script module is required; no target Python)

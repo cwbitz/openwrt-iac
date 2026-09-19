@@ -1,6 +1,6 @@
 ---
 # Dispatcher for the OpenWrt slices. Run subsets with `--tags`:
-#   --tags network | system | packages | wireless | dhcp | firewall
+#   --tags network | system | packages | wireless | dhcp | firewall | adguardhome | daede | opennds
 # preflight and secrets are tagged `always` (they gate/support every slice).
 # Without --tags the whole role runs.
 #
@@ -45,3 +45,18 @@
   ansible.builtin.import_tasks: firewall.yml
   tags: [firewall]
   when: firewall_enabled | default(true) | bool
+
+- name: Configure AdGuard Home (inject AdGuardHome.yaml, restart)
+  ansible.builtin.import_tasks: adguardhome.yml
+  tags: [adguardhome]
+  when: adguardhome_enabled | default(false) | bool
+
+- name: Install daede (dae/daed + LuCI app) via the upstream installer
+  ansible.builtin.import_tasks: daede.yml
+  tags: [daede]
+  when: daede_enabled | default(false) | bool
+
+- name: Configure the openNDS captive portal (guest splash + local/remote FAS)
+  ansible.builtin.import_tasks: opennds.yml
+  tags: [opennds]
+  when: opennds_enabled | default(false) | bool
