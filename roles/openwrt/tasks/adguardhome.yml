@@ -22,15 +22,22 @@
   ansible.builtin.raw: |
     set -eu
     dest=/etc/adguardhome/adguardhome.yaml
+    stamp=/etc/adguardhome/.adguardhome.yaml.applied
     mkdir -p /etc/adguardhome
     tmp="$(mktemp)"
     openssl base64 -d -A < /tmp/.adguardhome.yaml.b64 > "$tmp"
     rm -f /tmp/.adguardhome.yaml.b64
-    if [ -f "$dest" ] && [ "$(md5sum < "$tmp" | cut -d' ' -f1)" = "$(md5sum < "$dest" | cut -d' ' -f1)" ]; then
+    # AdGuard Home rewrites/normalises $dest on startup, so comparing the render
+    # against $dest would always differ and restart the service on every run.
+    # Compare against the last-applied render (stamp) instead.
+    if [ -f "$dest" ] && [ -f "$stamp" ] \
+       && [ "$(md5sum < "$tmp" | cut -d' ' -f1)" = "$(md5sum < "$stamp" | cut -d' ' -f1)" ]; then
       echo "__OK__"
     else
       cp "$tmp" "$dest"
       chmod 0600 "$dest"
+      cp "$tmp" "$stamp"
+      chmod 0600 "$stamp"
       service adguardhome restart
       echo "__CHANGED__"
     fi

@@ -149,6 +149,11 @@ openwrt_extra_packages: []
 # --- AdGuard Home (used when adguardhome_enabled=true) ------------------------
 # The role injects AdGuardHome.yaml with the "family-safe, ultra-stable" filter
 # set (AdGuard DNS filter + OISD Big + CHN AdRules + URLHaus).
+# AGH config schema written into the injected file. It MUST be >= the schema the
+# installed AdGuard Home ships with (34 for 0.107.x); if it is missing/older AGH
+# runs its config migrator on every start, which corrupts `bootstrap_dns` and
+# crash-loops the service. Bump it when a newer AGH raises its schema.
+adguardhome_schema_version: 34
 adguardhome_http_port: 8080
 adguardhome_language: zh-cn
 adguardhome_upstream_dns:
