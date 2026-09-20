@@ -12,7 +12,6 @@
     OWRT_ENABLED_VLANS: "{{ openwrt_vlans_active.keys() | join(' ') }}"
     OWRT_IPV6_ENABLED: "{{ network_ipv6_enabled | bool | lower }}"
     OWRT_DNSMASQ_PORT: "{{ network_dnsmasq_port }}"
-    OWRT_UPSTREAM_PORT: "{{ network_upstream_port }}"
     OWRT_DOMAIN_SUFFIX: "{{ network_domain_suffix }}"
     OWRT_OPENNDS_ENABLED: "{{ opennds_enabled | bool | lower }}"
     OWRT_OPENNDS_IFACE: "{{ opennds_interface }}"

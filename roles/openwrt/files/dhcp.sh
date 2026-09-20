@@ -52,9 +52,18 @@ for iface in $OWRT_ENABLED_VLANS; do
 
     uci set "dhcp.${instance}=dnsmasq"
     uci add_list "dhcp.${instance}.interface=${iface}"
-    uci add_list "dhcp.${instance}.notinterface=loopback"
     uci set "dhcp.${instance}.nonwildcard=1"
-    uci set "dhcp.${instance}.listen_address=${ip_addr}"
+    uci add_list "dhcp.${instance}.listen_address=${ip_addr}"
+    # The lan instance is the resolver AdGuard Home reaches for local names and
+    # private PTR, so it must also listen on loopback (AGH forwards
+    # [/<suffix>/] and local_ptr_upstreams to 127.0.0.1:<dnsmasq_port>). The
+    # other zones keep loopback excluded to avoid several instances fighting
+    # over 127.0.0.1:<dnsmasq_port>.
+    if [ "$iface" = "lan" ]; then
+        uci add_list "dhcp.${instance}.listen_address=127.0.0.1"
+    else
+        uci add_list "dhcp.${instance}.notinterface=loopback"
+    fi
     uci set "dhcp.${instance}.port=${OWRT_DNSMASQ_PORT}"
     uci set "dhcp.${instance}.authoritative=1"
     uci set "dhcp.${instance}.leasefile=/tmp/dhcp.leases.${iface}"
@@ -67,7 +76,9 @@ for iface in $OWRT_ENABLED_VLANS; do
     uci set "dhcp.${instance}.fqdn=1"
     uci set "dhcp.${instance}.localuse=0"
     uci set "dhcp.${instance}.local=/${domain}/"
-    uci add_list "dhcp.${instance}.server=127.0.0.1#${OWRT_UPSTREAM_PORT}"
+    # No upstream: AdGuard Home fronts clients on :53 and only queries this
+    # local-zone instance for local names/PTR. Pointing dnsmasq at AGH here
+    # would loop `.internal` queries (AGH forwards `*.<suffix>` straight back).
     uci set "dhcp.${instance}.noresolv=1"
     uci set "dhcp.${instance}.domainneeded=1"
     uci set "dhcp.${instance}.rapidcommit=0"

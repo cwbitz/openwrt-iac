@@ -73,7 +73,6 @@ network_blackhole_vlan: 666
 network_wan6_prefix_length: 62
 network_steering_ram_percent: 1
 network_dnsmasq_port: 54
-network_upstream_port: 1053
 network_domain_suffix: internal
 network_wan_device: ""
 network_lan_ports: ""
