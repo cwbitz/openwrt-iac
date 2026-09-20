@@ -1,12 +1,14 @@
 ---
-# Example per-host vault for the PURE AP. This file is OPTIONAL: the AP example
-# keeps `secrets_per_host: false`, so it shares the group vault (and therefore
-# the main router's Wi-Fi keys, which is what makes roaming work).
+# Example per-host vault for the PURE AP. Secrets are always per-host, so the AP
+# keeps its own vault here.
 #
-# Copy it to inventory/host_vars/<ap-host>/vault.yml only if this device needs
-# its own operator-set secrets (e.g. a different root password for the probe):
+# For seamless roaming the AP MUST carry the same Wi-Fi keys as the main router:
+# copy the main router's `vault_wifi_*` values into this vault BEFORE the first
+# run (otherwise each device generates its own keys and clients cannot roam).
+#
+# Copy it to inventory/host_vars/<ap-host>/vault.yml and edit/encrypt it:
 #   cp vault.yml.example <ap-host>/vault.yml
-#   make ans-vault-edit FILE=inventory/host_vars/<ap-host>/vault.yml
+#   make ans-vault-edit VAULT_FILE=inventory/host_vars/<ap-host>/vault.yml
 #
 # Every key is `vault_`-prefixed; the role exposes de-prefixed names to task
 # files. The real vault.yml is gitignored; only this *.example is committed.
@@ -16,3 +18,9 @@
 vault_root_password: ""
 # Root SSH public key installed into /etc/dropbear/authorized_keys.
 vault_root_ssh_pubkey_file: ""
+
+# --- Roaming: copy these from the main router's vault ------------------------
+# vault_wifi_lan_key: ""
+# vault_wifi_kid_key: ""
+# vault_wifi_guest_key: ""
+# vault_wifi_iot_key: ""

@@ -15,7 +15,6 @@
 #   * dhcp_enabled: false             -> the main router serves DHCP/DNS
 #   * firewall_enabled: true          -> full zone/forwarding firewall
 #   * sqm/adguard as needed           -> router services, adjust per deployment
-#   * secrets_per_host: true          -> distinct Wi-Fi keys for this device
 #
 # Topology note: this example uses its own (different) subnets — a "router
 # behind router" bypass. If instead the bypass must share the main router's
@@ -34,12 +33,12 @@ network_require_ipv6: false
 
 # Distinct VLAN ranges for the bypass.
 network_vlans:
-  lan: { id: 10, ipv4: 192.168.10.1, enabled: true, ipv6: true }
-  kid: { id: 20, ipv4: 192.168.20.1, enabled: false, ipv6: true }
-  guest: { id: 30, ipv4: 192.168.30.1, enabled: false, ipv6: true }
-  prod: { id: 40, ipv4: 192.168.40.1, enabled: false, ipv6: true }
-  dev: { id: 50, ipv4: 192.168.50.1, enabled: false, ipv6: true }
-  iot: { id: 60, ipv4: 192.168.60.1, enabled: false, ipv6: false }
+  lan: { id: 10, ipv4: 192.168.10.1, enabled: true, ipv6: true, roaming: true }
+  kid: { id: 20, ipv4: 192.168.20.1, enabled: false, ipv6: true, roaming: true }
+  guest: { id: 30, ipv4: 192.168.30.1, enabled: false, ipv6: true, roaming: true }
+  prod: { id: 40, ipv4: 192.168.40.1, enabled: false, ipv6: true, roaming: true }
+  dev: { id: 50, ipv4: 192.168.50.1, enabled: false, ipv6: true, roaming: true }
+  iot: { id: 60, ipv4: 192.168.60.1, enabled: false, ipv6: false, roaming: true }
 
 # The main router serves DHCP/DNS; skip the DHCP slice on the bypass.
 dhcp_enabled: false
@@ -52,6 +51,5 @@ packages_enabled: true # needed for wpad-mbedtls (Wi-Fi)
 # Router services as needed; adjust per deployment.
 sqm_enabled: true
 adguardhome_enabled: false
-
-# Keep this device's Wi-Fi keys distinct from the main router/AP.
-secrets_per_host: true
+daede_enabled: false
+opennds_enabled: false

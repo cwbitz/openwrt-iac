@@ -35,7 +35,7 @@ directory); paths in this document are relative to the repo root.
 Multiple devices (e.g. a main router + a bypass router) are supported by one
 inventory. `group_vars/openwrt/vars.yml` holds the shared defaults; per-device
 differences go in `host_vars/<host>/main.yml` and per-device secrets in
-`host_vars/<host>/vault.yml` (`secrets_per_host: true`).
+`host_vars/<host>/vault.yml` (always per-host; there is no shared group vault).
 
 Out of scope (managed elsewhere): the Proxmox hypervisor and its VMs
 (`proxmox-iac`), container stacks (`ansible-docker-stack-deployer`), and any
@@ -138,8 +138,8 @@ defaults live in `group_vars/openwrt/vars.yml`; **only differences** go in
   role bridges the former WAN port into `br-lan` as the VLAN trunk and forces
   `network_wan_proto: none` (no routed WAN); the firewall slice then applies a
   permissive LAN-only firewall. The AP must use DIFFERENT management IPs than the
-  main router (`192.168.x.2`) and must share the main router's Wi-Fi keys (leave
-  `secrets_per_host: false`) so clients roam.
+  main router (`192.168.x.2`) and must use the main router's Wi-Fi keys (copy them
+  into the AP's own `host_vars/<host>/vault.yml`) so clients roam.
 - **Slice toggles** (per-host overridable): `network_enabled`, `system_enabled`,
   `packages_enabled`, `wireless_enabled`, `dhcp_enabled`, `firewall_enabled`.
   `tasks/main.yml` gates each `import_tasks` with
@@ -153,10 +153,16 @@ defaults live in `group_vars/openwrt/vars.yml`; **only differences** go in
   WAN6 DHCPv6/PD client, the per-VLAN `ip6assign` (only for VLANs whose `ipv6`
   flag is true) and router advertisements, and sets `firewall.disable_ipv6`
   accordingly. There is no separate per-WAN6 toggle.
-- **Per-device secrets**: `secrets_per_host` (default `false`) selects
-  `host_vars/<host>/vault.yml` instead of the shared group vault, so the Wi-Fi
-  keys differ per device. The `secrets` slice passes `ensure_secrets_vault_file`
-  / `ensure_secrets_per_host` accordingly.
+- **Wi-Fi roaming is a global switch + per-VLAN flag**: `wifi_roaming_enabled`
+  (default `true`) is the master 802.11r/k/v switch; each VLAN's
+  `network_vlans[].roaming` (default `true`) opts it in. Roaming is applied only
+  when BOTH are true (same pattern as IPv6). 802.11k/v additionally require the
+  full `wpad-mbedtls`; only 802.11r is applied otherwise (with a warning).
+- **Per-device secrets**: every device keeps its secrets in its own
+  `host_vars/<host>/vault.yml`; there is no shared group vault. The `secrets`
+  slice always targets that file (`ensure_secrets_vault_file`), so auto-generated
+  Wi-Fi keys differ per device. For roaming, an AP must carry the SAME Wi-Fi keys
+  as the main router (copy them into the AP's own vault).
 - **AdGuard Home**: `adguardhome_enabled` (default false) makes the `packages`
   slice install `adguardhome` + `luci-app-adguardhome` and the `adguardhome`
   slice inject `templates/AdGuardHome.yaml.j2` (AGH on `:53`, local lookups to
@@ -181,8 +187,8 @@ defaults live in `group_vars/openwrt/vars.yml`; **only differences** go in
 
 ## Secrets & Vault (Mandatory)
 
-- Vault keys live in `inventory/group_vars/openwrt/vault.yml` (gitignored; per-host
-  overrides in `host_vars/<host>/vault.yml`). **Every key is prefixed `vault_`.**
+- Vault keys live in `host_vars/<host>/vault.yml` (one per device; gitignored).
+  There is no shared group vault. **Every key is prefixed `vault_`.**
 - Role task files reference only the **de-prefixed** placeholder: the mapping
   lives in `roles/openwrt/vars/main.yml`
   (e.g. `pppoe_password: "{{ vault_pppoe_password | default('') }}"`), so
@@ -192,7 +198,8 @@ defaults live in `group_vars/openwrt/vars.yml`; **only differences** go in
   (`ansible/roles/pve/tasks/ensure_secrets.yml`): it generates missing secrets
   with `openssl` on the control node, never rotates existing values, encrypts
   them into the vault, loads them into the run, and prints them once.
-- Auto-generated keys: `vault_wifi_{lan,kid,guest,iot}_key`. Operator-set keys:
+- Auto-generated keys: `vault_wifi_{lan,kid,guest,iot}_key` and (only when
+  `opennds_enabled`) `vault_opennds_faskey`. Operator-set keys:
   `vault_root_password`, `vault_root_ssh_pubkey_file`, `vault_pppoe_username`,
   `vault_pppoe_password`.
 - The vault password lives OUTSIDE the repo at
@@ -201,7 +208,9 @@ defaults live in `group_vars/openwrt/vars.yml`; **only differences** go in
   `ansible.cfg`). Real `vault*.yml` files are gitignored; only `*.example`
   templates are committed.
 - Invoke vault operations via `make ans-vault-edit` / `make ans-vault-view`
-  (they export the correct password file). If you call `ansible-vault` directly,
+  (they export the correct password file) and pass the per-host vault, e.g.
+  `make ans-vault-edit VAULT_FILE=inventory/host_vars/<host>/vault.yml`.
+  If you call `ansible-vault` directly,
   make sure a globally exported `ANSIBLE_VAULT_PASSWORD_FILE` from another
   project does not override this project's `ansible.cfg` (env vars win).
 

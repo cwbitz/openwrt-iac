@@ -10,11 +10,11 @@
 #
 # Suggested configuration (see the rationale below):
 #   * network_mode: ap                -> bridge the uplink, no WAN
-#   * network_vlans: 192.168.x.2         -> the AP needs its OWN management IPs
+#   * network_vlans: 192.168.x.2       -> the AP needs its OWN management IPs
 #   * network_ipv6_enabled: false     -> the main router owns IPv6/RA
 #   * dhcp_enabled: false             -> the main router serves DHCP/DNS
 #   * firewall_enabled: true          -> applied as a permissive LAN-only firewall
-#   * same SSID basename + Wi-Fi keys -> inherited (do NOT set secrets_per_host)
+#   * same SSID basename + Wi-Fi keys -> copy the main router's keys into this AP's vault
 #   * sqm/adguard off                 -> router-only services
 #
 # Port note: the role puts the uplink first (trunk) and the first remaining port
@@ -32,13 +32,14 @@ network_require_ipv6: false
 
 # The AP extends the main router's VLANs, so it uses the SAME VLAN ids and
 # subnets but DIFFERENT host addresses (192.168.x.2 instead of 192.168.x.1).
+# DESENSITIZED placeholder addresses (match the main router's real subnets).
 network_vlans:
-  lan: { id: 10, ipv4: 192.168.10.2, enabled: true, ipv6: true }
-  kid: { id: 20, ipv4: 192.168.20.2, enabled: true, ipv6: true }
-  guest: { id: 30, ipv4: 192.168.30.2, enabled: true, ipv6: true }
-  prod: { id: 40, ipv4: 192.168.40.2, enabled: true, ipv6: true }
-  dev: { id: 50, ipv4: 192.168.50.2, enabled: true, ipv6: true }
-  iot: { id: 60, ipv4: 192.168.60.2, enabled: true, ipv6: false }
+  lan: { id: 10, ipv4: 192.168.10.2, enabled: true, ipv6: true, roaming: true }
+  kid: { id: 20, ipv4: 192.168.20.2, enabled: true, ipv6: true, roaming: true }
+  guest: { id: 30, ipv4: 192.168.30.2, enabled: true, ipv6: true, roaming: true }
+  prod: { id: 40, ipv4: 192.168.40.2, enabled: true, ipv6: true, roaming: true }
+  dev: { id: 50, ipv4: 192.168.50.2, enabled: true, ipv6: true, roaming: true }
+  iot: { id: 60, ipv4: 192.168.60.2, enabled: true, ipv6: false, roaming: true }
 
 # The main router is the only DHCP/DNS server.
 dhcp_enabled: false
@@ -51,8 +52,9 @@ packages_enabled: true # needed for wpad-mbedtls (Wi-Fi)
 # Router-only services are disabled on the AP.
 sqm_enabled: false
 adguardhome_enabled: false
+daede_enabled: false
+opennds_enabled: false
 
-# Share the group vault so the Wi-Fi keys match the main router (seamless
-# roaming). Use secrets_per_host: true only if this AP must have a distinct
-# SSID/key set.
-secrets_per_host: false
+# Roaming: this AP must carry the SAME Wi-Fi keys as the main router. Auto-
+# generated keys are per-host, so copy the main router's vault_wifi_* values into
+# this AP's own host_vars/<ap-host>/vault.yml before the first run.
