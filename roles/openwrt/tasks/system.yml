@@ -16,6 +16,7 @@
   ansible.builtin.script: system.sh
   environment:
     OWRT_HOSTNAME: "{{ hostname }}"
+    OWRT_LAN_IP: "{{ network_vlans.lan.ipv4 | default('') }}"
     OWRT_TIMEZONE: "{{ timezone }}"
     OWRT_TIMEZONE_CODE: "{{ timezone_code }}"
     OWRT_NTP_SERVERS: "{{ ntp_servers | join(' ') }}"

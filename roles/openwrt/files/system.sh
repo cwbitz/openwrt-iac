@@ -79,6 +79,22 @@ if [ -n "${OWRT_ROOT_SSH_PUBKEY:-}" ]; then
     chmod 600 "$auth"
 fi
 
+# --- Register the router's own name in /etc/hosts -----------------------------
+# dnsmasq's add_local_fqdn does not reliably publish the router name for
+# per-instance dnsmasq configs, so manage a static /etc/hosts entry here
+# (marked `openwrt-iac`). With dnsmasq `expand-hosts`, this makes <hostname>
+# resolve as well as its zone FQDN (<hostname>.<zone>.<domain_suffix>).
+if [ -n "${OWRT_LAN_IP:-}" ]; then
+    tmp_hosts="$(mktemp)"
+    grep -v 'openwrt-iac' /etc/hosts > "$tmp_hosts" 2>/dev/null || true
+    printf '%s\t%s\t# openwrt-iac\n' "$OWRT_LAN_IP" "$OWRT_HOSTNAME" >> "$tmp_hosts"
+    if ! cmp -s "$tmp_hosts" /etc/hosts; then
+        cat "$tmp_hosts" > /etc/hosts
+        changed=1
+    fi
+    rm -f "$tmp_hosts"
+fi
+
 # --- Synchronize system time (first reachable server) -------------------------
 if command -v ntpd >/dev/null 2>&1; then
     service sysntpd stop 2>/dev/null || true
