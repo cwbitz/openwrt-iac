@@ -8,11 +8,8 @@
 project_ansible_dir: "{{ playbook_dir | dirname }}"
 # The repo root IS the Ansible project root (no nested ansible/ layer).
 project_root: "{{ project_ansible_dir }}"
-# Internal: the group vault on the controller, used by the reusable
-# ensure_secrets task for the auto-generated secrets.
-group_vault_file: "{{ project_ansible_dir }}/inventory/group_vars/openwrt/vault.yml"
-# Internal: per-host vault, used when secrets_per_host is true (distinct
-# Wi-Fi keys per device).
+# Internal: per-host vault, the single secret store for every device
+# (auto-generated and operator-set values alike).
 host_vault_file: "{{ project_ansible_dir }}/inventory/host_vars/{{ inventory_hostname }}/vault.yml"
 # Internal: where the role deploys the bundled maintenance scripts.
 openwrt_script_dir: /etc/scripts
@@ -92,12 +89,6 @@ network_ipv6_enabled: true
 # Fail the slice when the uplink does not come up (set false to warn only).
 network_require_wan: true
 network_require_ipv6: true
-
-# --- Secrets -----------------------------------------------------------------
-# false (default): auto-generated secrets live in the shared group vault.
-# true: each device gets its own vault (host_vars/<host>/vault.yml), so the
-# Wi-Fi keys differ per device.
-secrets_per_host: false
 
 # --- Wireless ----------------------------------------------------------------
 wifi_country: CN

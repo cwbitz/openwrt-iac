@@ -74,11 +74,6 @@ wireless_enabled: true
 dhcp_enabled: true
 firewall_enabled: true
 
-# --- Secrets scope -----------------------------------------------------------
-# false (default): auto-generated secrets are shared in the group vault.
-# true: each device keeps its own in host_vars/<host>/vault.yml.
-secrets_per_host: false
-
 # --- Wireless ----------------------------------------------------------------
 wifi_country: CN # [OPTIONAL] ISO 3166-1 alpha-2 regulatory domain
 wifi_ssid_basename: MyWifi # [OPTIONAL] SSIDs are <basename><index> (lan=0, kid=2, ...)

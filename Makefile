@@ -16,7 +16,9 @@ INV      := inventory/hosts.yml
 
 # Vault password file lives OUTSIDE the repo (same convention as proxmox-iac).
 ANSIBLE_VAULT_PASSWORD := $(HOME)/.config/projects/openwrt-iac/ansible_vault_password
-VAULT_FILE ?= inventory/group_vars/openwrt/vault.yml
+# Per-host vault to edit/view (each device keeps its own); pass it explicitly:
+#   make ans-vault-edit VAULT_FILE=inventory/host_vars/<host>/vault.yml
+VAULT_FILE ?=
 
 # sshpass (control node) is needed ONLY for root-password logins. Installed
 # automatically by check-deps (rootless into ~/.local/bin when there is no
@@ -73,10 +75,12 @@ ans-vault-init: ## One-time: generate the vault password (idempotent)
 	fi
 	@test "$$(wc -c < $(ANSIBLE_VAULT_PASSWORD))" -ge 44 || { echo "ERROR: vault password too weak"; exit 1; }
 
-ans-vault-edit: ans-vault-init ## Edit a vault file; VAULT_FILE=<path> (default: group vault)
+ans-vault-edit: ans-vault-init ## Edit a per-host vault; VAULT_FILE=<path> (required)
+	@test -n "$(VAULT_FILE)" || { echo "ERROR: VAULT_FILE is required, e.g. VAULT_FILE=inventory/host_vars/<host>/vault.yml"; exit 1; }
 	@ansible-vault edit $(VAULT_FILE)
 
-ans-vault-view: ## View a vault file (read-only); VAULT_FILE=<path>
+ans-vault-view: ## View a per-host vault (read-only); VAULT_FILE=<path> (required)
+	@test -n "$(VAULT_FILE)" || { echo "ERROR: VAULT_FILE is required, e.g. VAULT_FILE=inventory/host_vars/<host>/vault.yml"; exit 1; }
 	@ansible-vault view $(VAULT_FILE)
 
 # -------------------------------------------------------------- Ansible ----
