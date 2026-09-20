@@ -24,8 +24,8 @@ steering_flows=$(( cpu_cores * flow_per_core ))
 # --- Snapshot, then rebuild the managed sections ------------------------------
 before="$(uci export network 2>/dev/null | md5sum)"
 
-for section in $(uci show network | cut -d'=' -f1 | sed 's/\.[^.]*$//' | sort -u); do
-    uci -q delete "$section"
+for section in $(uci show network 2>/dev/null | cut -d'=' -f1 | cut -d. -f1,2 | sort -u); do
+    uci -q delete "$section" 2>/dev/null || true
 done
 
 uci set network.globals=globals

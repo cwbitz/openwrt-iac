@@ -17,8 +17,8 @@ fi
 # An AP bridges at L2 (the main router enforces policy), so it needs no zones.
 if [ "${OWRT_MODE:-router}" = "ap" ]; then
     before="$(uci export firewall 2>/dev/null | md5sum)"
-    for section in $(uci show firewall 2>/dev/null | cut -d'=' -f1 | sed 's/\.[^.]*$//' | sort -u); do
-        uci -q delete "$section"
+    for section in $(uci show firewall 2>/dev/null | cut -d'=' -f1 | cut -d. -f1,2 | sort -u); do
+        uci -q delete "$section" 2>/dev/null || true
     done
     uci set firewall.defaults=defaults
     uci set firewall.defaults.input=ACCEPT
@@ -67,8 +67,8 @@ vlan_enabled() {
 }
 
 before="$(uci export firewall 2>/dev/null | md5sum)"
-for section in $(uci show firewall 2>/dev/null | cut -d'=' -f1 | sed 's/\.[^.]*$//' | sort -u); do
-    uci -q delete "$section"
+for section in $(uci show firewall 2>/dev/null | cut -d'=' -f1 | cut -d. -f1,2 | sort -u); do
+    uci -q delete "$section" 2>/dev/null || true
 done
 
 # --- Defaults -----------------------------------------------------------------

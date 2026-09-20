@@ -30,8 +30,8 @@ vlan_field() {
 before="$(uci export dhcp 2>/dev/null | md5sum)"
 
 # --- Rebuild the managed sections ---------------------------------------------
-for section in $(uci show dhcp 2>/dev/null | cut -d'=' -f1 | sed 's/\.[^.]*$//' | sort -u); do
-    uci -q delete "$section"
+for section in $(uci show dhcp 2>/dev/null | cut -d'=' -f1 | cut -d. -f1,2 | sort -u); do
+    uci -q delete "$section" 2>/dev/null || true
 done
 
 uci set dhcp.odhcpd=odhcpd
