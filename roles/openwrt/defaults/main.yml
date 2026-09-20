@@ -49,14 +49,17 @@ network_mode: router
 # wireless / firewall slices all iterate the ENABLED set only. `ipv6` is the
 # per-VLAN IPv6 opt-in (default true); it only takes effect when the global
 # network_ipv6_enabled is true, so a VLAN can be excluded (e.g. iot) for a
-# smaller attack surface. id/ipv4/ipv6 are all operator-customizable.
+# smaller attack surface. `roaming` is the per-VLAN 802.11r/k/v opt-in (default
+# true); it only takes effect when the global wifi_roaming_enabled is true, so
+# e.g. iot can be excluded for legacy clients. id/ipv4/ipv6 are operator-
+# customizable.
 network_vlans:
-  lan: { id: 10, ipv4: 192.168.10.1, enabled: true, ipv6: true }
-  kid: { id: 20, ipv4: 192.168.20.1, enabled: false, ipv6: true }
-  guest: { id: 30, ipv4: 192.168.30.1, enabled: false, ipv6: true }
-  prod: { id: 40, ipv4: 192.168.40.1, enabled: false, ipv6: true }
-  dev: { id: 50, ipv4: 192.168.50.1, enabled: false, ipv6: true }
-  iot: { id: 60, ipv4: 192.168.60.1, enabled: false, ipv6: true }
+  lan: { id: 10, ipv4: 192.168.10.1, enabled: true, ipv6: true, roaming: true }
+  kid: { id: 20, ipv4: 192.168.20.1, enabled: false, ipv6: true, roaming: true }
+  guest: { id: 30, ipv4: 192.168.30.1, enabled: false, ipv6: true, roaming: true }
+  prod: { id: 40, ipv4: 192.168.40.1, enabled: false, ipv6: true, roaming: true }
+  dev: { id: 50, ipv4: 192.168.50.1, enabled: false, ipv6: true, roaming: true }
+  iot: { id: 60, ipv4: 192.168.60.1, enabled: false, ipv6: true, roaming: true }
 # Derived: lan + every VLAN whose enabled flag is true (order preserved).
 openwrt_vlans_active: >-
   {{ (
@@ -99,6 +102,11 @@ wifi_txpower_5g: 19
 wifi_txpower_6g: 20
 # Internal: WPA3-transition encryption for every SSID.
 wifi_encryption: sae-mixed
+# Global 802.11r/k/v fast-roaming switch. It only takes effect per VLAN when BOTH
+# this and that VLAN's `roaming` flag are true (mirrors network_ipv6_enabled /
+# the per-VLAN `ipv6` flag). 802.11k/v also require the full wpad-mbedtls; with
+# the basic wpad only 802.11r is applied (with a warning).
+wifi_roaming_enabled: true
 
 # --- SQM ---------------------------------------------------------------------
 sqm_enabled: true

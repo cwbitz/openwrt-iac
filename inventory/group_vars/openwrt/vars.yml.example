@@ -32,21 +32,22 @@ network_mode: router
 # Enabling a VLAN creates its network interface, firewall zone and (for
 # lan/kid/guest/iot) its Wi-Fi SSIDs. `ipv6` opts a VLAN into IPv6 and only
 # applies when network_ipv6_enabled is true (default true; disable e.g. iot to
-# shrink its attack surface). id/ipv4/ipv6 are all operator-customizable; lan's
-# ipv4 is NOT auto-detected (the router's LAN address is a design choice).
+# shrink its attack surface). `roaming` opts a VLAN into 802.11r/k/v and only
+# applies when wifi_roaming_enabled is true (default true; disable e.g. iot for
+# legacy clients that dislike 11r). id/ipv4/ipv6 are all operator-customizable;
+# lan's ipv4 is NOT auto-detected (the router's LAN address is a design choice).
 network_vlans:
-  lan: { id: 10, ipv4: 192.168.10.1, enabled: true, ipv6: true }
-  kid: { id: 20, ipv4: 192.168.20.1, enabled: false, ipv6: true }
-  guest: { id: 30, ipv4: 192.168.30.1, enabled: false, ipv6: true }
-  prod: { id: 40, ipv4: 192.168.40.1, enabled: false, ipv6: true }
-  dev: { id: 50, ipv4: 192.168.50.1, enabled: false, ipv6: true }
-  iot: { id: 60, ipv4: 192.168.60.1, enabled: false, ipv6: false }
+  lan: { id: 10, ipv4: 192.168.10.1, enabled: true, ipv6: true, roaming: true }
+  kid: { id: 20, ipv4: 192.168.20.1, enabled: false, ipv6: true, roaming: true }
+  guest: { id: 30, ipv4: 192.168.30.1, enabled: false, ipv6: true, roaming: true }
+  prod: { id: 40, ipv4: 192.168.40.1, enabled: false, ipv6: true, roaming: true }
+  dev: { id: 50, ipv4: 192.168.50.1, enabled: false, ipv6: true, roaming: true }
+  iot: { id: 60, ipv4: 192.168.60.1, enabled: false, ipv6: false, roaming: true }
 network_netmask: 255.255.255.0 # [OPTIONAL] IPv4 netmask for every VLAN
 network_blackhole_vlan: 666 # [OPTIONAL] VLAN id blackholing unused access ports
 network_wan6_prefix_length: 62 # [OPTIONAL] minimum delegated IPv6 prefix length
 network_steering_ram_percent: 1 # [OPTIONAL] flow steering budget (% of RAM / core)
 network_dnsmasq_port: 54 # [OPTIONAL] per-zone dnsmasq listen port
-network_upstream_port: 1053 # [OPTIONAL] AdGuard Home DNS upstream port
 network_domain_suffix: internal # [OPTIONAL] internal DNS domain suffix (e.g. internal -> guest.internal)
 # [OPTIONAL] Override WAN/LAN port detection (auto-detected from /etc/board.json
 # when empty). Useful for boards whose board.json differs from the cabling.
@@ -81,6 +82,11 @@ wifi_iot_2g_only: true # [OPTIONAL] publish the IoT SSID on 2.4 GHz only
 wifi_txpower_2g: 16 # [OPTIONAL] initial txpower (dBm); autotuned later
 wifi_txpower_5g: 19
 wifi_txpower_6g: 20
+# [OPTIONAL] Global 802.11r/k/v fast-roaming switch. Effective per VLAN only
+# when BOTH this and the VLAN's `roaming` flag are true (mirrors
+# network_ipv6_enabled / the per-VLAN `ipv6` flag). 802.11k/v additionally need
+# the full wpad-mbedtls; with the basic wpad only 802.11r is applied.
+wifi_roaming_enabled: true
 # SSIDs are derived from the VLAN index (lan=1, kid=2, guest=3, prod=4, ...).
 
 # --- SQM ---------------------------------------------------------------------

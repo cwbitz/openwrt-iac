@@ -1,8 +1,10 @@
 #!/bin/sh
 # OpenWrt wireless configuration: regulatory domain, txpower/cell-density per
 # band, and one multi-SSID AP per user-facing VLAN (LAN/KID/GUEST/IOT), with
-# 802.11r/k/v roaming on LAN/KID and isolation on GUEST/IOT. Rebuilds the
-# managed wifi-iface sections and only commits + reloads when they differ.
+# isolation on GUEST/IOT and optional 802.11r/k/v roaming. Roaming is gated by
+# the global OWRT_WIFI_ROAMING_ENABLED and each VLAN's roaming flag (the 5th
+# field of OWRT_VLANS). Rebuilds the managed wifi-iface sections and only
+# commits + reloads when they differ.
 set -eu
 
 fail() { echo "ERROR: $*" >&2; exit 1; }
@@ -30,6 +32,19 @@ vlan_id_of() {
 
 vlan_index_of() {
     echo $(( $1 / 10 ))
+}
+
+# Per-VLAN roaming flag (5th field of OWRT_VLANS: name:id:ipv4:ipv6:roaming).
+# Missing field defaults to enabled.
+vlan_roaming_of() {
+    for rec in $OWRT_VLANS; do
+        n="${rec%%:*}"
+        if [ "$n" = "$1" ]; then
+            echo "$rec" | cut -d: -f5
+            return 0
+        fi
+    done
+    echo 1
 }
 
 key_of() {
@@ -91,6 +106,7 @@ create_ap() {
     index="$(vlan_index_of "$vlan_id")"
     mobility="$(printf '%04x' "$vlan_id")"
     key="$(key_of "$iface")"
+    roaming="$(vlan_roaming_of "$iface")"
 
     [ -n "$key" ] || fail "empty Wi-Fi key for ${iface}."
     [ "${#key}" -ge 8 ] && [ "${#key}" -le 63 ] || fail "Wi-Fi key for ${iface} must be 8-63 characters."
@@ -104,23 +120,8 @@ create_ap() {
     uci set "wireless.${section}.key=${key}"
     uci set "wireless.${section}.ssid=${OWRT_WIFI_SSID_BASENAME}${index}"
 
+    # Client isolation is a per-VLAN property, independent of roaming.
     case "$iface" in
-        lan|kid)
-            uci set "wireless.${section}.ieee80211r=1"
-            uci set "wireless.${section}.mobility_domain=${mobility}"
-            uci set "wireless.${section}.ft_over_ds=0"
-            uci set "wireless.${section}.ft_psk_generate_local=1"
-            uci set "wireless.${section}.reassociation_deadline=20000"
-            if [ "$has_full_wpad" = "1" ]; then
-                uci set "wireless.${section}.ieee80211k=1"
-                uci set "wireless.${section}.rrm_neighbor_report=1"
-                uci set "wireless.${section}.rrm_beacon_report=1"
-                uci set "wireless.${section}.time_advertisement=2"
-                uci set "wireless.${section}.time_zone=${OWRT_TIMEZONE_CODE}"
-            else
-                echo "WARNING: wpad-mbedtls not installed; skipping 802.11k/v (802.11r only)." >&2
-            fi
-            ;;
         guest|iot)
             uci set "wireless.${section}.isolate=1"
             if [ "$iface" = "guest" ]; then
@@ -128,6 +129,25 @@ create_ap() {
             fi
             ;;
     esac
+
+    # 802.11r/k/v fast roaming: enabled only when the global switch AND this
+    # VLAN's roaming flag are both true.
+    if [ "${OWRT_WIFI_ROAMING_ENABLED:-true}" = "true" ] && [ "$roaming" != "0" ]; then
+        uci set "wireless.${section}.ieee80211r=1"
+        uci set "wireless.${section}.mobility_domain=${mobility}"
+        uci set "wireless.${section}.ft_over_ds=0"
+        uci set "wireless.${section}.ft_psk_generate_local=1"
+        uci set "wireless.${section}.reassociation_deadline=20000"
+        if [ "$has_full_wpad" = "1" ]; then
+            uci set "wireless.${section}.ieee80211k=1"
+            uci set "wireless.${section}.rrm_neighbor_report=1"
+            uci set "wireless.${section}.rrm_beacon_report=1"
+            uci set "wireless.${section}.time_advertisement=2"
+            uci set "wireless.${section}.time_zone=${OWRT_TIMEZONE_CODE}"
+        else
+            echo "WARNING: wpad-mbedtls not installed; skipping 802.11k/v (802.11r only)." >&2
+        fi
+    fi
 }
 
 for iface in $OWRT_ENABLED_VLANS; do

@@ -1,6 +1,7 @@
 ---
 # Wireless slice: radios (country/txpower/cell-density), multi-SSID APs per
-# VLAN with 802.11r/k/v roaming on LAN/KID, and the bundled autotuning helper.
+# VLAN with optional 802.11r/k/v roaming (global wifi_roaming_enabled +
+# per-VLAN network_vlans[].roaming) and the bundled autotuning helper.
 
 - name: Configure wireless (radios, SSIDs, roaming)
   ansible.builtin.script: wireless.sh
@@ -12,14 +13,17 @@
     OWRT_WIFI_TXPOWER_5G: "{{ wifi_txpower_5g }}"
     OWRT_WIFI_TXPOWER_6G: "{{ wifi_txpower_6g }}"
     OWRT_WIFI_ENCRYPTION: "{{ wifi_encryption }}"
+    OWRT_WIFI_ROAMING_ENABLED: "{{ wifi_roaming_enabled | bool | lower }}"
     OWRT_WIFI_LAN_KEY: "{{ wifi_lan_key }}"
     OWRT_WIFI_KID_KEY: "{{ wifi_kid_key }}"
     OWRT_WIFI_GUEST_KEY: "{{ wifi_guest_key }}"
     OWRT_WIFI_IOT_KEY: "{{ wifi_iot_key }}"
     OWRT_TIMEZONE_CODE: "{{ timezone_code }}"
+    # name:id:ipv4:ipv6:roaming (1/0 flags; the VLAN table is the per-zone store).
     OWRT_VLANS: >-
       {% for name, vlan in openwrt_vlans_active.items() -%}
-      {{ name }}:{{ vlan.id }}:{{ vlan.ipv4 }}:{{ 1 if (vlan.ipv6 | default(true)) else 0 }}{{ ' ' if not loop.last }}
+      {{ name }}:{{ vlan.id }}:{{ vlan.ipv4 }}:{{ 1 if (vlan.ipv6 | default(true)) else 0 }}:
+      {{- 1 if (vlan.roaming | default(true)) else 0 }}{{ ' ' if not loop.last }}
       {%- endfor %}
     OWRT_ENABLED_VLANS: "{{ openwrt_vlans_active.keys() | join(' ') }}"
   register: openwrt_wireless
