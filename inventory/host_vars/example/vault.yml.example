@@ -12,5 +12,6 @@
 # Example (uncomment and fill in as needed):
 # vault_root_password: ""
 # vault_root_ssh_pubkey_file: ""
+# vault_root_ssh_privkey_file: ""
 # vault_pppoe_username: ""
 # vault_pppoe_password: ""

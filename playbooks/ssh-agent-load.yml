@@ -4,10 +4,10 @@
 # (playbooks/ssh-agent-load.yml)
 # ==============================================================================
 # The SSH agent is key-based, not path-based: it holds private keys and the
-# device's authorized_keys decides which is accepted. This playbook derives each
-# identity's private key from the PUBLIC key path recorded in the vault
-# (vault_root_ssh_pubkey_file minus the trailing '.pub', including per-host
-# overrides) and loads it, so the operator does not have to remember the paths.
+# device's authorized_keys decides which is accepted. This playbook loads the
+# private keys the operator recorded explicitly in each host's vault
+# (vault_root_ssh_privkey_file, including per-host overrides); the path is never
+# derived from the public key.
 #
 # Run via `make ssh-agent-load`, which starts/reuses the pinned Keychain agent
 # (`keychain agent start --eval`) in the current shell first. Keys that OpenSSH
@@ -33,26 +33,25 @@
           Keychain agent and loads the connection keys), or `make agent-setup` to
           initialize the agent in every new shell.
 
-    - name: "[SSHAgent] Collect the configured root public-key paths (per host)"
+    - name: "[SSHAgent] Collect the configured root private-key paths (per host)"
       ansible.builtin.set_fact:
-        agent_pubkey_files: >-
-          {{ (agent_pubkey_files | default([])) +
-             [ hostvars[item].vault_root_ssh_pubkey_file | default('') ] }}
+        agent_private_keys: >-
+          {{ (agent_private_keys | default([])) +
+             [ hostvars[item].vault_root_ssh_privkey_file | default('') ] }}
       loop: "{{ agent_load_hosts }}"
       loop_control:
         label: "{{ item }}"
 
-    - name: "[SSHAgent] Derive the unique private-key paths (public key minus a trailing .pub)"
+    - name: "[SSHAgent] Keep the unique, non-empty private-key paths"
       ansible.builtin.set_fact:
         agent_private_keys: >-
-          {{ agent_pubkey_files | select | map('regex_replace', '\.pub$', '')
-             | unique | list }}
+          {{ agent_private_keys | default([]) | select | unique | list }}
 
-    - name: "[SSHAgent] Warn when no public-key paths are configured"
+    - name: "[SSHAgent] Warn when no private-key paths are configured"
       ansible.builtin.debug:
         msg: >-
-          No vault_root_ssh_pubkey_file values found (no hosts, or empty vaults).
-          Nothing to load.
+          No vault_root_ssh_privkey_file values found (no hosts, or empty
+          vaults). Nothing to load.
       when: agent_private_keys | length == 0
 
     - name: "[SSHAgent] Load each private key into the ssh-agent"

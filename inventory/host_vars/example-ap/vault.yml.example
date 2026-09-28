@@ -18,6 +18,9 @@
 vault_root_password: ""
 # Root SSH public key installed into /etc/dropbear/authorized_keys.
 vault_root_ssh_pubkey_file: ""
+# Control-node root SSH private key loaded into the agent (ssh-agent-load); set
+# explicitly, it is never derived from the public key path.
+vault_root_ssh_privkey_file: ""
 
 # --- Roaming: copy these from the main router's vault ------------------------
 # vault_wifi_lan_key: ""

@@ -92,7 +92,9 @@ running the packages that cannot be swapped at runtime. **Bake into the image:**
 
 The management credential is **not** baked: provide `vault_root_password` (set once
 via LuCI/console on stock OpenWrt) and/or `vault_root_ssh_pubkey_file`, which the
-`system` slice installs; the connection probe uses them.
+`system` slice installs; the connection probe uses them. `vault_root_ssh_privkey_file`
+records the control-node private key path (set explicitly, never derived from the
+public key) that `make ssh-agent-load` loads into the agent.
 
 Everything else belongs in this project: PPPoE, VLANs, hostname/timezone, IPv6,
 firewall, wireless, DHCP/DNS, AdGuard Home, daede, openNDS and arbitrary extra
@@ -174,7 +176,7 @@ key (no `-i` key path, so Ansible uses `SSH_AUTH_SOCK`).
 - **WSL `/mnt/c` or other unfixable permissions (mode 0777)**: use the pinned
   Keychain 3 as the long-running agent. `make agent-setup` wires it into
   `~/.bashrc` (idempotent); `make ssh-agent-load` starts/reuses the agent and
-  loads every key derived from the hosts' `vault_root_ssh_pubkey_file`;
+  loads each host's explicitly configured `vault_root_ssh_privkey_file`;
   `make check-ssh-agent` verifies identities are loaded.
 
 Key loading lives in `playbooks/ssh-agent-load.yml`: it first tries
