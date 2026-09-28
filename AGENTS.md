@@ -174,7 +174,7 @@ defaults live in `group_vars/openwrt/vars.yml`; **only differences** go in
   both`). It is NOT an apk feed package, so it never goes through
   `openwrt_extra_packages`; `daede_reinstall` forces a re-run to upgrade.
 - **openNDS**: `opennds_enabled` (default false) runs the `opennds` slice on the
-  guest VLAN. `opennds_fas_mode: local` serves a PHP FAS from the router
+  guests VLAN. `opennds_fas_mode: local` serves a PHP FAS from the router
   (lighttpd + php8-cgi, credentials from `vault_opennds_accounts` /
   `vault_opennds_vouchers`); `remote` points openNDS at an external HTTPS FAS
   (the FAS/RADIUS itself is out of scope). When enabled, the `firewall` slice
@@ -198,7 +198,7 @@ defaults live in `group_vars/openwrt/vars.yml`; **only differences** go in
   (`ansible/roles/pve/tasks/ensure_secrets.yml`): it generates missing secrets
   with `openssl` on the control node, never rotates existing values, encrypts
   them into the vault, loads them into the run, and prints them once.
-- Auto-generated keys: `vault_wifi_{lan,kid,guest,iot}_key` and (only when
+- Auto-generated keys: `vault_wifi_{lan,kids,guests,iot}_key` and (only when
   `opennds_enabled`) `vault_opennds_faskey`. Operator-set keys:
   `vault_root_password`, `vault_root_ssh_pubkey_file`, `vault_pppoe_username`,
   `vault_pppoe_password`.

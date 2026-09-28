@@ -15,8 +15,8 @@
     OWRT_WIFI_ENCRYPTION: "{{ wifi_encryption }}"
     OWRT_WIFI_ROAMING_ENABLED: "{{ wifi_roaming_enabled | bool | lower }}"
     OWRT_WIFI_LAN_KEY: "{{ wifi_lan_key }}"
-    OWRT_WIFI_KID_KEY: "{{ wifi_kid_key }}"
-    OWRT_WIFI_GUEST_KEY: "{{ wifi_guest_key }}"
+    OWRT_WIFI_KIDS_KEY: "{{ wifi_kids_key }}"
+    OWRT_WIFI_GUESTS_KEY: "{{ wifi_guests_key }}"
     OWRT_WIFI_IOT_KEY: "{{ wifi_iot_key }}"
     OWRT_TIMEZONE_CODE: "{{ timezone_code }}"
     # name:id:ipv4:ipv6:roaming (1/0 flags; the VLAN table is the per-zone store).

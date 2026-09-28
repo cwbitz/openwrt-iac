@@ -1,6 +1,6 @@
 #!/bin/sh
 # OpenWrt firewall configuration: hardened defaults, per-zone policies, zone
-# forwarding matrix and the explicit rules (WAN/KID/GUEST/PROD/DEV/IOT).
+# forwarding matrix and the explicit rules (WAN/KIDS/GUESTS/PROD/DEV/IOT).
 # Rebuilds the managed sections and only commits + restarts when they differ.
 set -eu
 
@@ -108,7 +108,7 @@ uci set firewall.wan.output='ACCEPT'
 uci set firewall.wan.forward='REJECT'
 uci set firewall.wan.log='0'
 
-for zone in lan kid prod dev; do
+for zone in lan kids prod dev; do
     vlan_enabled "$zone" || continue
     uci set "firewall.$zone=zone"
     uci set "firewall.$zone.name=$zone"
@@ -119,7 +119,7 @@ for zone in lan kid prod dev; do
     uci set "firewall.$zone.log=0"
 done
 
-for zone in guest iot; do
+for zone in guests iot; do
     vlan_enabled "$zone" || continue
     uci set "firewall.$zone=zone"
     uci set "firewall.$zone.name=$zone"
@@ -134,7 +134,7 @@ done
 for src in $OWRT_ENABLED_VLANS; do
     # A captive-portal zone is authorised by openNDS (nftables fwmark), not by an
     # fw4 forwarding; adding it here would let clients bypass the portal login.
-    if [ "${OWRT_OPENNDS_ENABLED:-false}" = "true" ] && [ "$src" = "${OWRT_OPENNDS_IFACE:-guest}" ]; then
+    if [ "${OWRT_OPENNDS_ENABLED:-false}" = "true" ] && [ "$src" = "${OWRT_OPENNDS_IFACE:-guests}" ]; then
         continue
     fi
     fwd "$src" wan
@@ -143,8 +143,8 @@ for dest in $OWRT_ENABLED_VLANS; do
     [ "$dest" = "lan" ] && continue
     fwd lan "$dest"
 done
-if vlan_enabled kid && vlan_enabled prod; then
-    fwd kid prod
+if vlan_enabled kids && vlan_enabled prod; then
+    fwd kids prod
 fi
 if vlan_enabled iot; then
     fwd iot lan
@@ -188,34 +188,34 @@ done
 uci set firewall.wan_to_all_allow_icmpv6.limit='1000/sec'
 uci set firewall.wan_to_all_allow_icmpv6.family='ipv6'
 
-# --- KID rules ----------------------------------------------------------------
-if vlan_enabled kid; then
-rule kid_block_ssh 'KID-Block-SSH' kid '' tcp '22' REJECT
-uci set firewall.kid_block_ssh.enabled='1'
-rule kid_deny_luci_http 'KID-Deny-LuCI-HTTP' kid '' tcp '80' REJECT
-uci set firewall.kid_deny_luci_http.enabled='1'
-rule kid_deny_luci_https 'KID-Deny-LuCI-HTTPS' kid '' tcp '443' REJECT
-uci set firewall.kid_deny_luci_https.enabled='1'
+# --- KIDS rules ---------------------------------------------------------------
+if vlan_enabled kids; then
+rule kids_block_ssh 'KIDS-Block-SSH' kids '' tcp '22' REJECT
+uci set firewall.kids_block_ssh.enabled='1'
+rule kids_deny_luci_http 'KIDS-Deny-LuCI-HTTP' kids '' tcp '80' REJECT
+uci set firewall.kids_deny_luci_http.enabled='1'
+rule kids_deny_luci_https 'KIDS-Deny-LuCI-HTTPS' kids '' tcp '443' REJECT
+uci set firewall.kids_deny_luci_https.enabled='1'
 fi
 
-# --- GUEST rules --------------------------------------------------------------
-if vlan_enabled guest; then
-rule guest_allow_icmpv4 'GUEST-Allow-ICMPv4' guest '' icmp '' ACCEPT
-uci set firewall.guest_allow_icmpv4.family='ipv4'
-uci set firewall.guest_allow_icmpv4.enabled='1'
-rule guest_allow_dhcp_server 'GUEST-Allow-DHCP-Server' guest '' udp '67-68' ACCEPT
-uci set firewall.guest_allow_dhcp_server.family='ipv4'
-uci set firewall.guest_allow_dhcp_server.enabled='1'
+# --- GUESTS rules -------------------------------------------------------------
+if vlan_enabled guests; then
+rule guests_allow_icmpv4 'GUESTS-Allow-ICMPv4' guests '' icmp '' ACCEPT
+uci set firewall.guests_allow_icmpv4.family='ipv4'
+uci set firewall.guests_allow_icmpv4.enabled='1'
+rule guests_allow_dhcp_server 'GUESTS-Allow-DHCP-Server' guests '' udp '67-68' ACCEPT
+uci set firewall.guests_allow_dhcp_server.family='ipv4'
+uci set firewall.guests_allow_dhcp_server.enabled='1'
 # With the captive portal enabled, guest internet access is granted per client by
 # openNDS after login; these blanket allows would bypass that and are skipped.
-if [ "${OWRT_OPENNDS_ENABLED:-false}" != "true" ] || [ "${OWRT_OPENNDS_IFACE:-guest}" != "guest" ]; then
-rule guest_to_wan_allow_ntp 'GUEST-to-WAN-Allow-NTP' guest wan udp '123' ACCEPT
-rule guest_to_wan_allow_do53 'GUEST-to-WAN-Allow-Do53' guest wan 'udp,tcp' '53' ACCEPT
-rule guest_to_wan_allow_doh 'GUEST-to-WAN-Allow-DoH' guest wan tcp '443' ACCEPT
-rule guest_to_wan_allow_dot 'GUEST-to-WAN-Allow-DoT' guest wan tcp '853' ACCEPT
-rule guest_to_wan_allow_doq 'GUEST-to-WAN-Allow-DoQ' guest wan udp '784' ACCEPT
-rule guest_to_wan_allow_http 'GUEST-to-WAN-Allow-HTTP' guest wan tcp '80' ACCEPT
-rule guest_to_wan_allow_https 'GUEST-to-WAN-Allow-HTTPS' guest wan tcp '443' ACCEPT
+if [ "${OWRT_OPENNDS_ENABLED:-false}" != "true" ] || [ "${OWRT_OPENNDS_IFACE:-guests}" != "guests" ]; then
+rule guests_to_wan_allow_ntp 'GUESTS-to-WAN-Allow-NTP' guests wan udp '123' ACCEPT
+rule guests_to_wan_allow_do53 'GUESTS-to-WAN-Allow-Do53' guests wan 'udp,tcp' '53' ACCEPT
+rule guests_to_wan_allow_doh 'GUESTS-to-WAN-Allow-DoH' guests wan tcp '443' ACCEPT
+rule guests_to_wan_allow_dot 'GUESTS-to-WAN-Allow-DoT' guests wan tcp '853' ACCEPT
+rule guests_to_wan_allow_doq 'GUESTS-to-WAN-Allow-DoQ' guests wan udp '784' ACCEPT
+rule guests_to_wan_allow_http 'GUESTS-to-WAN-Allow-HTTP' guests wan tcp '80' ACCEPT
+rule guests_to_wan_allow_https 'GUESTS-to-WAN-Allow-HTTPS' guests wan tcp '443' ACCEPT
 fi
 fi
 

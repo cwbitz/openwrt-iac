@@ -9,7 +9,7 @@ set -eu
 [ "${OWRT_OPENNDS_ENABLED:-false}" = "true" ] || { echo "__OK__"; exit 0; }
 
 mode="${OWRT_OPENNDS_FAS_MODE:-local}"
-iface="${OWRT_OPENNDS_IFACE:-guest}"
+iface="${OWRT_OPENNDS_IFACE:-guests}"
 iface_ip="${OWRT_OPENNDS_IFACE_IP:-}"
 gw_name="${OWRT_OPENNDS_GATEWAY_NAME:-Guest WiFi}"
 gw_port="${OWRT_OPENNDS_GATEWAY_PORT:-2050}"

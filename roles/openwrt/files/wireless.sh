@@ -1,7 +1,7 @@
 #!/bin/sh
 # OpenWrt wireless configuration: regulatory domain, txpower/cell-density per
-# band, and one multi-SSID AP per user-facing VLAN (LAN/KID/GUEST/IOT), with
-# isolation on GUEST/IOT and optional 802.11r/k/v roaming. Roaming is gated by
+# band, and one multi-SSID AP per user-facing VLAN (LAN/KIDS/GUESTS/IOT), with
+# isolation on GUESTS/IOT and optional 802.11r/k/v roaming. Roaming is gated by
 # the global OWRT_WIFI_ROAMING_ENABLED and each VLAN's roaming flag (the 5th
 # field of OWRT_VLANS). Rebuilds the managed wifi-iface sections and only
 # commits + reloads when they differ.
@@ -50,8 +50,8 @@ vlan_roaming_of() {
 key_of() {
     case "$1" in
         lan) echo "$OWRT_WIFI_LAN_KEY" ;;
-        kid) echo "$OWRT_WIFI_KID_KEY" ;;
-        guest) echo "$OWRT_WIFI_GUEST_KEY" ;;
+        kids) echo "$OWRT_WIFI_KIDS_KEY" ;;
+        guests) echo "$OWRT_WIFI_GUESTS_KEY" ;;
         iot) echo "$OWRT_WIFI_IOT_KEY" ;;
     esac
 }
@@ -122,9 +122,9 @@ create_ap() {
 
     # Client isolation is a per-VLAN property, independent of roaming.
     case "$iface" in
-        guest|iot)
+        guests|iot)
             uci set "wireless.${section}.isolate=1"
-            if [ "$iface" = "guest" ]; then
+            if [ "$iface" = "guests" ]; then
                 uci set "wireless.${section}.bridge_isolate=1"
             fi
             ;;
@@ -152,7 +152,7 @@ create_ap() {
 
 for iface in $OWRT_ENABLED_VLANS; do
     case "$iface" in
-        lan|kid|guest|iot) ;;
+        lan|kids|guests|iot) ;;
         *) continue ;;
     esac
     if [ -n "$first_2g" ]; then

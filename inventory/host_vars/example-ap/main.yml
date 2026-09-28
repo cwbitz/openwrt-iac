@@ -35,8 +35,8 @@ network_require_ipv6: false
 # DESENSITIZED placeholder addresses (match the main router's real subnets).
 network_vlans:
   lan: { id: 10, ipv4: 192.168.10.2, enabled: true, ipv6: true, roaming: true }
-  kid: { id: 20, ipv4: 192.168.20.2, enabled: true, ipv6: true, roaming: true }
-  guest: { id: 30, ipv4: 192.168.30.2, enabled: true, ipv6: true, roaming: true }
+  kids: { id: 20, ipv4: 192.168.20.2, enabled: true, ipv6: true, roaming: true }
+  guests: { id: 30, ipv4: 192.168.30.2, enabled: true, ipv6: true, roaming: true }
   prod: { id: 40, ipv4: 192.168.40.2, enabled: true, ipv6: true, roaming: true }
   dev: { id: 50, ipv4: 192.168.50.2, enabled: true, ipv6: true, roaming: true }
   iot: { id: 60, ipv4: 192.168.60.2, enabled: true, ipv6: false, roaming: true }
