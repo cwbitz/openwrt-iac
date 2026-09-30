@@ -24,6 +24,6 @@ vault_root_ssh_privkey_file: ""
 
 # --- Roaming: copy these from the main router's vault ------------------------
 # vault_wifi_lan_key: ""
-# vault_wifi_kids_key: ""
-# vault_wifi_guests_key: ""
+# vault_wifi_kid_key: ""
+# vault_wifi_guest_key: ""
 # vault_wifi_iot_key: ""

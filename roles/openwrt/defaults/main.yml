@@ -55,8 +55,8 @@ network_mode: router
 # customizable.
 network_vlans:
   lan: { id: 10, ipv4: 192.168.10.1, enabled: true, ipv6: true, roaming: true }
-  kids: { id: 20, ipv4: 192.168.20.1, enabled: false, ipv6: true, roaming: true }
-  guests: { id: 30, ipv4: 192.168.30.1, enabled: false, ipv6: true, roaming: true }
+  kid: { id: 20, ipv4: 192.168.20.1, enabled: false, ipv6: true, roaming: true }
+  guest: { id: 30, ipv4: 192.168.30.1, enabled: false, ipv6: true, roaming: true }
   prod: { id: 40, ipv4: 192.168.40.1, enabled: false, ipv6: true, roaming: true }
   dev: { id: 50, ipv4: 192.168.50.1, enabled: false, ipv6: true, roaming: true }
   iot: { id: 60, ipv4: 192.168.60.1, enabled: false, ipv6: true, roaming: true }
@@ -173,7 +173,7 @@ adguardhome_user_rules: []
 #   remote : an external HTTPS FAS; the FAS/RADIUS itself lives outside this
 #            repo, the role only points openNDS at it.
 opennds_enabled: false
-opennds_interface: guests
+opennds_interface: guest
 opennds_gateway_name: Guest WiFi
 # Simulated FQDN used for CPD status / RFC8910 option 114. Must not be a site
 # the guest actually needs before login.

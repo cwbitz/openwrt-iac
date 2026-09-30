@@ -30,7 +30,7 @@ network_mode: router
 # VLAN table. `enabled` is the per-VLAN switch: `lan` is always enabled and
 # cannot be turned off; the others default to off and can be enabled per host.
 # Enabling a VLAN creates its network interface, firewall zone and (for
-# lan/kids/guests/iot) its Wi-Fi SSIDs. `ipv6` opts a VLAN into IPv6 and only
+# lan/kid/guest/iot) its Wi-Fi SSIDs. `ipv6` opts a VLAN into IPv6 and only
 # applies when network_ipv6_enabled is true (default true; disable e.g. iot to
 # shrink its attack surface). `roaming` opts a VLAN into 802.11r/k/v and only
 # applies when wifi_roaming_enabled is true (default true; disable e.g. iot for
@@ -38,8 +38,8 @@ network_mode: router
 # lan's ipv4 is NOT auto-detected (the router's LAN address is a design choice).
 network_vlans:
   lan: { id: 10, ipv4: 192.168.10.1, enabled: true, ipv6: true, roaming: true }
-  kids: { id: 20, ipv4: 192.168.20.1, enabled: false, ipv6: true, roaming: true }
-  guests: { id: 30, ipv4: 192.168.30.1, enabled: false, ipv6: true, roaming: true }
+  kid: { id: 20, ipv4: 192.168.20.1, enabled: false, ipv6: true, roaming: true }
+  guest: { id: 30, ipv4: 192.168.30.1, enabled: false, ipv6: true, roaming: true }
   prod: { id: 40, ipv4: 192.168.40.1, enabled: false, ipv6: true, roaming: true }
   dev: { id: 50, ipv4: 192.168.50.1, enabled: false, ipv6: true, roaming: true }
   iot: { id: 60, ipv4: 192.168.60.1, enabled: false, ipv6: false, roaming: true }
@@ -48,7 +48,7 @@ network_blackhole_vlan: 666 # [OPTIONAL] VLAN id blackholing unused access ports
 network_wan6_prefix_length: 62 # [OPTIONAL] minimum delegated IPv6 prefix length
 network_steering_ram_percent: 1 # [OPTIONAL] flow steering budget (% of RAM / core)
 network_dnsmasq_port: 54 # [OPTIONAL] per-zone dnsmasq listen port
-network_domain_suffix: internal # [OPTIONAL] internal DNS domain suffix (e.g. internal -> guests.internal)
+network_domain_suffix: internal # [OPTIONAL] internal DNS domain suffix (e.g. internal -> guest.internal)
 # [OPTIONAL] Override WAN/LAN port detection (auto-detected from /etc/board.json
 # when empty). Useful for boards whose board.json differs from the cabling.
 network_wan_device: ""
@@ -77,7 +77,7 @@ firewall_enabled: true
 
 # --- Wireless ----------------------------------------------------------------
 wifi_country: CN # [OPTIONAL] ISO 3166-1 alpha-2 regulatory domain
-wifi_ssid_basename: MyWifi # [OPTIONAL] SSIDs are <basename><index> (lan=0, kids=2, ...)
+wifi_ssid_basename: MyWifi # [OPTIONAL] SSIDs are <basename><index> (lan=0, kid=2, ...)
 wifi_iot_2g_only: true # [OPTIONAL] publish the IoT SSID on 2.4 GHz only
 wifi_txpower_2g: 16 # [OPTIONAL] initial txpower (dBm); autotuned later
 wifi_txpower_5g: 19
@@ -87,7 +87,7 @@ wifi_txpower_6g: 20
 # network_ipv6_enabled / the per-VLAN `ipv6` flag). 802.11k/v additionally need
 # the full wpad-mbedtls; with the basic wpad only 802.11r is applied.
 wifi_roaming_enabled: true
-# SSIDs are derived from the VLAN index (lan=1, kids=2, guests=3, prod=4, ...).
+# SSIDs are derived from the VLAN index (lan=1, kid=2, guest=3, prod=4, ...).
 
 # --- SQM ---------------------------------------------------------------------
 sqm_enabled: true # [OPTIONAL] install/configure SQM (cake)
@@ -118,7 +118,7 @@ daede_core: daed
 daede_install_url: https://raw.githubusercontent.com/kenzok8/openwrt-daede/refs/heads/main/scripts/install.sh
 daede_reinstall: false
 install_attendedsysupgrade: true # [OPTIONAL] ASU web UI + auto upgrade check
-# [OPTIONAL] openNDS captive portal for the guests VLAN (splash + login).
+# [OPTIONAL] openNDS captive portal for the guest VLAN (splash + login).
 # Installed via apk but configured by the role, so it is a <service>_enabled
 # toggle and must never be listed in openwrt_extra_packages.
 #   fas_mode: local  -> PHP FAS on the router (lighttpd + php8-cgi),
@@ -126,7 +126,7 @@ install_attendedsysupgrade: true # [OPTIONAL] ASU web UI + auto upgrade check
 #             remote -> external HTTPS FAS (FAS/RADIUS lives outside this repo);
 #                      set opennds_fas_host, opennds_fas_port: 443 and secure 3.
 opennds_enabled: false
-opennds_interface: guests
+opennds_interface: guest
 opennds_gateway_name: Guest WiFi
 opennds_gateway_fqdn: status.client # [OPTIONAL] CPD status page FQDN (option 114)
 opennds_fas_mode: local

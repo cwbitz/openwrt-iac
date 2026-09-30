@@ -107,7 +107,7 @@ for iface in $OWRT_ENABLED_VLANS; do
     # owns /etc/config/dhcp, so the role sets it (openNDS dhcp_default_url_enable
     # is disabled) to keep the two from fighting over the same option. The CPD
     # FQDN is resolved explicitly because non-LAN instances set nohosts=1.
-    if [ "$iface" = "${OWRT_OPENNDS_IFACE:-guests}" ] && [ "${OWRT_OPENNDS_ENABLED:-false}" = "true" ]; then
+    if [ "$iface" = "${OWRT_OPENNDS_IFACE:-guest}" ] && [ "${OWRT_OPENNDS_ENABLED:-false}" = "true" ]; then
         uci add_list "dhcp.${iface}.dhcp_option_force=114,${OWRT_OPENNDS_CPD_URL:-http://status.client}"
         uci add_list "dhcp.${instance}.address=/${OWRT_OPENNDS_GATEWAY_FQDN:-status.client}/${ip_addr}"
     fi

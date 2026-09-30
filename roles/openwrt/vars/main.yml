@@ -21,8 +21,8 @@ pppoe_password: "{{ vault_pppoe_password | default('') }}"
 
 # --- Wireless ----------------------------------------------------------------
 wifi_lan_key: "{{ vault_wifi_lan_key | default('') }}"
-wifi_kids_key: "{{ vault_wifi_kids_key | default('') }}"
-wifi_guests_key: "{{ vault_wifi_guests_key | default('') }}"
+wifi_kid_key: "{{ vault_wifi_kid_key | default('') }}"
+wifi_guest_key: "{{ vault_wifi_guest_key | default('') }}"
 wifi_iot_key: "{{ vault_wifi_iot_key | default('') }}"
 
 # --- openNDS captive portal --------------------------------------------------

@@ -20,7 +20,7 @@ port of the original interactive provisioning shell script and configures:
 - **dhcp/dns** — one dnsmasq instance per zone, per-zone DHCP, cross-zone name
   resolution, AdGuard Home as the upstream resolver;
 - **firewall** — hardened defaults, per-zone policies, forwarding matrix and
-  explicit WAN/KIDS/GUESTS/PROD/DEV/IOT rules (permissive LAN-only in AP mode).
+  explicit WAN/KID/GUEST/PROD/DEV/IOT rules (permissive LAN-only in AP mode).
 
 OpenWrt images ship no Python, so the role talks to the device with
 `ansible.builtin.script` / `ansible.builtin.raw` only (see `AGENTS.md`).
