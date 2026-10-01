@@ -3,7 +3,7 @@
 # to host_vars/<host>/vault.yml and edit/encrypt it (the real vault.yml is
 # gitignored):
 #   cp vault.yml.example <host>/vault.yml
-#   make ans-vault-edit VAULT_FILE=inventory/host_vars/<host>/vault.yml
+#   make vault-edit VAULT_FILE=inventory/host_vars/<host>/vault.yml
 #
 # Every key is `vault_`-prefixed; the role exposes de-prefixed names to task
 # files. The auto-generated Wi-Fi keys (and, when opennds_enabled,

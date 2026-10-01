@@ -12,18 +12,18 @@
 # Every task is a thin wrapper around the Makefile (the single implementation),
 # so `make ...` and `mise run ...` always do exactly the same thing.
 
+[tasks.install]
+description = "Install the pinned toolchain, prerequisites and collections (make install)"
+run = "make install"
+
 [tasks.syntax]
-description = "Ansible syntax check (make ans-syntax)"
-run = "make ans-syntax"
+description = "Ansible syntax check (make syntax)"
+run = "make syntax"
 
 [tasks.lint]
-description = "Syntax check + ansible-lint + yamllint (make ans-lint)"
-run = "make ans-lint"
-
-[tasks.deps]
-description = "Install the pinned toolchain + collections (make ans-deps)"
-run = "make ans-deps"
+description = "Syntax check + ansible-lint + yamllint (make lint)"
+run = "make lint"
 
 [tasks.deploy]
-description = "Configure the OpenWrt device(s) (make ans-openwrt)"
-run = "make ans-openwrt"
+description = "Configure the OpenWrt device(s) (make deploy)"
+run = "make deploy"

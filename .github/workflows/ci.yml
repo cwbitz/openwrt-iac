@@ -24,8 +24,8 @@ jobs:
       - name: Install the pinned toolchain (.tool-versions)
         uses: jdx/mise-action@v4
 
-      - name: Install Galaxy collections (pinned in requirements.yml)
-        run: ansible-galaxy install -r requirements.yml -p collections
+      - name: Install the pinned toolchain and collections
+        run: make install
 
       - name: Install lint tooling (latest-tracked dev tools, not pinned)
         run: python -m pip install ansible-lint yamllint
@@ -40,10 +40,10 @@ jobs:
           done
 
       - name: Playbook syntax check
-        run: make ans-syntax
+        run: make syntax
 
       - name: ansible-lint + yamllint
-        run: make ans-lint
+        run: make lint
 
       - name: Verify the pinned Keychain asset (SHA256)
         run: make verify-keychain-pin

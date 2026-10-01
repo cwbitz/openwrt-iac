@@ -38,7 +38,7 @@ OpenWrt images ship no Python, so the role talks to the device with
   `make check-deps` (passwordless `sudo apt-get`, else rootless into
   `~/.local/bin`). `openssl` (auto-generates the vault secrets) comes from the
   OS package manager.
-- `ansible-lint` + `yamllint` (optional; `make ans-lint` warns and skips them
+- `ansible-lint` + `yamllint` (optional; `make lint` warns and skips them
   when absent), e.g. `pipx install ansible-lint yamllint`.
 - Each OpenWrt device reachable over **Ethernet** (the preflight refuses a Wi-Fi
   session) with at least two Ethernet ports and DSA (or plain-NIC) switching.
@@ -50,7 +50,7 @@ OpenWrt images ship no Python, so the role talks to the device with
 mise install
 
 # 1. Generate the vault password (outside the repo; idempotent).
-make ans-vault-init
+make vault-init
 
 # 2. Create the local operator files from the committed examples.
 cp inventory/hosts.yml.example inventory/hosts.yml
@@ -63,13 +63,13 @@ cp inventory/host_vars/example/vault.yml.example \
 # 3. Fill in hosts.yml and the operator knobs in vars.yml, then edit the
 #    per-host vault and set vault_root_password / vault_pppoe_username /
 #    vault_pppoe_password.
-make ans-vault-edit VAULT_FILE=inventory/host_vars/<host>/vault.yml
+make vault-edit VAULT_FILE=inventory/host_vars/<host>/vault.yml
 
 # 4. Configure the device(s).
-make ans-openwrt
+make deploy
 
 # 5. (Optional) target a single device.
-make ans-openwrt ANS_LIMIT=openwrt-bypass
+make deploy ANS_LIMIT=openwrt-bypass
 ```
 
 The Wi-Fi keys are generated automatically on the first run and printed once;
@@ -163,7 +163,7 @@ reference the de-prefixed name (e.g. `{{ pppoe_password }}`); the mapping is the
 single `roles/openwrt/vars/main.yml` bridge. The `ensure_secrets` slice is
 reused from `proxmox-iac`. The vault password stays outside the repo at
 `~/.config/projects/openwrt-iac/ansible_vault_password` (created by
-`make ans-vault-init`).
+`make vault-init`).
 
 ## SSH agent & Keychain
 
@@ -183,7 +183,7 @@ Key loading lives in `playbooks/ssh-agent-load.yml`: it first tries
 `ssh-add <key>` and, when OpenSSH rejects the file mode, falls back to
 `ssh-add - < <key>` (stdin), which skips the permission check. Keychain itself
 cannot bypass that check, which is why the loader is a playbook.
-`make ans-openwrt` runs `ssh-agent-load` first and re-evaluates the agent in the
+`make deploy` runs `ssh-agent-load` first and re-evaluates the agent in the
 same shell, so Ansible and its localhost tasks inherit `SSH_AUTH_SOCK`.
 
 ## CI
@@ -191,24 +191,23 @@ same shell, so Ansible and its localhost tasks inherit `SSH_AUTH_SOCK`.
 `.github/workflows/ci.yml` runs on GitHub with no secrets and never touches a
 real device: it installs the same `.tool-versions` toolchain
 (`jdx/mise-action`), installs the pinned collections, then runs `sh -n`,
-`make ans-syntax`, `make ans-lint` and `make verify-keychain-pin` against the
+`make syntax`, `make lint` and `make verify-keychain-pin` against the
 vault-free `ci/` inventory. Local and CI therefore use identical tool versions.
 
 ## Make targets
 
 | Target | Purpose |
 | --- | --- |
-| `make ans-vault-init` | Generate the vault password (idempotent) |
+| `make install` | Install the pinned toolchain, prerequisites and collections |
 | `make check-deps` | Verify prerequisites; auto-installs sshpass |
-| `make ans-deps-tools` | Install the pinned toolchain (mise/asdf) |
-| `make ans-vault-edit` | Edit the project vault (`FILE=` to override) |
-| `make ans-vault-view` | View the project vault (read-only) |
+| `make vault-init` | Generate the vault password (idempotent) |
+| `make vault-edit` | Edit a per-host vault (`VAULT_FILE=` required) |
+| `make vault-view` | View a per-host vault (read-only) |
 | `make agent-setup` | Wire the Keychain agent into `~/.bashrc` (idempotent) |
 | `make ssh-agent-load` | Load the host root keys into the Keychain agent |
 | `make check-ssh-agent` | Ensure the agent has identities loaded |
 | `make verify-keychain-pin` | Verify the pinned Keychain asset SHA256 |
-| `make ans-syntax` | Ansible syntax check |
-| `make ans-lint` | Syntax check + ansible-lint + yamllint |
-| `make ans-openwrt` | Configure the device(s); `ANS_LIMIT=<host>` targets one |
-| `make deploy-all` | Alias for `make ans-openwrt` |
+| `make syntax` | Ansible syntax check |
+| `make lint` | Syntax check + ansible-lint + yamllint |
+| `make deploy` | Configure the device(s); `ANS_LIMIT=<host>` targets one |
 | `make clean` | Remove caches/collections |

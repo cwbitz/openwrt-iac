@@ -2,7 +2,7 @@
 # Example per-host vault for the BYPASS router. Copy to
 # inventory/host_vars/<bypass-host>/vault.yml and edit/encrypt it:
 #   cp vault.yml.example <bypass-host>/vault.yml
-#   make ans-vault-edit VAULT_FILE=inventory/host_vars/<bypass-host>/vault.yml
+#   make vault-edit VAULT_FILE=inventory/host_vars/<bypass-host>/vault.yml
 #
 # Secrets are always per-host, so this device's Wi-Fi keys and operator-set
 # values live here.

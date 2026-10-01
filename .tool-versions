@@ -14,7 +14,7 @@
 # `ansible-lint` / `yamllint` are deliberately NOT pinned here (they are
 # "latest"-tracked dev tools); install them on demand, e.g.
 #   pipx install ansible-lint yamllint
-# `make ans-lint` warns and skips them when they are absent.
+# `make lint` warns and skips them when they are absent.
 
 python 3.11.15
 ansible-core 2.19.11

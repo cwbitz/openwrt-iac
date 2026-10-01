@@ -8,7 +8,7 @@
 #
 # Copy it to inventory/host_vars/<ap-host>/vault.yml and edit/encrypt it:
 #   cp vault.yml.example <ap-host>/vault.yml
-#   make ans-vault-edit VAULT_FILE=inventory/host_vars/<ap-host>/vault.yml
+#   make vault-edit VAULT_FILE=inventory/host_vars/<ap-host>/vault.yml
 #
 # Every key is `vault_`-prefixed; the role exposes de-prefixed names to task
 # files. The real vault.yml is gitignored; only this *.example is committed.
