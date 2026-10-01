@@ -1,5 +1,7 @@
 # openwrt-iac
 
+[English](README.md) | [简体中文](README.zh-CN.md)
+
 Infrastructure-as-Code for one or more OpenWrt devices (e.g. a main router, a
 bypass router and a pure AP) from a single inventory. It is a direct Ansible
 port of the original interactive provisioning shell script and configures:
