@@ -24,6 +24,10 @@ rules:
 ignore:
   - "*.tpl"
   - "*.j2"
+  # Real Ansible Vault files are encrypted blobs, not parseable YAML. They are
+  # local-only (gitignored) and named `vault.yml`; the committed
+  # `vault.yml.example` templates are still linted.
+  - "inventory/**/vault.yml"
   # GitHub Actions workflows are not Ansible YAML; their `on:` key trips the
   # YAML 1.1 truthy rule (a false positive). GitHub validates them.
   - ".github/"
