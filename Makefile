@@ -16,13 +16,21 @@ INV      := inventory/hosts.yml
 
 # Vault password file lives OUTSIDE the repo (same convention as proxmox-iac).
 ANSIBLE_VAULT_PASSWORD := $(HOME)/.config/projects/openwrt-iac/ansible_vault_password
-# Per-host vault to edit/view (each device keeps its own). The path cannot be
-# inferred, so VAULT_FILE stays an explicit operator input:
+# Per-host vault to edit/view (each device keeps its own). Optional: when unset,
+# vault-edit / vault-view derive inventory/host_vars/<HOST>/vault.yml from HOST.
+# Pass it explicitly to target an arbitrary path:
 #   make vault-edit VAULT_FILE=inventory/host_vars/<host>/vault.yml
 VAULT_FILE ?=
-# Host name (and role template) for `make host-init`.
+# Host name for print / vault-edit / vault-view (and the per-host name for
+# host-init). Optional for the vault targets when the inventory holds exactly
+# one device.
 HOST ?=
 ROLE ?= main
+
+# Effective host for the per-host targets: HOST if set, otherwise the single
+# inventory host. Resolved at recipe time (after vault-init) so the vault
+# password file already exists.
+EFFECTIVE_HOST = $(if $(HOST),$(HOST),$(shell ansible-inventory -i $(INV) --list 2>/dev/null | python3 -c 'import json,sys; h=list(json.load(sys.stdin).get("_meta",{}).get("hostvars",{}) or {}); print(h[0] if len(h)==1 else "")'))
 
 # sshpass (control node) is needed ONLY for root-password logins. `make install`
 # ensures it (internal ensure-sshpass): passwordless sudo apt-get, else a
@@ -31,10 +39,10 @@ SSHPASS_BIN ?= $(HOME)/.local/bin/sshpass
 
 # Keychain 3 — pinned long-running ssh-agent manager. It is used ONLY as a
 # fallback for private keys whose permissions OpenSSH rejects (e.g. WSL /mnt/c,
-# mode 0777). `make install` ensures it; the public agent actions (agent-setup,
-# ssh-agent-load) start it manually, and `make deploy` starts it automatically
-# only when a direct connection fails. Version + digest live in keychain.pin,
-# kept in sync by Renovate.
+# mode 0777). `make install` ensures it; `make agent-setup` wires it into the
+# shell; `make deploy` starts it automatically only when a direct connection
+# fails; the internal `ssh-agent-load` target loads the configured keys.
+# Version + digest live in keychain.pin, kept in sync by Renovate.
 KEYCHAIN_PIN     := $(CURDIR)/keychain.pin
 KEYCHAIN_VERSION := $(shell awk '!/^#/ && NF {print $$1; exit}' $(KEYCHAIN_PIN))
 KEYCHAIN_SHA256  := $(shell awk '!/^#/ && NF {print $$2; exit}' $(KEYCHAIN_PIN) | sed 's/^sha256://')
@@ -54,11 +62,12 @@ ANSIBLE_CONFIG ?= ansible.cfg
 export ANSIBLE_CONFIG
 export ANSIBLE_VAULT_PASSWORD_FILE := $(ANSIBLE_VAULT_PASSWORD)
 
-# Public API only. Internal helpers (ensure-*, keychain-*, check-deps,
-# check-ansible-collections, agent-check, install-sshpass-local) are
-# intentionally NOT declared here and never shown by `help`.
-.PHONY: help vault-init vault-edit vault-view host-init \
-        agent-setup ssh-agent-load install lint deploy
+# Public API only, listed by `make help`. Internal helpers (ensure-*,
+# install-sshpass-local, keychain-*, check-deps, check-ansible-collections,
+# ssh-agent-load) are intentionally NOT declared here and never shown by `help`.
+.PHONY: help install agent-setup \
+        vault-init host-init vault-edit vault-view \
+        lint dry-run deploy print
 
 help: ## Show targets and overridable variables
 	@printf '\nUsage: make <target> [VAR=value ...]\n\n'
@@ -69,64 +78,12 @@ help: ## Show targets and overridable variables
 	@printf '  \033[36m%-25s\033[0m %s\n' \
 		'ANS_LIMIT'      'restrict a run to one device (default: all openwrt hosts)' \
 		'ANS_EXTRA'      "extra Ansible -e vars, e.g. ANS_EXTRA='-e wifi_country=US'" \
-		'VAULT_FILE'     'per-host vault for vault-edit / vault-view' \
-		'HOST'           'host name for host-init (inventory/host_vars/<HOST>/)' \
-		'ROLE'           'host-init template: main | bypass | ap (default: main)' \
-		'ANSIBLE_CONFIG' 'Ansible config file (default: ansible.cfg)' \
-		'SSHPASS_BIN'    'rootless sshpass install path (default: ~/.local/bin/sshpass)' \
-		'KEYCHAIN_BIN'   'Keychain install path (default: ~/.local/bin/keychain)' \
-		'KEYCHAIN_CACHE' 'Keychain download cache (default: ~/.cache/openwrt-iac)' \
-		'KEYCHAIN_URL'   'Keychain download URL override'
+		'VAULT_FILE'     'per-host vault path for vault-edit / vault-view (optional)' \
+		'HOST'           'host for print / vault-*; also host-init (auto if one host)' \
+		'ROLE'           'host-init template: main | bypass | ap (default: main)'
 	@printf '\n'
 
-## Vault
-
-vault-init: ## One-time: generate the vault password (idempotent)
-	@mkdir -p $(dir $(ANSIBLE_VAULT_PASSWORD))
-	@if [ ! -s $(ANSIBLE_VAULT_PASSWORD) ]; then \
-		openssl rand -base64 32 > $(ANSIBLE_VAULT_PASSWORD); \
-		chmod 600 $(ANSIBLE_VAULT_PASSWORD); \
-		echo "vault password generated: $(ANSIBLE_VAULT_PASSWORD) (BACK IT UP in a password manager)"; \
-	else \
-		echo "vault password exists: $(ANSIBLE_VAULT_PASSWORD)"; \
-	fi
-	@test "$$(wc -c < $(ANSIBLE_VAULT_PASSWORD))" -ge 44 || { echo "ERROR: vault password too weak"; exit 1; }
-
-vault-edit: vault-init ## Edit a per-host vault; VAULT_FILE=<path> (required)
-	@test -n "$(VAULT_FILE)" || { echo "ERROR: VAULT_FILE is required, e.g. VAULT_FILE=inventory/host_vars/<host>/vault.yml"; exit 1; }
-	@ansible-vault edit $(VAULT_FILE)
-
-vault-view: ## View a per-host vault (read-only); VAULT_FILE=<path> (required)
-	@test -n "$(VAULT_FILE)" || { echo "ERROR: VAULT_FILE is required, e.g. VAULT_FILE=inventory/host_vars/<host>/vault.yml"; exit 1; }
-	@ansible-vault view $(VAULT_FILE)
-
-host-init: vault-init ## Scaffold host_vars/<HOST> from a role template, vault already encrypted
-	@test -n "$(HOST)" || { echo "ERROR: HOST is required, e.g. HOST=openwrt-main"; exit 1; }
-	@set -e; \
-	case "$(ROLE)" in \
-		main)   tpl=example ;; \
-		bypass) tpl=example-bypass ;; \
-		ap)     tpl=example-ap ;; \
-		*) echo "ERROR: ROLE must be main, bypass or ap (got '$(ROLE)')"; exit 1 ;; \
-	esac; \
-	dir=inventory/host_vars/$(HOST); \
-	mkdir -p "$$dir"; \
-	if [ -e "$$dir/main.yml" ]; then \
-		echo "host-init: $$dir/main.yml exists, kept"; \
-	else \
-		cp "inventory/host_vars/$$tpl/main.yml" "$$dir/main.yml"; \
-		echo "host-init: wrote $$dir/main.yml (from $$tpl)"; \
-	fi; \
-	if [ -e "$$dir/vault.yml" ]; then \
-		echo "host-init: $$dir/vault.yml exists, kept"; \
-	else \
-		cp inventory/host_vars/example/vault.yml.example "$$dir/vault.yml"; \
-		ansible-vault encrypt "$$dir/vault.yml"; \
-		echo "host-init: wrote encrypted $$dir/vault.yml"; \
-	fi; \
-	echo "host-init: edit the secrets with: make vault-edit VAULT_FILE=$$dir/vault.yml"
-
-## Dependencies (single setup entry point)
+## Setup
 
 # The pinned control-node toolchain lives in .tool-versions (asdf format, read
 # by mise, asdf and other managers); this target installs it with whichever
@@ -218,13 +175,92 @@ check-ansible-collections:
 		ansible-galaxy collection install -r requirements.yml -p collections; \
 	fi
 
+agent-setup: ensure-keychain ## Append Keychain agent startup to ~/.bashrc (idempotent)
+	@set -e; \
+	rc="$$HOME/.bashrc"; \
+	begin="# >>> openwrt-iac keychain >>>"; \
+	end="# <<< openwrt-iac keychain <<<"; \
+	touch "$$rc"; \
+	if grep -qF "$$begin" "$$rc"; then \
+		echo "agent-setup: block already present in $$rc"; exit 0; \
+	fi; \
+	{ \
+		echo ""; \
+		echo "$$begin"; \
+		echo 'if command -v keychain >/dev/null 2>&1; then'; \
+		echo '  eval "$$(keychain agent start --eval --quiet 2>/dev/null)"'; \
+		echo 'fi'; \
+		echo "$$end"; \
+	} >> "$$rc"; \
+	echo "agent-setup: appended Keychain block to $$rc (run: source $$rc)"
+
+## Vault
+
+vault-init: ## One-time: generate the vault password (idempotent)
+	@mkdir -p $(dir $(ANSIBLE_VAULT_PASSWORD))
+	@if [ ! -s $(ANSIBLE_VAULT_PASSWORD) ]; then \
+		openssl rand -base64 32 > $(ANSIBLE_VAULT_PASSWORD); \
+		chmod 600 $(ANSIBLE_VAULT_PASSWORD); \
+		echo "vault password generated: $(ANSIBLE_VAULT_PASSWORD) (BACK IT UP in a password manager)"; \
+	else \
+		echo "vault password exists: $(ANSIBLE_VAULT_PASSWORD)"; \
+	fi
+	@test "$$(wc -c < $(ANSIBLE_VAULT_PASSWORD))" -ge 44 || { echo "ERROR: vault password too weak"; exit 1; }
+
+host-init: vault-init ## Scaffold host_vars/<HOST> from a role template, vault already encrypted
+	@test -n "$(HOST)" || { echo "ERROR: HOST is required, e.g. HOST=openwrt-main"; exit 1; }
+	@set -e; \
+	case "$(ROLE)" in \
+		main)   tpl=example ;; \
+		bypass) tpl=example-bypass ;; \
+		ap)     tpl=example-ap ;; \
+		*) echo "ERROR: ROLE must be main, bypass or ap (got '$(ROLE)')"; exit 1 ;; \
+	esac; \
+	dir=inventory/host_vars/$(HOST); \
+	mkdir -p "$$dir"; \
+	if [ -e "$$dir/main.yml" ]; then \
+		echo "host-init: $$dir/main.yml exists, kept"; \
+	else \
+		cp "inventory/host_vars/$$tpl/main.yml" "$$dir/main.yml"; \
+		echo "host-init: wrote $$dir/main.yml (from $$tpl)"; \
+	fi; \
+	if [ -e "$$dir/vault.yml" ]; then \
+		echo "host-init: $$dir/vault.yml exists, kept"; \
+	else \
+		cp inventory/host_vars/example/vault.yml.example "$$dir/vault.yml"; \
+		ansible-vault encrypt "$$dir/vault.yml"; \
+		echo "host-init: wrote encrypted $$dir/vault.yml"; \
+	fi; \
+	echo "host-init: edit the secrets with: make vault-edit VAULT_FILE=$$dir/vault.yml"
+
+vault-edit: vault-init ## Edit a per-host vault; VAULT_FILE=<path> or HOST= (auto if one host)
+	@host="$(EFFECTIVE_HOST)"; \
+	if [ -n "$(VAULT_FILE)" ]; then f="$(VAULT_FILE)"; \
+	else \
+		test -n "$$host" || { echo "ERROR: cannot determine HOST (inventory has no single host); pass VAULT_FILE=<path> or HOST=<hostname>." >&2; exit 1; }; \
+		f="inventory/host_vars/$$host/vault.yml"; \
+	fi; \
+	test -f "$$f" || { echo "ERROR: vault file not found: $$f (scaffold it with 'make host-init HOST=<host>')" >&2; exit 1; }; \
+	ansible-vault edit "$$f"
+
+vault-view: vault-init ## View a per-host vault (read-only); VAULT_FILE=<path> or HOST= (auto if one host)
+	@host="$(EFFECTIVE_HOST)"; \
+	if [ -n "$(VAULT_FILE)" ]; then f="$(VAULT_FILE)"; \
+	else \
+		test -n "$$host" || { echo "ERROR: cannot determine HOST (inventory has no single host); pass VAULT_FILE=<path> or HOST=<hostname>." >&2; exit 1; }; \
+		f="inventory/host_vars/$$host/vault.yml"; \
+	fi; \
+	test -f "$$f" || { echo "ERROR: vault file not found: $$f" >&2; exit 1; }; \
+	ansible-vault view "$$f"
+
 ## Keychain (SSH agent fallback)
 
 # Keychain 3 (pinned single-file zipapp) is the fallback long-running ssh-agent
 # for private keys whose permissions OpenSSH rejects (WSL /mnt/c, mode 0777).
-# The fetch, pin verification and install targets are internal; `install` ->
-# ensure-keychain is the entry point. A download failure is fatal: fetch the
-# asset manually and re-run.
+# The fetch, pin verification, install and key-load targets are internal;
+# `install` -> ensure-keychain is the entry point and `agent-setup` is the only
+# public agent convenience. A download failure is fatal: fetch the asset
+# manually and re-run.
 
 # Internal. Download the pinned asset into the cache (no checksum, no install).
 keychain-fetch:
@@ -260,38 +296,9 @@ ensure-keychain: keychain-fetch
 	install -m 0755 "$(KEYCHAIN_ASSET)" "$(KEYCHAIN_BIN)"; \
 	echo "keychain installed: $(KEYCHAIN_BIN) (v$(KEYCHAIN_VERSION))"
 
-# Internal. Ensure the Keychain agent is installed and has identities loaded
-# (merges the former check-keychain + check-ssh-agent).
-agent-check: ensure-keychain
-	@$(KEYCHAIN_AGENT); \
-	if ssh-add -l >/dev/null 2>&1; then \
-		echo "ssh-agent: identities loaded"; \
-	else \
-		echo "ERROR: the Keychain ssh-agent has no identities loaded."; \
-		echo "Load them with: make ssh-agent-load"; \
-		exit 1; \
-	fi
-
-agent-setup: ensure-keychain ## Append Keychain agent startup to ~/.bashrc (idempotent)
-	@set -e; \
-	rc="$$HOME/.bashrc"; \
-	begin="# >>> openwrt-iac keychain >>>"; \
-	end="# <<< openwrt-iac keychain <<<"; \
-	touch "$$rc"; \
-	if grep -qF "$$begin" "$$rc"; then \
-		echo "agent-setup: block already present in $$rc"; exit 0; \
-	fi; \
-	{ \
-		echo ""; \
-		echo "$$begin"; \
-		echo 'if command -v keychain >/dev/null 2>&1; then'; \
-		echo '  eval "$$(keychain agent start --eval --quiet 2>/dev/null)"'; \
-		echo 'fi'; \
-		echo "$$end"; \
-	} >> "$$rc"; \
-	echo "agent-setup: appended Keychain block to $$rc (run: source $$rc)"
-
-ssh-agent-load: ensure-keychain ## Load the configured root private keys into the Keychain agent
+# Internal. Start/reuse the Keychain agent and load each host's configured root
+# private key; normally reached via `make deploy`'s automatic fallback.
+ssh-agent-load: ensure-keychain
 	@$(KEYCHAIN_AGENT); \
 	$(ANS_PLAY) playbooks/ssh-agent-load.yml
 
@@ -317,6 +324,15 @@ lint: ## Syntax check + ansible-lint + yamllint
 		echo "WARN: yamllint not installed, skipped"; \
 	fi
 
+# --check only previews tasks that support check mode. This role is
+# raw/script-based (no Python on the target), so those tasks are reported as
+# skipped and the preview is coarse — use it for a sanity check, not a diff.
+dry-run: ## Dry-run (--check --diff); raw/script tasks are skipped
+	@test -f $(INV) || { echo "ERROR: $(INV) missing — copy inventory/hosts.yml.example to inventory/hosts.yml first."; exit 1; }
+	@echo "WARNING: raw/script tasks do not support check mode and are reported as skipped;" >&2
+	@echo "         this is a coarse preview, not a true diff." >&2
+	$(ANS_PLAY) -i $(INV) playbooks/openwrt.yml $(ANS_LIMIT_ARG) $(ANS_EXTRA) --check --diff
+
 # Keychain is a fallback: deploy first probes with the current credentials
 # (root password or an already-loaded agent key) via the standalone probe
 # playbook. Only when that probe finds no usable credential does it
@@ -331,3 +347,14 @@ deploy: install vault-init ## Configure the OpenWrt device(s); ANS_LIMIT=<host> 
 		$(ANS_PLAY) playbooks/ssh-agent-load.yml; \
 	fi; \
 	$(ANS_PLAY) -i $(INV) playbooks/openwrt.yml $(ANS_LIMIT_ARG) $(ANS_EXTRA)
+
+## Operations
+
+# Print the fully resolved host vars (group_vars + host_vars, vault decrypted)
+# for one host. HOST= is optional when the inventory holds exactly one device.
+print: vault-init ## Print resolved host vars (incl. decrypted vault); HOST= optional if one host
+	@test -f $(INV) || { echo "ERROR: $(INV) missing — copy inventory/hosts.yml.example to inventory/hosts.yml first."; exit 1; }
+	@host="$(EFFECTIVE_HOST)"; \
+	test -n "$$host" || { echo "ERROR: HOST is required (inventory has no single host), e.g. HOST=openwrt-main"; exit 1; }; \
+	echo "Resolved host: $$host"; \
+	ansible-inventory -i $(INV) --host "$$host" --yaml

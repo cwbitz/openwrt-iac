@@ -91,7 +91,8 @@ Wi-Fi 密钥会在首次运行时自动生成并打印一次；随后存入加�
 管理凭据**不**固化进镜像：请提供 `vault_root_password`（在原生 OpenWrt 上通过
 LuCI/控制台设置一次）和/或 `vault_root_ssh_pubkey_file`，由 `system` slice 安装；
 连接探测会使用它们。`vault_root_ssh_privkey_file` 记录控制端的私钥路径（需显式
-设置，绝不从公钥推导），`make ssh-agent-load` 会把它加载进 agent。
+设置，绝不从公钥推导），内部的 `make ssh-agent-load` 会把它加载进 agent
+（`make deploy` 在需要时会自动调用）。
 
 其余一切都属于本项目：PPPoE、VLAN、主机名/时区、IPv6、防火墙、无线、DHCP/DNS、
 AdGuard Home、daede、openNDS，以及任意额外软件包。固化进镜像的值是静态的，在
@@ -170,8 +171,8 @@ AdGuard Home、daede、openNDS，以及任意额外软件包。固化进镜像�
 - **WSL `/mnt/c` 或其他无法修正的权限（mode 0777）**：使用固定的
   Keychain 3 作为常驻 agent（`make install` 会确保它装到 `~/.local/bin`）；
   `make agent-setup` 会把它写入 `~/.bashrc`（幂等）；
-  `make ssh-agent-load` 启动/复用该 agent，并加载每台主机显式配置的
-  `vault_root_ssh_privkey_file`。
+  内部的 `make ssh-agent-load` 启动/复用该 agent，并加载每台主机显式配置的
+  `vault_root_ssh_privkey_file`（直接探测找不到凭据时，`make deploy` 会自动调用）。
 
 Keychain 仅作兜底：`make deploy` 会先用当前凭据（root 密码或已加载的 agent
 密钥）做探测，只有在探测不到可用凭据时，才启动 Keychain agent、加载已配置的
@@ -197,13 +198,15 @@ inventory 运行 `sh -n`、`make lint` 和 `make verify-keychain-pin`。
 | `make lint` | 语法检查 + ansible-lint + yamllint |
 | `make deploy` | 配置设备；`ANS_LIMIT=<host>` 只针对一台 |
 | `make vault-init` | 生成 vault 密码（幂等） |
-| `make vault-edit` | 编辑某台主机的 vault（需 `VAULT_FILE=`） |
-| `make vault-view` | 查看某台主机的 vault（只读） |
+| `make vault-edit` | 编辑某台主机的 vault（`HOST=` 或 `VAULT_FILE=`；单主机自动） |
+| `make vault-view` | 查看某台主机的 vault（只读；`HOST=` 或 `VAULT_FILE=`） |
 | `make host-init` | 依据角色模板生成 `host_vars/<HOST>`，vault 直接加密 |
 | `make agent-setup` | 把 Keychain agent 写入 `~/.bashrc`（幂等） |
-| `make ssh-agent-load` | 把各主机 root 密钥加载进 Keychain agent |
+| `make dry-run` | `--check --diff` 预览（粗略：`raw`/`script` 任务会被跳过） |
+| `make print` | 打印解析后的主机变量（vault 已解密）；非单主机时用 `HOST=` |
 
-内部辅助目标（`ensure-*`、`keychain-fetch`、`verify-keychain-pin`、
-`agent-check`、`check-deps`、`check-ansible-collections`）不属于公开 API，也不会
-出现在 `make help` 中。不再提供 `make clean`：如确需清理，请自行删除 `.cache`、
-`collections` 和 `.ansible`。
+内部辅助目标（`ensure-*`、`install-sshpass-local`、`keychain-fetch`、
+`verify-keychain-pin`、`ssh-agent-load`、`check-deps`、
+`check-ansible-collections`）不属于公开 API，也不会出现在 `make help` 中。
+不再提供 `make clean`：如确需清理，请自行删除 `.cache`、`collections` 和
+`.ansible`。

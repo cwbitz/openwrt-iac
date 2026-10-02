@@ -98,7 +98,8 @@ The management credential is **not** baked: provide `vault_root_password` (set o
 via LuCI/console on stock OpenWrt) and/or `vault_root_ssh_pubkey_file`, which the
 `system` slice installs; the connection probe uses them. `vault_root_ssh_privkey_file`
 records the control-node private key path (set explicitly, never derived from the
-public key) that `make ssh-agent-load` loads into the agent.
+public key) that the internal `make ssh-agent-load` loads into the agent
+(`make deploy` invokes it automatically when needed).
 
 Everything else belongs in this project: PPPoE, VLANs, hostname/timezone, IPv6,
 firewall, wireless, DHCP/DNS, AdGuard Home, daede, openNDS and arbitrary extra
@@ -181,8 +182,9 @@ key (no `-i` key path, so Ansible uses `SSH_AUTH_SOCK`).
 - **WSL `/mnt/c` or other unfixable permissions (mode 0777)**: use the pinned
   Keychain 3 as the long-running agent (`make install` ensures it into
   `~/.local/bin`); `make agent-setup` wires it into `~/.bashrc` (idempotent);
-  `make ssh-agent-load` starts/reuses the agent and loads each host's explicitly
-  configured `vault_root_ssh_privkey_file`.
+  the internal `make ssh-agent-load` starts/reuses the agent and loads each
+  host's explicitly configured `vault_root_ssh_privkey_file` (`make deploy`
+  invokes it automatically when the direct probe finds no credential).
 
 Keychain is only a fallback: `make deploy` first probes with the current
 credentials (root password or an already-loaded agent key) and, only when that
@@ -210,13 +212,15 @@ inventory. Local and CI therefore use identical tool versions.
 | `make lint` | Syntax check + ansible-lint + yamllint |
 | `make deploy` | Configure the device(s); `ANS_LIMIT=<host>` targets one |
 | `make vault-init` | Generate the vault password (idempotent) |
-| `make vault-edit` | Edit a per-host vault (`VAULT_FILE=` required) |
-| `make vault-view` | View a per-host vault (read-only) |
+| `make vault-edit` | Edit a per-host vault (`HOST=` or `VAULT_FILE=`; auto if one host) |
+| `make vault-view` | View a per-host vault, read-only (`HOST=` or `VAULT_FILE=`) |
 | `make host-init` | Scaffold `host_vars/<HOST>` from a role template, vault encrypted |
 | `make agent-setup` | Wire the Keychain agent into `~/.bashrc` (idempotent) |
-| `make ssh-agent-load` | Load the host root keys into the Keychain agent |
+| `make dry-run` | `--check --diff` preview (coarse: `raw`/`script` tasks are skipped) |
+| `make print` | Print the resolved host vars (vault decrypted); `HOST=` if not single-host |
 
-Internal helpers (`ensure-*`, `keychain-fetch`, `verify-keychain-pin`,
-`agent-check`, `check-deps`, `check-ansible-collections`) are not part of the
-public API and do not appear in `make help`. There is no `make clean`: remove
-`.cache`, `collections` and `.ansible` yourself if needed.
+Internal helpers (`ensure-*`, `install-sshpass-local`, `keychain-fetch`,
+`verify-keychain-pin`, `ssh-agent-load`, `check-deps`,
+`check-ansible-collections`) are not part of the public API and do not appear in
+`make help`. There is no `make clean`: remove `.cache`, `collections` and
+`.ansible` yourself if needed.

@@ -101,9 +101,10 @@ key; no `-i` key path is passed, so Ansible relies on `SSH_AUTH_SOCK`.
 - **Fallback (permissions NOT fixable, e.g. WSL `/mnt/c` mode 0777)**: use the
   pinned Keychain 3 (`keychain.pin`) as the long-running agent. `make install`
   ensures it into `~/.local/bin`; `make agent-setup` wires it into `~/.bashrc`;
-  `make ssh-agent-load` starts/reuses the agent and loads each host's explicitly
-  configured `vault_root_ssh_privkey_file` (the private-key path is never
-  derived from `vault_root_ssh_pubkey_file`).
+  the internal `make ssh-agent-load` starts/reuses the agent and loads each
+  host's explicitly configured `vault_root_ssh_privkey_file` (the private-key
+  path is never derived from `vault_root_ssh_pubkey_file`), and `make deploy`
+  invokes it automatically when the direct probe finds no credential.
 - `make deploy` does NOT load the agent unconditionally. It first probes with
   the current credentials (root password or an already-loaded agent key); only
   when that probe finds no usable credential does it start/install the Keychain
@@ -113,9 +114,10 @@ key; no `-i` key path is passed, so Ansible relies on `SSH_AUTH_SOCK`.
 - Key loading lives in `playbooks/ssh-agent-load.yml` (not Keychain) so a key
   whose mode OpenSSH rejects can still be loaded via stdin (`ssh-add - < key`).
 - The Keychain helpers (`ensure-keychain`, `keychain-fetch`,
-  `verify-keychain-pin`, `agent-check`) are internal: not in `help` and not in
-  the public `.PHONY`. `agent-check` (merged from the old `check-keychain` +
-  `check-ssh-agent`) ensures the agent is installed and has identities loaded.
+  `verify-keychain-pin`) and the `ssh-agent-load` key loader are internal: not
+  in `help` and not in the public `.PHONY`. `make deploy` starts the agent and
+  loads the configured keys automatically when the direct credential probe
+  fails; `agent-setup` is the only public agent convenience.
 - `keychain.pin` is bumped only by Renovate (version + digest together);
   `make verify-keychain-pin` (also run in CI) confirms the digest.
 
@@ -223,7 +225,10 @@ defaults live in `group_vars/openwrt/vars.yml`; **only differences** go in
   `ansible.cfg`). Real `vault*.yml` files are gitignored; only `*.example`
   templates are committed.
 - Invoke vault operations via `make vault-edit` / `make vault-view`
-  (they export the correct password file) and pass the per-host vault, e.g.
+  (they export the correct password file). They default to
+  `inventory/host_vars/<HOST>/vault.yml`: `HOST=` wins, otherwise the single
+  inventory host is auto-detected; pass `VAULT_FILE=<path>` for an arbitrary
+  path, e.g. `make vault-edit HOST=<host>` or
   `make vault-edit VAULT_FILE=inventory/host_vars/<host>/vault.yml`.
   If you call `ansible-vault` directly,
   make sure a globally exported `ANSIBLE_VAULT_PASSWORD_FILE` from another
@@ -299,8 +304,10 @@ console access to the device. For test devices, keep `network_enabled`,
 - `make lint` — syntax check (temp copy of the example inventory) +
   `ansible-lint` (production profile) + `yamllint`.
 - `sh -n roles/openwrt/files/*.sh` — shell syntax check.
-- `make ssh-agent-load` — load the configured keys into the Keychain agent.
+- `make dry-run` — `--check --diff` preview (coarse: `raw`/`script` tasks are
+  skipped, since OpenWrt has no Python).
 - `make deploy` — configure the device(s); `ANS_LIMIT=<host>` targets one.
-  Internal helpers (`ensure-*`, `keychain-fetch`, `verify-keychain-pin`,
-  `agent-check`, `check-deps`, `check-ansible-collections`) are not part of the
-  public API; `make verify-keychain-pin` is only run directly by CI.
+  Internal helpers (`ensure-*`, `install-sshpass-local`, `keychain-fetch`,
+  `verify-keychain-pin`, `ssh-agent-load`, `check-deps`,
+  `check-ansible-collections`) are not part of the public API;
+  `make verify-keychain-pin` is only run directly by CI.
