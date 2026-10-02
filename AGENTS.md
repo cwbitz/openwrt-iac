@@ -10,6 +10,28 @@ Guidelines for AI coding agents working in this repository.
   summarize what was modified and why, and show `git diff` / `git status`.
 - Wait for the user's explicit approval before committing.
 
+## Commit Messages & Releases (Mandatory)
+
+Commits must follow **Conventional Commits**; release-please derives the next
+SemVer version and the CHANGELOG from them. Config lives in
+`release-please-config.json` + `.release-please-manifest.json`; the current
+version is `VERSION` (bootstrapped at `0.1.0`).
+
+- Format: `<type>(<scope>)?: <description>`; types: `feat`, `fix`, `chore`,
+  `docs`, `refactor`, `test`, `ci`, `build`, `perf`.
+- Version mapping: `fix:` → patch; `feat:` → minor; `feat!:` /
+  `BREAKING CHANGE:` → major (while `<1.0.0`, breaking bumps the minor, per
+  `bump-minor-pre-major`). Renovate's `chore(deps):` commits map to patch.
+- Release flow: merges to `main` → release-please opens/updates a **release PR**
+  (version + `CHANGELOG.md`) → merge it **only after the required CI checks pass**
+  (branch protection; `ci` runs on every PR) → release-please tags `vX.Y.Z` and
+  creates the GitHub Release (`.github/workflows/release-please.yml` runs on
+  `main` pushes only).
+- `VERSION`, the manifest and `CHANGELOG.md` are owned by release-please; only
+  edit them manually to bootstrap. The baseline is `0.1.0`
+  (`initial-version: "0.1.0"` + `.release-please-manifest.json` recording
+  `{".": "0.1.0"}`).
+
 ## Workflow
 
 1. Make changes.
@@ -306,7 +328,10 @@ console access to the device. For test devices, keep `network_enabled`,
 - `sh -n roles/openwrt/files/*.sh` — shell syntax check.
 - `make dry-run` — `--check --diff` preview (coarse: `raw`/`script` tasks are
   skipped, since OpenWrt has no Python).
-- `make deploy` — configure the device(s); `ANS_LIMIT=<host>` targets one.
+- `make deploy` — configure the device(s); `ANS_LIMIT=<host>` targets one. It is
+  self-contained: it runs the connectivity probe, starts/loads the Keychain agent
+  and the per-host private keys only when the probe finds no credential, then
+  applies `playbooks/openwrt.yml`.
   Internal helpers (`ensure-*`, `install-sshpass-local`, `keychain-fetch`,
   `verify-keychain-pin`, `ssh-agent-load`, `check-deps`,
   `check-ansible-collections`) are not part of the public API;

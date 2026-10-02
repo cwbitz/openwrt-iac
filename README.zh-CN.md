@@ -134,7 +134,8 @@ AdGuard Home、daede、openNDS，以及任意额外软件包。固化进镜像�
 ├── keychain.pin                          # 固定的 Keychain 3 版本 + SHA256
 ├── ansible.cfg
 ├── .ansible-lint / .yamllint / requirements.yml / renovate.json
-├── .github/workflows/ci.yml              # 在无 vault 的 inventory 上做 lint/syntax
+├── release-please-config.json / .release-please-manifest.json / VERSION
+├── .github/workflows/{ci,release-please}.yml  # 无 vault inventory 上做 lint；发布
 ├── ci/{ansible-ci.cfg,inventory.yml}     # 仅 CI 使用的配置（无 vault、无设备）
 ├── inventory/
 │   ├── hosts.yml.example                 # 设备（真实的 hosts.yml 已 gitignore）
@@ -180,7 +181,8 @@ Keychain 仅作兜底：`make deploy` 会先用当前凭据（root 密码或已�
 `ssh-add <key>`，当 OpenSSH 因文件权限拒绝时，回退到
 `ssh-add - < <key>`（stdin），从而跳过权限检查。Keychain 本身无法绕过该检查，
 这正是加载器是一个 playbook 的原因。agent 在与 playbook 相同的 shell 中启动，
-使 Ansible 及其 localhost 任务继承 `SSH_AUTH_SOCK`。
+使 Ansible 及其 localhost 任务继承 `SSH_AUTH_SOCK`。因此 `make deploy` 是自包含的：
+探测 →（仅在需要时）Keychain 兜底 + 加载密钥 → `playbooks/openwrt.yml`。
 
 ## CI
 
@@ -189,6 +191,14 @@ Keychain 仅作兜底：`make deploy` 会先用当前凭据（root 密码或已�
 （`jdx/mise-action`），安装固定的 collections，然后针对无 vault 的 `ci/`
 inventory 运行 `sh -n`、`make lint` 和 `make verify-keychain-pin`。
 因此本地与 CI 使用完全相同的工具版本。
+
+## 版本与发布
+
+版本由 release-please 依据 `main` 上的 Conventional Commits 自动发布
+（`.github/workflows/release-please.yml`、`release-please-config.json`、
+`.release-please-manifest.json`、`VERSION`），tag 形如 `vX.Y.Z`。发布 PR
+（版本号 + `CHANGELOG.md`）会自动创建/更新，待必需的 `ci` 检查通过后由人工合并。
+`VERSION`、manifest 与 `CHANGELOG.md` 归 release-please 所有——仅在引导时手动编辑。
 
 ## Make 目标
 

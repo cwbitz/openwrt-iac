@@ -143,7 +143,8 @@ first run).
 ├── keychain.pin                          # pinned Keychain 3 version + SHA256
 ├── ansible.cfg
 ├── .ansible-lint / .yamllint / requirements.yml / renovate.json
-├── .github/workflows/ci.yml              # lint/syntax on a vault-free inventory
+├── release-please-config.json / .release-please-manifest.json / VERSION
+├── .github/workflows/{ci,release-please}.yml  # lint on a vault-free inventory; releases
 ├── ci/{ansible-ci.cfg,inventory.yml}     # CI-only config (no vault, no device)
 ├── inventory/
 │   ├── hosts.yml.example                 # device(s) (real hosts.yml is gitignored)
@@ -194,7 +195,8 @@ and retries. Key loading lives in `playbooks/ssh-agent-load.yml`: it first tries
 `ssh-add - < <key>` (stdin), which skips the permission check. Keychain itself
 cannot bypass that check, which is why the loader is a playbook. The agent is
 started in the same shell as the playbook, so Ansible and its localhost tasks
-inherit `SSH_AUTH_SOCK`.
+inherit `SSH_AUTH_SOCK`. `make deploy` is therefore self-contained: probe →
+(only when needed) Keychain fallback + key load → `playbooks/openwrt.yml`.
 
 ## CI
 
@@ -203,6 +205,15 @@ real device: it installs the same `.tool-versions` toolchain
 (`jdx/mise-action`), installs the pinned collections, then runs `sh -n`,
 `make lint` and `make verify-keychain-pin` against the vault-free `ci/`
 inventory. Local and CI therefore use identical tool versions.
+
+## Versioning & releases
+
+Releases are cut by release-please from Conventional Commits on `main`
+(`.github/workflows/release-please.yml`, `release-please-config.json`,
+`.release-please-manifest.json`, `VERSION`); tags are `vX.Y.Z`. The release PR
+(version bump + `CHANGELOG.md`) is opened/updated automatically and merged by a
+human once the required `ci` checks pass. `VERSION`, the manifest and
+`CHANGELOG.md` are owned by release-please — only edit them to bootstrap.
 
 ## Make targets
 
