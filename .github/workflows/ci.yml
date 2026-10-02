@@ -39,10 +39,7 @@ jobs:
             sh -n "$f"
           done
 
-      - name: Playbook syntax check
-        run: make syntax
-
-      - name: ansible-lint + yamllint
+      - name: Playbook syntax check + ansible-lint + yamllint
         run: make lint
 
       - name: Verify the pinned Keychain asset (SHA256)

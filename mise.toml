@@ -16,12 +16,8 @@
 description = "Install the pinned toolchain, prerequisites and collections (make install)"
 run = "make install"
 
-[tasks.syntax]
-description = "Ansible syntax check (make syntax)"
-run = "make syntax"
-
 [tasks.lint]
-description = "Syntax check + ansible-lint + yamllint (make lint)"
+description = "Ansible syntax check + ansible-lint + yamllint (make lint)"
 run = "make lint"
 
 [tasks.deploy]

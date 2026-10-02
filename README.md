@@ -36,10 +36,12 @@ OpenWrt images ship no Python, so the role talks to the device with
   mise install     # or: asdf install
   ```
 
-- `sshpass` (only for root-password logins) is auto-installed by
-  `make check-deps` (passwordless `sudo apt-get`, else rootless into
-  `~/.local/bin`). `openssl` (auto-generates the vault secrets) comes from the
-  OS package manager.
+- `sshpass` (only for root-password logins) and the pinned Keychain 3 agent are
+  installed by `make install` (`sshpass`: passwordless `sudo apt-get`, else
+  rootless into `~/.local/bin`; Keychain: SHA256-verified into `~/.local/bin`);
+  `make install` fails loudly when a required dependency cannot be installed.
+  `openssl` (auto-generates the vault secrets) comes from the OS package
+  manager.
 - `ansible-lint` + `yamllint` (optional; `make lint` warns and skips them
   when absent), e.g. `pipx install ansible-lint yamllint`.
 - Each OpenWrt device reachable over **Ethernet** (the preflight refuses a Wi-Fi
@@ -148,7 +150,8 @@ first run).
 │   ├── host_vars/example/                # main-router overrides
 │   ├── host_vars/example-bypass/         # bypass-router overrides
 │   └── host_vars/example-ap/             # pure-AP overrides
-├── playbooks/openwrt.yml                 # connection probe + role
+├── playbooks/openwrt.yml                 # imports the probe, then the role
+├── playbooks/connectivity-probe.yml      # per-host credential probe (deploy gate)
 ├── playbooks/ssh-agent-load.yml          # load host root keys (stdin fallback)
 └── roles/openwrt/
     ├── defaults/main.yml                 # fallbacks for the operator knobs
@@ -176,40 +179,44 @@ key (no `-i` key path, so Ansible uses `SSH_AUTH_SOCK`).
   is required. Load the key into any running agent with `ssh-add`, or just use
   the root password.
 - **WSL `/mnt/c` or other unfixable permissions (mode 0777)**: use the pinned
-  Keychain 3 as the long-running agent. `make agent-setup` wires it into
-  `~/.bashrc` (idempotent); `make ssh-agent-load` starts/reuses the agent and
-  loads each host's explicitly configured `vault_root_ssh_privkey_file`;
-  `make check-ssh-agent` verifies identities are loaded.
+  Keychain 3 as the long-running agent (`make install` ensures it into
+  `~/.local/bin`); `make agent-setup` wires it into `~/.bashrc` (idempotent);
+  `make ssh-agent-load` starts/reuses the agent and loads each host's explicitly
+  configured `vault_root_ssh_privkey_file`.
 
-Key loading lives in `playbooks/ssh-agent-load.yml`: it first tries
+Keychain is only a fallback: `make deploy` first probes with the current
+credentials (root password or an already-loaded agent key) and, only when that
+finds no usable credential, starts the Keychain agent, loads the configured keys
+and retries. Key loading lives in `playbooks/ssh-agent-load.yml`: it first tries
 `ssh-add <key>` and, when OpenSSH rejects the file mode, falls back to
 `ssh-add - < <key>` (stdin), which skips the permission check. Keychain itself
-cannot bypass that check, which is why the loader is a playbook.
-`make deploy` runs `ssh-agent-load` first and re-evaluates the agent in the
-same shell, so Ansible and its localhost tasks inherit `SSH_AUTH_SOCK`.
+cannot bypass that check, which is why the loader is a playbook. The agent is
+started in the same shell as the playbook, so Ansible and its localhost tasks
+inherit `SSH_AUTH_SOCK`.
 
 ## CI
 
 `.github/workflows/ci.yml` runs on GitHub with no secrets and never touches a
 real device: it installs the same `.tool-versions` toolchain
 (`jdx/mise-action`), installs the pinned collections, then runs `sh -n`,
-`make syntax`, `make lint` and `make verify-keychain-pin` against the
-vault-free `ci/` inventory. Local and CI therefore use identical tool versions.
+`make lint` and `make verify-keychain-pin` against the vault-free `ci/`
+inventory. Local and CI therefore use identical tool versions.
 
 ## Make targets
 
 | Target | Purpose |
 | --- | --- |
 | `make install` | Install the pinned toolchain, prerequisites and collections |
-| `make check-deps` | Verify prerequisites; auto-installs sshpass |
+| `make lint` | Syntax check + ansible-lint + yamllint |
+| `make deploy` | Configure the device(s); `ANS_LIMIT=<host>` targets one |
 | `make vault-init` | Generate the vault password (idempotent) |
 | `make vault-edit` | Edit a per-host vault (`VAULT_FILE=` required) |
 | `make vault-view` | View a per-host vault (read-only) |
+| `make host-init` | Scaffold `host_vars/<HOST>` from a role template, vault encrypted |
 | `make agent-setup` | Wire the Keychain agent into `~/.bashrc` (idempotent) |
 | `make ssh-agent-load` | Load the host root keys into the Keychain agent |
-| `make check-ssh-agent` | Ensure the agent has identities loaded |
-| `make verify-keychain-pin` | Verify the pinned Keychain asset SHA256 |
-| `make syntax` | Ansible syntax check |
-| `make lint` | Syntax check + ansible-lint + yamllint |
-| `make deploy` | Configure the device(s); `ANS_LIMIT=<host>` targets one |
-| `make clean` | Remove caches/collections |
+
+Internal helpers (`ensure-*`, `keychain-fetch`, `verify-keychain-pin`,
+`agent-check`, `check-deps`, `check-ansible-collections`) are not part of the
+public API and do not appear in `make help`. There is no `make clean`: remove
+`.cache`, `collections` and `.ansible` yourself if needed.

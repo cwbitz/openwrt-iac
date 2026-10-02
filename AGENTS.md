@@ -13,7 +13,7 @@ Guidelines for AI coding agents working in this repository.
 ## Workflow
 
 1. Make changes.
-2. Run validation: `make syntax`, `make lint` (ansible-lint + yamllint),
+2. Run validation: `make lint` (syntax check + ansible-lint + yamllint),
    and `sh -n` on every script under `roles/openwrt/files/`.
 3. Stop and report the diff for review — do not commit.
 
@@ -74,15 +74,20 @@ asdf format, read natively by mise, asdf and other asdf-compatible managers).
   `PATH` (`command -v`) and must work with mise, asdf, pipx or a system install.
   `make install` installs the pins with whichever manager is present
   (`mise install` / `asdf install`).
-- **Prerequisites**: `make check-deps` is a fast preflight — `ansible-core` is
-  fatal; `openssl` / `ansible-lint` / `yamllint` are advisory; `sshpass` is
-  auto-installed (passwordless `sudo apt-get`, else the rootless
-  `make install-sshpass-local` into `~/.local/bin`). `ansible-lint` and
-  `yamllint` are intentionally NOT pinned; `make lint` warns and skips when
-  absent.
+- **Prerequisites**: `make install` is the single setup entry point and fails
+  loudly on any missing required dependency. `check-deps` (internal, only called
+  by `install`) treats `ansible-core` as fatal and `openssl` / `ansible-lint` /
+  `yamllint` as advisory; `ensure-sshpass` installs `sshpass` (passwordless
+  `sudo apt-get`, else the rootless `install-sshpass-local` into
+  `~/.local/bin`, which fails with an actionable message when `apt-get`/
+  `dpkg-deb` are absent); `ensure-keychain` SHA256-verifies the pinned Keychain 3
+  against `keychain.pin` and installs it into `~/.local/bin` (a download failure
+  is fatal: fetch the asset manually and re-run). These helpers are internal —
+  not in `help` and not in the public `.PHONY`. The lint tools are intentionally
+  NOT pinned; `make lint` warns and skips when absent.
 - **CI**: `.github/workflows/ci.yml` installs the same `.tool-versions` with
-  `jdx/mise-action` and runs `make syntax` / `make lint` /
-  `make verify-keychain-pin` against the vault-free `ci/` inventory, so
+  `jdx/mise-action` and runs `make lint` / `make verify-keychain-pin`
+  (`verify-keychain-pin` is internal) against the vault-free `ci/` inventory, so
   local == CI tool versions. Never point CI at a real device or vault.
 
 ## SSH Agent & Keychain (Mandatory)
@@ -94,24 +99,33 @@ key; no `-i` key path is passed, so Ansible relies on `SSH_AUTH_SOCK`.
   loads the private key into any running agent (`ssh-add`, a desktop keyring,
   ...). The alternative is the root password (auto-used by the probe).
 - **Fallback (permissions NOT fixable, e.g. WSL `/mnt/c` mode 0777)**: use the
-  pinned Keychain 3 (`keychain.pin`) as the long-running agent. `make
-  agent-setup` wires it into `~/.bashrc`; `make ssh-agent-load` starts/reuses the
-  agent and loads each host's explicitly configured `vault_root_ssh_privkey_file`
-  (the private-key path is never derived from `vault_root_ssh_pubkey_file`);
-  `make check-ssh-agent` verifies identities are loaded.
+  pinned Keychain 3 (`keychain.pin`) as the long-running agent. `make install`
+  ensures it into `~/.local/bin`; `make agent-setup` wires it into `~/.bashrc`;
+  `make ssh-agent-load` starts/reuses the agent and loads each host's explicitly
+  configured `vault_root_ssh_privkey_file` (the private-key path is never
+  derived from `vault_root_ssh_pubkey_file`).
+- `make deploy` does NOT load the agent unconditionally. It first probes with
+  the current credentials (root password or an already-loaded agent key); only
+  when that probe finds no usable credential does it start/install the Keychain
+  agent, load the configured private keys and retry. The agent is started in the
+  same shell as the playbook so `SSH_AUTH_SOCK` reaches Ansible and its
+  localhost `shell` tasks.
 - Key loading lives in `playbooks/ssh-agent-load.yml` (not Keychain) so a key
   whose mode OpenSSH rejects can still be loaded via stdin (`ssh-add - < key`).
-- `deploy` depends on `ssh-agent-load` and re-evaluates the Keychain agent
-  in the same shell as the playbook, so `SSH_AUTH_SOCK` reaches Ansible and its
-  localhost `shell` tasks.
+- The Keychain helpers (`ensure-keychain`, `keychain-fetch`,
+  `verify-keychain-pin`, `agent-check`) are internal: not in `help` and not in
+  the public `.PHONY`. `agent-check` (merged from the old `check-keychain` +
+  `check-ssh-agent`) ensures the agent is installed and has identities loaded.
 - `keychain.pin` is bumped only by Renovate (version + digest together);
   `make verify-keychain-pin` (also run in CI) confirms the digest.
 
 ## Role Layout & Slices (Mandatory)
 
-One playbook + one role: `playbooks/openwrt.yml` (`hosts: openwrt`) +
-`roles/openwrt`. `tasks/main.yml` dispatches per-concern task files via static
-`import_tasks` + tags:
+One role + a small playbook set. `playbooks/openwrt.yml` imports
+`playbooks/connectivity-probe.yml` (which selects the per-host credential;
+`make deploy` also runs the probe standalone as its Keychain-fallback gate) and
+then applies `roles/openwrt` to `hosts: openwrt`. `tasks/main.yml` dispatches
+per-concern task files via static `import_tasks` + tags:
 
 - `preflight` (tag `always`) — rejects Wi-Fi sessions / single-arm routers /
   legacy `swconfig`, resolves the WAN/LAN port topology into facts.
@@ -281,13 +295,12 @@ console access to the device. For test devices, keep `network_enabled`,
 ## Validation Commands
 
 - `make install` — install the pinned toolchain (mise/asdf), prerequisites and
-  Ansible collections.
-- `make check-deps` — verify the control-node prerequisites (auto-installs sshpass).
-- `make verify-keychain-pin` — verify the pinned Keychain asset SHA256.
-- `make ssh-agent-load` — load the configured keys into the Keychain agent.
-- `make syntax` — `ansible-playbook --syntax-check` (uses a temp copy of the
-  example inventory).
-- `make lint` — syntax check + `ansible-lint` (production profile) +
-  `yamllint`.
+  Ansible collections; fails loudly on any missing required dependency.
+- `make lint` — syntax check (temp copy of the example inventory) +
+  `ansible-lint` (production profile) + `yamllint`.
 - `sh -n roles/openwrt/files/*.sh` — shell syntax check.
+- `make ssh-agent-load` — load the configured keys into the Keychain agent.
 - `make deploy` — configure the device(s); `ANS_LIMIT=<host>` targets one.
+  Internal helpers (`ensure-*`, `keychain-fetch`, `verify-keychain-pin`,
+  `agent-check`, `check-deps`, `check-ansible-collections`) are not part of the
+  public API; `make verify-keychain-pin` is only run directly by CI.

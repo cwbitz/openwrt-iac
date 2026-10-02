@@ -35,9 +35,11 @@ OpenWrt 镜像不带 Python，因此本角色只通过 `ansible.builtin.script` 
   mise install     # 或：asdf install
   ```
 
-- `sshpass`（仅 root 密码登录时需要）由 `make check-deps` 自动安装
-  （可免密 `sudo apt-get` 时直接安装，否则以非 root 方式装到
-  `~/.local/bin`）。`openssl`（用于自动生成 vault 密钥）来自操作系统包管理器。
+- `sshpass`（仅 root 密码登录时需要）与固定的 Keychain 3 agent 均由
+  `make install` 安装（`sshpass`：可免密 `sudo apt-get` 时直接安装，否则以非
+  root 方式装到 `~/.local/bin`；Keychain：经 SHA256 校验后装到 `~/.local/bin`）；
+  缺少任何必需依赖时 `make install` 会直接报错。
+  `openssl`（用于自动生成 vault 密钥）来自操作系统包管理器。
 - `ansible-lint` + `yamllint`（可选；缺失时 `make lint` 会告警并跳过），
   例如 `pipx install ansible-lint yamllint`。
 - 每台 OpenWrt 设备都可通过**以太网**访问（preflight 会拒绝 Wi-Fi 会话），
@@ -139,7 +141,8 @@ AdGuard Home、daede、openNDS，以及任意额外软件包。固化进镜像�
 │   ├── host_vars/example/                # 主路由覆盖项
 │   ├── host_vars/example-bypass/         # 旁路由覆盖项
 │   └── host_vars/example-ap/             # 纯 AP 覆盖项
-├── playbooks/openwrt.yml                 # 连接探测 + 角色
+├── playbooks/openwrt.yml                 # 导入连接探测，再应用角色
+├── playbooks/connectivity-probe.yml      # 按主机的凭据探测（deploy 的兜底门禁）
 ├── playbooks/ssh-agent-load.yml          # 加载各主机 root 密钥（stdin 回退）
 └── roles/openwrt/
     ├── defaults/main.yml                 # 运维开关的回退默认值
@@ -165,40 +168,42 @@ AdGuard Home、daede、openNDS，以及任意额外软件包。固化进镜像�
 - **常规情况**（私钥权限可修正）：无需任何 agent 管理器。用 `ssh-add` 把密钥加载
   进任意运行中的 agent，或直接使用 root 密码。
 - **WSL `/mnt/c` 或其他无法修正的权限（mode 0777）**：使用固定的
-  Keychain 3 作为常驻 agent。`make agent-setup` 会把它写入
-  `~/.bashrc`（幂等）；`make ssh-agent-load` 启动/复用该 agent，并加载每台主机
-  显式配置的 `vault_root_ssh_privkey_file`；
-  `make check-ssh-agent` 验证身份已加载。
+  Keychain 3 作为常驻 agent（`make install` 会确保它装到 `~/.local/bin`）；
+  `make agent-setup` 会把它写入 `~/.bashrc`（幂等）；
+  `make ssh-agent-load` 启动/复用该 agent，并加载每台主机显式配置的
+  `vault_root_ssh_privkey_file`。
 
-密钥加载逻辑位于 `playbooks/ssh-agent-load.yml`：它先尝试
+Keychain 仅作兜底：`make deploy` 会先用当前凭据（root 密码或已加载的 agent
+密钥）做探测，只有在探测不到可用凭据时，才启动 Keychain agent、加载已配置的
+密钥并重试。密钥加载逻辑位于 `playbooks/ssh-agent-load.yml`：它先尝试
 `ssh-add <key>`，当 OpenSSH 因文件权限拒绝时，回退到
 `ssh-add - < <key>`（stdin），从而跳过权限检查。Keychain 本身无法绕过该检查，
-这正是加载器是一个 playbook 的原因。
-`make deploy` 会先运行 `ssh-agent-load`，并在同一个 shell 中重新初始化
-agent，使 Ansible 及其 localhost 任务继承 `SSH_AUTH_SOCK`。
+这正是加载器是一个 playbook 的原因。agent 在与 playbook 相同的 shell 中启动，
+使 Ansible 及其 localhost 任务继承 `SSH_AUTH_SOCK`。
 
 ## CI
 
 `.github/workflows/ci.yml` 在 GitHub 上运行，不使用任何密钥，也从不接触真实设备：
 它安装相同的 `.tool-versions` 工具链
 （`jdx/mise-action`），安装固定的 collections，然后针对无 vault 的 `ci/`
-inventory 运行 `sh -n`、`make syntax`、`make lint` 和
-`make verify-keychain-pin`。因此本地与 CI 使用完全相同的工具版本。
+inventory 运行 `sh -n`、`make lint` 和 `make verify-keychain-pin`。
+因此本地与 CI 使用完全相同的工具版本。
 
 ## Make 目标
 
 | 目标 | 用途 |
 | --- | --- |
 | `make install` | 安装固定工具链、前置条件与 collections |
-| `make check-deps` | 校验前置条件；自动安装 sshpass |
+| `make lint` | 语法检查 + ansible-lint + yamllint |
+| `make deploy` | 配置设备；`ANS_LIMIT=<host>` 只针对一台 |
 | `make vault-init` | 生成 vault 密码（幂等） |
 | `make vault-edit` | 编辑某台主机的 vault（需 `VAULT_FILE=`） |
 | `make vault-view` | 查看某台主机的 vault（只读） |
+| `make host-init` | 依据角色模板生成 `host_vars/<HOST>`，vault 直接加密 |
 | `make agent-setup` | 把 Keychain agent 写入 `~/.bashrc`（幂等） |
 | `make ssh-agent-load` | 把各主机 root 密钥加载进 Keychain agent |
-| `make check-ssh-agent` | 确认 agent 已加载身份 |
-| `make verify-keychain-pin` | 校验固定的 Keychain 资源 SHA256 |
-| `make syntax` | Ansible 语法检查 |
-| `make lint` | 语法检查 + ansible-lint + yamllint |
-| `make deploy` | 配置设备；`ANS_LIMIT=<host>` 只针对一台 |
-| `make clean` | 清理缓存/collections |
+
+内部辅助目标（`ensure-*`、`keychain-fetch`、`verify-keychain-pin`、
+`agent-check`、`check-deps`、`check-ansible-collections`）不属于公开 API，也不会
+出现在 `make help` 中。不再提供 `make clean`：如确需清理，请自行删除 `.cache`、
+`collections` 和 `.ansible`。
