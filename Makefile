@@ -14,13 +14,17 @@ ANS_LIMIT_ARG := $(if $(ANS_LIMIT),--limit $(ANS_LIMIT):localhost,)
 ANS_PLAY := ansible-playbook
 INV      := inventory/hosts.yml
 
-# Vault password file lives OUTSIDE the repo (same convention as proxmox-iac).
-ANSIBLE_VAULT_PASSWORD := $(HOME)/.config/projects/openwrt-iac/ansible_vault_password
+# Ansible Vault password file (outside the repo), exported under Ansible's own
+# env-var name so every ansible-* invocation picks it up.
+export ANSIBLE_VAULT_PASSWORD_FILE := $(HOME)/.config/projects/openwrt-iac/ansible_vault_password
 # Per-host vault to edit/view (each device keeps its own). Optional: when unset,
 # vault-edit / vault-view derive inventory/host_vars/<HOST>/vault.yml from HOST.
 # Pass it explicitly to target an arbitrary path:
 #   make vault-edit VAULT_FILE=inventory/host_vars/<host>/vault.yml
 VAULT_FILE ?=
+# Unified operator hint, printed only when a vault command cannot decrypt a
+# file (the vault password is missing or does not match).
+VAULT_PASSWORD_HINT := ERROR: Ansible Vault cannot decrypt this file - the password in $(ANSIBLE_VAULT_PASSWORD_FILE) is missing or incorrect. Restore the original password, or re-encrypt the vault file with the current one.
 # Host name for print / vault-edit / vault-view (and the per-host name for
 # host-init). Optional for the vault targets when the inventory holds exactly
 # one device.
@@ -60,7 +64,6 @@ export ANSIBLE_HOST_KEY_CHECKING = False
 # ci/ansible-ci.cfg, which omits vault_password_file).
 ANSIBLE_CONFIG ?= ansible.cfg
 export ANSIBLE_CONFIG
-export ANSIBLE_VAULT_PASSWORD_FILE := $(ANSIBLE_VAULT_PASSWORD)
 
 # Public API only, listed by `make help`. Internal helpers (ensure-*,
 # install-sshpass-local, keychain-*, check-deps, check-ansible-collections,
@@ -197,15 +200,21 @@ agent-setup: ensure-keychain ## Append Keychain agent startup to ~/.bashrc (idem
 ## Vault
 
 vault-init: ## One-time: generate the vault password (idempotent)
-	@mkdir -p $(dir $(ANSIBLE_VAULT_PASSWORD))
-	@if [ ! -s $(ANSIBLE_VAULT_PASSWORD) ]; then \
-		openssl rand -base64 32 > $(ANSIBLE_VAULT_PASSWORD); \
-		chmod 600 $(ANSIBLE_VAULT_PASSWORD); \
-		echo "vault password generated: $(ANSIBLE_VAULT_PASSWORD) (BACK IT UP in a password manager)"; \
-	else \
-		echo "vault password exists: $(ANSIBLE_VAULT_PASSWORD)"; \
+	@mkdir -p $(dir $(ANSIBLE_VAULT_PASSWORD_FILE))
+	@if [ ! -s $(ANSIBLE_VAULT_PASSWORD_FILE) ]; then \
+		openssl rand -base64 32 > $(ANSIBLE_VAULT_PASSWORD_FILE); \
+		chmod 600 $(ANSIBLE_VAULT_PASSWORD_FILE); \
+		echo "vault password generated: $(ANSIBLE_VAULT_PASSWORD_FILE) (BACK IT UP in a password manager)"; \
 	fi
-	@test "$$(wc -c < $(ANSIBLE_VAULT_PASSWORD))" -ge 44 || { echo "ERROR: vault password too weak"; exit 1; }
+	@test "$$(wc -c < $(ANSIBLE_VAULT_PASSWORD_FILE))" -ge 44 || { echo "ERROR: vault password too weak"; exit 1; }
+	@f=""; \
+	for c in $$(find inventory -type f -name 'vault*.yml' 2>/dev/null); do \
+		if head -c 16 "$$c" | grep -q 'ANSIBLE_VAULT'; then f="$$c"; break; fi; \
+	done; \
+	if [ -n "$$f" ] && command -v ansible-vault >/dev/null 2>&1; then \
+		ansible-vault view "$$f" >/dev/null 2>&1 \
+			|| { printf '%s\n' "$(VAULT_PASSWORD_HINT)" >&2; exit 1; }; \
+	fi
 
 host-init: vault-init ## Scaffold host_vars/<HOST> from a role template, vault already encrypted
 	@test -n "$(HOST)" || { echo "ERROR: HOST is required, e.g. HOST=openwrt-main"; exit 1; }
@@ -240,7 +249,11 @@ vault-edit: vault-init ## Edit a per-host vault; VAULT_FILE=<path> or HOST= (aut
 		test -n "$$host" || { echo "ERROR: cannot determine HOST (inventory has no single host); pass VAULT_FILE=<path> or HOST=<hostname>." >&2; exit 1; }; \
 		f="inventory/host_vars/$$host/vault.yml"; \
 	fi; \
-	test -f "$$f" || { echo "ERROR: vault file not found: $$f (scaffold it with 'make host-init HOST=<host>')" >&2; exit 1; }; \
+	if [ ! -f "$$f" ]; then echo "No such vault file: $$f" >&2; exit 1; fi; \
+	if grep -q 'ANSIBLE_VAULT' "$$f"; then :; else \
+		echo "Encrypting plaintext $$f before editing..."; \
+		ansible-vault encrypt "$$f"; \
+	fi; \
 	ansible-vault edit "$$f"
 
 vault-view: vault-init ## View a per-host vault (read-only); VAULT_FILE=<path> or HOST= (auto if one host)
@@ -250,8 +263,11 @@ vault-view: vault-init ## View a per-host vault (read-only); VAULT_FILE=<path> o
 		test -n "$$host" || { echo "ERROR: cannot determine HOST (inventory has no single host); pass VAULT_FILE=<path> or HOST=<hostname>." >&2; exit 1; }; \
 		f="inventory/host_vars/$$host/vault.yml"; \
 	fi; \
-	test -f "$$f" || { echo "ERROR: vault file not found: $$f" >&2; exit 1; }; \
-	ansible-vault view "$$f"
+	if [ ! -f "$$f" ]; then echo "No such vault file: $$f" >&2; exit 1; fi; \
+	if grep -q 'ANSIBLE_VAULT' "$$f"; then \
+		ansible-vault view "$$f" 2>/dev/null \
+			|| { printf '%s\n' "$(VAULT_PASSWORD_HINT)" >&2; exit 1; }; \
+	else cat "$$f"; fi
 
 ## Keychain (SSH agent fallback)
 
@@ -306,7 +322,7 @@ ssh-agent-load: ensure-keychain
 
 # Syntax check first, then ansible-lint + yamllint. The syntax check uses a
 # temporary copy of the example inventory so it works before hosts.yml exists.
-lint: ## Syntax check + ansible-lint + yamllint
+lint: vault-init ## Syntax check + ansible-lint + yamllint
 	@tmp=$$(mktemp --suffix=.yml); \
 	cp inventory/hosts.yml.example $$tmp; \
 	trap 'rm -f $$tmp' EXIT; \
@@ -327,7 +343,7 @@ lint: ## Syntax check + ansible-lint + yamllint
 # --check only previews tasks that support check mode. This role is
 # raw/script-based (no Python on the target), so those tasks are reported as
 # skipped and the preview is coarse — use it for a sanity check, not a diff.
-dry-run: ## Dry-run (--check --diff); raw/script tasks are skipped
+dry-run: vault-init ## Dry-run (--check --diff); raw/script tasks are skipped
 	@test -f $(INV) || { echo "ERROR: $(INV) missing — copy inventory/hosts.yml.example to inventory/hosts.yml first."; exit 1; }
 	@echo "WARNING: raw/script tasks do not support check mode and are reported as skipped;" >&2
 	@echo "         this is a coarse preview, not a true diff." >&2
