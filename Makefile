@@ -72,18 +72,11 @@ export ANSIBLE_CONFIG
         vault-init host-init vault-edit vault-view \
         lint dry-run deploy print
 
-help: ## Show targets and overridable variables
+help: ## Show targets (variables are overridable per target, e.g. make deploy ANS_EXTRA=...)
 	@printf '\nUsage: make <target> [VAR=value ...]\n\n'
 	@awk 'BEGIN {FS = ":.*?## "} \
 		/^[a-zA-Z0-9_-]+:.*?## / { printf "  \033[36m%-25s\033[0m %s\n", $$1, $$2 }' \
 		$(MAKEFILE_LIST)
-	@printf '\n\033[1mVariables (override on the command line)\033[0m\n'
-	@printf '  \033[36m%-25s\033[0m %s\n' \
-		'ANS_LIMIT'      'restrict a run to one device (default: all openwrt hosts)' \
-		'ANS_EXTRA'      "extra Ansible -e vars, e.g. ANS_EXTRA='-e wifi_country=US'" \
-		'VAULT_FILE'     'per-host vault path for vault-edit / vault-view (optional)' \
-		'HOST'           'host for print / vault-*; also host-init (auto if one host)' \
-		'ROLE'           'host-init template: main | bypass | ap (default: main)'
 	@printf '\n'
 
 ## Setup
@@ -216,7 +209,7 @@ vault-init: ## One-time: generate the vault password (idempotent)
 			|| { printf '%s\n' "$(VAULT_PASSWORD_HINT)" >&2; exit 1; }; \
 	fi
 
-host-init: vault-init ## Scaffold host_vars/<HOST> from a role template, vault already encrypted
+host-init: vault-init ## Scaffold host_vars/<HOST> from a role template (ROLE=main|bypass|ap), vault already encrypted
 	@test -n "$(HOST)" || { echo "ERROR: HOST is required, e.g. HOST=openwrt-main"; exit 1; }
 	@set -e; \
 	case "$(ROLE)" in \
@@ -343,7 +336,7 @@ lint: vault-init ## Syntax check + ansible-lint + yamllint
 # --check only previews tasks that support check mode. This role is
 # raw/script-based (no Python on the target), so those tasks are reported as
 # skipped and the preview is coarse — use it for a sanity check, not a diff.
-dry-run: vault-init ## Dry-run (--check --diff); raw/script tasks are skipped
+dry-run: vault-init ## Dry-run (--check --diff); raw/script tasks are skipped; ANS_EXTRA=<extra -e vars>
 	@test -f $(INV) || { echo "ERROR: $(INV) missing — copy inventory/hosts.yml.example to inventory/hosts.yml first."; exit 1; }
 	@echo "WARNING: raw/script tasks do not support check mode and are reported as skipped;" >&2
 	@echo "         this is a coarse preview, not a true diff." >&2
@@ -354,7 +347,7 @@ dry-run: vault-init ## Dry-run (--check --diff); raw/script tasks are skipped
 # playbook. Only when that probe finds no usable credential does it
 # install/start the Keychain agent, load the configured private keys and retry;
 # the agent is started in this shell so SSH_AUTH_SOCK reaches the playbook.
-deploy: install vault-init ## Configure the OpenWrt device(s); ANS_LIMIT=<host> to target one
+deploy: install vault-init ## Configure the OpenWrt device(s); ANS_LIMIT=<host> to target one; ANS_EXTRA=<extra -e vars>
 	@test -f $(INV) || { echo "ERROR: $(INV) missing — copy inventory/hosts.yml.example to inventory/hosts.yml first."; exit 1; }
 	@set -e; \
 	if ! $(ANS_PLAY) -i $(INV) playbooks/connectivity-probe.yml $(ANS_EXTRA) >/dev/null 2>&1; then \
