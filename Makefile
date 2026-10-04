@@ -31,6 +31,14 @@ VAULT_PASSWORD_HINT := ERROR: Ansible Vault cannot decrypt this file - the passw
 HOST ?=
 ROLE ?= main
 
+# Refresh SSH host keys before connecting (HOST_KEY=1). Useful after a device
+# is rebuilt: its new host key would otherwise fail the "host key changed"
+# check. hostkey-init scans every inventory host and (re)writes its key into
+# the control node's known_hosts. dry-run/deploy call it when set.
+HOST_KEY ?=
+# known_hosts file to write (control node). Defaults to OpenSSH's user file.
+KNOWN_HOSTS ?= $(HOME)/.ssh/known_hosts
+
 # Effective host for the per-host targets: HOST if set, otherwise the single
 # inventory host. Resolved at recipe time (after vault-init) so the vault
 # password file already exists.
@@ -65,17 +73,64 @@ export ANSIBLE_HOST_KEY_CHECKING = False
 ANSIBLE_CONFIG ?= ansible.cfg
 export ANSIBLE_CONFIG
 
+# ------------------------------------------------ shared ssh-agent runner ----
+# Identical across the 5 IaC projects: the generic scripts/run-with-ssh-agent.sh
+# is driven by the SSH_AGENT_* environment variables, so only the per-project
+# values below differ (the private-key hostvar names, and the inventory/playbook
+# paths already defined above). The agent is prepared proactively only when a
+# configured key has permissions OpenSSH would refuse (e.g. WSL /mnt/c), and the
+# runner retries once on a refused-key failure as a safety net.
+SSH_AGENT_ENV   ?= $(HOME)/.cache/iac/ssh-agent.env
+SSH_AGENT_RUN   ?= $(CURDIR)/scripts/run-with-ssh-agent.sh
+# Per-project fork: hostvars holding the control-node private-key paths.
+SSH_AGENT_KEY_VARS ?= vault_root_ssh_privkey_file
+export SSH_AGENT_ENV
+export SSH_AGENT_KEYCHAIN_BIN  := $(KEYCHAIN_BIN)
+export SSH_AGENT_ANS_PLAY      := $(ANS_PLAY)
+export SSH_AGENT_INVENTORY     := $(INV)
+export SSH_AGENT_LOAD_PLAYBOOK := playbooks/ssh-agent-load.yml
+
+# (shared) Probe: exit 0 when a configured private key has unsafe permissions
+# (group/other bits set, e.g. 0777), i.e. OpenSSH would refuse it.
+SSH_AGENT_PROBE := ansible-inventory -i $(INV) --list 2>/dev/null | SSH_AGENT_KEY_VARS="$(SSH_AGENT_KEY_VARS)" python3 -c "import json,os,sys; names=os.environ['SSH_AGENT_KEY_VARS'].split(); vs=json.load(sys.stdin).get('_meta',{}).get('hostvars',{}); ks={os.path.expanduser(h.get(v)) for h in vs.values() for v in names if h.get(v)}; sys.exit(0 if any(os.path.isfile(k) and (os.stat(k).st_mode & 0o077) for k in ks) else 1)"
+
+# (shared) Canned recipe: prepare the Keychain ssh-agent. Reuse a loaded agent;
+# otherwise start Keychain and load the configured keys. SSH_AGENT_FORCE=1 skips
+# the permission probe. Writes SSH_AGENT_ENV for the runner to source.
+define SSH_AGENT_PREPARE
+	@set -e; \
+	mkdir -p "$$(dirname "$(SSH_AGENT_ENV)")"; \
+	rm -f "$(SSH_AGENT_ENV)"; \
+	if [ -n "$${SSH_AUTH_SOCK:-}" ] && ssh-add -l >/dev/null 2>&1; then \
+		echo "ssh-agent: reusing loaded agent"; \
+		echo "export SSH_AUTH_SOCK='$$SSH_AUTH_SOCK'" > "$(SSH_AGENT_ENV)"; exit 0; \
+	fi; \
+	if [ "$(SSH_AGENT_FORCE)" != "1" ] && ! $(SSH_AGENT_PROBE); then \
+		echo "ssh-agent: not needed (keys usable or password auth)"; exit 0; \
+	fi; \
+	echo "ssh-agent: starting Keychain and loading keys"; \
+	eval "$$($(KEYCHAIN_BIN) agent start --eval --quiet 2>/dev/null)"; \
+	echo "export SSH_AUTH_SOCK='$$SSH_AUTH_SOCK'" > "$(SSH_AGENT_ENV)"; \
+	$(ANS_PLAY) -i $(INV) $(SSH_AGENT_LOAD_PLAYBOOK)
+endef
+
 # Public API only, listed by `make help`. Internal helpers (ensure-*,
-# install-sshpass-local, keychain-*, check-deps, check-ansible-collections,
-# ssh-agent-load) are intentionally NOT declared here and never shown by `help`.
+# keychain-*, ssh-agent-load, agent-setup) are not part of the public interface.
 .PHONY: help install \
         vault-init host-init vault-edit vault-view \
-        lint dry-run deploy print
+        dry-run deploy print
 
-help: ## Show targets (variables are overridable per target, e.g. make deploy ANS_EXTRA=...)
+# Internal helpers (not listed in `make help`; not part of the public interface).
+.PHONY: ensure-sshpass ensure-keychain keychain-fetch verify-keychain-pin \
+        agent-needed agent-fallback agent-ensure agent-check \
+        ssh-agent-load agent-setup lint hostkey-init
+
+help: ## Show this help
 	@printf '\nUsage: make <target> [VAR=value ...]\n\n'
 	@awk 'BEGIN {FS = ":.*?## "} \
-		/^[a-zA-Z0-9_-]+:.*?## / { printf "  \033[36m%-25s\033[0m %s\n", $$1, $$2 }' \
+		/^[a-zA-Z0-9_-]+:.*?## / { if ($$1 == "help") { hd = $$2; next } \
+			printf "  \033[36m%-25s\033[0m %s\n", $$1, $$2 } \
+		END { printf "  \033[36m%-25s\033[0m %s\n", "help", hd }' \
 		$(MAKEFILE_LIST)
 	@printf '\n'
 
@@ -310,17 +365,43 @@ ensure-keychain: verify-keychain-pin
 	install -m 0755 "$(KEYCHAIN_ASSET)" "$(KEYCHAIN_BIN)"; \
 	echo "keychain installed: $(KEYCHAIN_BIN) (v$(KEYCHAIN_VERSION))"
 
+# (internal) Diagnostic probe: exit 0 when a configured private key would be
+# refused by OpenSSH. Shared across the 5 projects.
+agent-needed: vault-init
+	@$(SSH_AGENT_PROBE)
+
+# (internal) Prepare the Keychain ssh-agent, probe-gated (Ansible targets).
+agent-fallback: ensure-keychain
+	$(SSH_AGENT_PREPARE)
+
+# (internal) Prepare the Keychain ssh-agent unconditionally. Unused by this
+# Ansible-only project, kept so the block is identical across the 5 projects.
+agent-ensure: ensure-keychain
+	$(SSH_AGENT_PREPARE)
+agent-ensure: SSH_AGENT_FORCE := 1
+
 # Internal. Start/reuse the Keychain agent and load each host's configured root
 # private key; normally reached via `make deploy`'s automatic fallback.
 ssh-agent-load: ensure-keychain
 	@$(KEYCHAIN_AGENT); \
-	$(ANS_PLAY) playbooks/ssh-agent-load.yml
+	$(ANS_PLAY) -i $(INV) $(SSH_AGENT_LOAD_PLAYBOOK)
+
+# (internal) Ensure the Keychain agent has identities loaded
+agent-check: ensure-keychain
+	@$(KEYCHAIN_AGENT); \
+	if ssh-add -l >/dev/null 2>&1; then \
+		echo "ssh-agent: identities loaded"; \
+	else \
+		echo "ERROR: the Keychain ssh-agent has no identities loaded."; \
+		echo "Load the connection keys with: make ssh-agent-load"; \
+		exit 1; \
+	fi
 
 ## Ansible
 
 # Syntax check first, then ansible-lint + yamllint. The syntax check uses a
 # temporary copy of the example inventory so it works before hosts.yml exists.
-lint: vault-init ## Syntax check + ansible-lint + yamllint
+lint: vault-init
 	@tmp=$$(mktemp --suffix=.yml); \
 	cp inventory/hosts.yml.example $$tmp; \
 	trap 'rm -f $$tmp' EXIT; \
@@ -338,35 +419,48 @@ lint: vault-init ## Syntax check + ansible-lint + yamllint
 		echo "WARN: yamllint not installed, skipped"; \
 	fi
 
+# (internal) Scan every inventory host and (re)write its SSH host key into the
+# control node's known_hosts (removing any stale entry first). Invoked by
+# dry-run/deploy when HOST_KEY=1, and usable standalone.
+hostkey-init: vault-init
+	@set -e; \
+	nh="$(KNOWN_HOSTS)"; mkdir -p "$$(dirname "$$nh")"; tmp=$$(mktemp); \
+	$(ANS_PLAY) -i $(INV) playbooks/host_keys.yml -e host_keys_out="$$tmp" >/dev/null; \
+	mapfile -t lines < <(python3 -c "import json; [print(f\"{t['name']}\t{t['host']}\t{t['port']}\") for t in json.load(open('$$tmp'))]"); \
+	rm -f "$$tmp"; \
+	if [ "$${#lines[@]}" -eq 0 ]; then echo "ERROR: no hosts resolved from the inventory."; exit 1; fi; \
+	for line in "$${lines[@]}"; do \
+		name=$$(printf '%s' "$$line" | cut -f1); host=$$(printf '%s' "$$line" | cut -f2); port=$$(printf '%s' "$$line" | cut -f3); \
+		echo "host key: $$name ($$host:$$port)"; \
+		ssh-keygen -R "$$host" -f "$$nh" >/dev/null 2>&1 || true; \
+		if [ "$$port" != "22" ]; then ssh-keygen -R "[$$host]:$$port" -f "$$nh" >/dev/null 2>&1 || true; fi; \
+		ssh-keyscan -T 5 -p "$$port" -t rsa,ecdsa,ed25519 "$$host" >> "$$nh" 2>/dev/null || { echo "ERROR: ssh-keyscan failed for $$host:$$port"; exit 1; }; \
+	done; \
+	echo "host keys refreshed in $$nh"
+
 # --check only previews tasks that support check mode. This role is
 # raw/script-based (no Python on the target), so those tasks are reported as
 # skipped and the preview is coarse — use it for a sanity check, not a diff.
-dry-run: vault-init ## Dry-run (--check --diff); raw/script tasks are skipped; ANS_EXTRA=<extra -e vars>
+dry-run: vault-init agent-fallback ## Dry-run (--check --diff; raw/script tasks are skipped; ANS_EXTRA=<extra -e vars>; HOST_KEY=1 refreshes host keys first)
 	@test -f $(INV) || { echo "ERROR: $(INV) missing — copy inventory/hosts.yml.example to inventory/hosts.yml first."; exit 1; }
+	@if [ -n "$(HOST_KEY)" ]; then $(MAKE) --no-print-directory hostkey-init; fi
 	@echo "WARNING: raw/script tasks do not support check mode and are reported as skipped;" >&2
 	@echo "         this is a coarse preview, not a true diff." >&2
-	$(ANS_PLAY) -i $(INV) playbooks/openwrt.yml $(ANS_LIMIT_ARG) $(ANS_EXTRA) --check --diff
+	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/openwrt.yml $(ANS_LIMIT_ARG) $(ANS_EXTRA) --check --diff
 
-# Keychain is a fallback: deploy first probes with the current credentials
-# (root password or an already-loaded agent key) via the standalone probe
-# playbook. Only when that probe finds no usable credential does it
-# install/start the Keychain agent, load the configured private keys and retry;
-# the agent is started in this shell so SSH_AUTH_SOCK reaches the playbook.
-deploy: install vault-init ## Configure the OpenWrt device(s); ANS_LIMIT=<host> to target one; ANS_EXTRA=<extra -e vars>
+# Keychain is a fallback: the shared agent-fallback starts the agent only when a
+# configured private key has permissions OpenSSH would refuse (root password auth
+# needs no agent), and the runner retries once on a refused-key failure.
+deploy: install vault-init agent-fallback ## Configure the OpenWrt device(s); ANS_LIMIT=<host> to target one; ANS_EXTRA=<extra -e vars>; HOST_KEY=1 refreshes host keys first
 	@test -f $(INV) || { echo "ERROR: $(INV) missing — copy inventory/hosts.yml.example to inventory/hosts.yml first."; exit 1; }
-	@set -e; \
-	if ! $(ANS_PLAY) -i $(INV) playbooks/connectivity-probe.yml $(ANS_EXTRA) >/dev/null 2>&1; then \
-		echo "Direct connection failed — starting the Keychain agent fallback and loading the root keys..."; \
-		$(KEYCHAIN_AGENT); \
-		$(ANS_PLAY) playbooks/ssh-agent-load.yml; \
-	fi; \
-	$(ANS_PLAY) -i $(INV) playbooks/openwrt.yml $(ANS_LIMIT_ARG) $(ANS_EXTRA)
+	@if [ -n "$(HOST_KEY)" ]; then $(MAKE) --no-print-directory hostkey-init; fi
+	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/openwrt.yml $(ANS_LIMIT_ARG) $(ANS_EXTRA)
 
 ## Operations
 
 # Print the fully resolved host vars (group_vars + host_vars, vault decrypted)
 # for one host. HOST= is optional when the inventory holds exactly one device.
-print: vault-init ## Print resolved host vars (incl. decrypted vault); HOST= optional if one host
+print: vault-init ## Print resolved host vars (incl. decrypted vault)
 	@test -f $(INV) || { echo "ERROR: $(INV) missing — copy inventory/hosts.yml.example to inventory/hosts.yml first."; exit 1; }
 	@host="$(EFFECTIVE_HOST)"; \
 	test -n "$$host" || { echo "ERROR: HOST is required (inventory has no single host), e.g. HOST=openwrt-main"; exit 1; }; \
