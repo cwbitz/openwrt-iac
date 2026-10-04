@@ -193,25 +193,6 @@ agent-setup: ensure-keychain
 	} >> "$$rc"; \
 	echo "agent-setup: appended Keychain block to $$rc (run: source $$rc)"
 
-## Vault
-
-vault-init: ## One-time: generate the vault password (idempotent)
-	@mkdir -p $(dir $(ANSIBLE_VAULT_PASSWORD_FILE))
-	@if [ ! -s $(ANSIBLE_VAULT_PASSWORD_FILE) ]; then \
-		openssl rand -base64 32 > $(ANSIBLE_VAULT_PASSWORD_FILE); \
-		chmod 600 $(ANSIBLE_VAULT_PASSWORD_FILE); \
-		echo "vault password generated: $(ANSIBLE_VAULT_PASSWORD_FILE) (BACK IT UP in a password manager)"; \
-	fi
-	@test "$$(wc -c < $(ANSIBLE_VAULT_PASSWORD_FILE))" -ge 44 || { echo "ERROR: vault password too weak"; exit 1; }
-	@f=""; \
-	for c in $$(find inventory -type f -name 'vault*.yml' 2>/dev/null); do \
-		if head -c 16 "$$c" | grep -q 'ANSIBLE_VAULT'; then f="$$c"; break; fi; \
-	done; \
-	if [ -n "$$f" ] && command -v ansible-vault >/dev/null 2>&1; then \
-		ansible-vault view "$$f" >/dev/null 2>&1 \
-			|| { printf '%s\n' "$(VAULT_PASSWORD_HINT)" >&2; exit 1; }; \
-	fi
-
 host-init: vault-init ## Scaffold host_vars/<HOST> from a role template (ROLE=main|bypass|ap), vault already encrypted
 	@test -n "$(HOST)" || { echo "ERROR: HOST is required, e.g. HOST=openwrt-main"; exit 1; }
 	@set -e; \
@@ -237,6 +218,25 @@ host-init: vault-init ## Scaffold host_vars/<HOST> from a role template (ROLE=ma
 		echo "host-init: wrote encrypted $$dir/vault.yml"; \
 	fi; \
 	echo "host-init: edit the secrets with: make vault-edit VAULT_FILE=$$dir/vault.yml"
+
+## Vault
+
+vault-init: ## One-time: generate the vault password (idempotent)
+	@mkdir -p $(dir $(ANSIBLE_VAULT_PASSWORD_FILE))
+	@if [ ! -s $(ANSIBLE_VAULT_PASSWORD_FILE) ]; then \
+		openssl rand -base64 32 > $(ANSIBLE_VAULT_PASSWORD_FILE); \
+		chmod 600 $(ANSIBLE_VAULT_PASSWORD_FILE); \
+		echo "vault password generated: $(ANSIBLE_VAULT_PASSWORD_FILE) (BACK IT UP in a password manager)"; \
+	fi
+	@test "$$(wc -c < $(ANSIBLE_VAULT_PASSWORD_FILE))" -ge 44 || { echo "ERROR: vault password too weak"; exit 1; }
+	@f=""; \
+	for c in $$(find inventory -type f -name 'vault*.yml' 2>/dev/null); do \
+		if head -c 16 "$$c" | grep -q 'ANSIBLE_VAULT'; then f="$$c"; break; fi; \
+	done; \
+	if [ -n "$$f" ] && command -v ansible-vault >/dev/null 2>&1; then \
+		ansible-vault view "$$f" >/dev/null 2>&1 \
+			|| { printf '%s\n' "$(VAULT_PASSWORD_HINT)" >&2; exit 1; }; \
+	fi
 
 vault-edit: vault-init ## Edit a per-host vault; VAULT_FILE=<path> or HOST= (auto if one host)
 	@host="$(EFFECTIVE_HOST)"; \
