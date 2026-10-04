@@ -85,7 +85,7 @@ help: ## Show targets (variables are overridable per target, e.g. make deploy AN
 # by mise, asdf and other managers); this target installs it with whichever
 # manager is present, then ensures every prerequisite and the Ansible
 # collections. Any failure is fatal.
-install: ## Install the pinned toolchain, prerequisites and collections (idempotent)
+install: ## Install the pinned toolchain, collections, and control-node dependencies
 	@if command -v mise >/dev/null 2>&1; then \
 		echo "installing pinned toolchain with mise..."; \
 		mise install; \
@@ -193,7 +193,7 @@ agent-setup: ensure-keychain
 	} >> "$$rc"; \
 	echo "agent-setup: appended Keychain block to $$rc (run: source $$rc)"
 
-host-init: vault-init ## Scaffold host_vars/<HOST> from a role template (ROLE=main|bypass|ap), vault already encrypted
+host-init: vault-init ## Scaffold host_vars/<HOST> from a role template (ROLE=main|bypass|ap; vault encrypted)
 	@test -n "$(HOST)" || { echo "ERROR: HOST is required, e.g. HOST=openwrt-main"; exit 1; }
 	@set -e; \
 	case "$(ROLE)" in \
@@ -238,7 +238,7 @@ vault-init: ## One-time: generate the vault password (idempotent)
 			|| { printf '%s\n' "$(VAULT_PASSWORD_HINT)" >&2; exit 1; }; \
 	fi
 
-vault-edit: vault-init ## Edit a per-host vault; VAULT_FILE=<path> or HOST= (auto if one host)
+vault-edit: vault-init ## Edit a per-host vault (plaintext auto-encrypted first; VAULT_FILE=<path> or HOST=)
 	@host="$(EFFECTIVE_HOST)"; \
 	if [ -n "$(VAULT_FILE)" ]; then f="$(VAULT_FILE)"; \
 	else \
@@ -252,7 +252,7 @@ vault-edit: vault-init ## Edit a per-host vault; VAULT_FILE=<path> or HOST= (aut
 	fi; \
 	ansible-vault edit "$$f"
 
-vault-view: vault-init ## View a per-host vault (read-only); VAULT_FILE=<path> or HOST= (auto if one host)
+vault-view: vault-init ## View a per-host vault (read-only; VAULT_FILE=<path> or HOST=)
 	@host="$(EFFECTIVE_HOST)"; \
 	if [ -n "$(VAULT_FILE)" ]; then f="$(VAULT_FILE)"; \
 	else \
@@ -274,11 +274,14 @@ vault-view: vault-init ## View a per-host vault (read-only); VAULT_FILE=<path> o
 # `install`) wires the agent into the shell. A download failure is fatal: fetch
 # the asset manually and re-run.
 
-# Internal. Download the pinned asset into the cache (no checksum, no install).
+# Internal. Download the pinned asset into the cache (self-heals a bad cache).
 keychain-fetch:
 	@set -e; \
 	mkdir -p "$(KEYCHAIN_CACHE)"; \
-	if [ -f "$(KEYCHAIN_ASSET)" ]; then exit 0; fi; \
+	if [ -f "$(KEYCHAIN_ASSET)" ] \
+	   && printf '%s  %s\n' "$(KEYCHAIN_SHA256)" "$(KEYCHAIN_ASSET)" | sha256sum -c - >/dev/null 2>&1; then \
+		exit 0; \
+	fi; \
 	echo "downloading keychain v$(KEYCHAIN_VERSION)..."; \
 	if ! curl -fsSL -o "$(KEYCHAIN_ASSET).tmp" "$(KEYCHAIN_URL)"; then \
 		echo "ERROR: failed to download Keychain v$(KEYCHAIN_VERSION)." >&2; \
@@ -297,13 +300,12 @@ verify-keychain-pin: keychain-fetch
 	echo "keychain pin OK: v$(KEYCHAIN_VERSION)"
 
 # Internal. Ensure the pinned asset is installed (and unmodified) in ~/.local/bin.
-ensure-keychain: keychain-fetch
+ensure-keychain: verify-keychain-pin
 	@set -e; \
 	if [ -f "$(KEYCHAIN_BIN)" ] \
 	   && printf '%s  %s\n' "$(KEYCHAIN_SHA256)" "$(KEYCHAIN_BIN)" | sha256sum -c - >/dev/null 2>&1; then \
 		echo "keychain:  present (v$(KEYCHAIN_VERSION), $(KEYCHAIN_BIN))"; exit 0; \
 	fi; \
-	printf '%s  %s\n' "$(KEYCHAIN_SHA256)" "$(KEYCHAIN_ASSET)" | sha256sum -c -; \
 	mkdir -p "$$(dirname "$(KEYCHAIN_BIN)")"; \
 	install -m 0755 "$(KEYCHAIN_ASSET)" "$(KEYCHAIN_BIN)"; \
 	echo "keychain installed: $(KEYCHAIN_BIN) (v$(KEYCHAIN_VERSION))"
