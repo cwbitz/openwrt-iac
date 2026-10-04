@@ -182,7 +182,7 @@ key (no `-i` key path, so Ansible uses `SSH_AUTH_SOCK`).
   the root password.
 - **WSL `/mnt/c` or other unfixable permissions (mode 0777)**: use the pinned
   Keychain 3 as the long-running agent (`make install` ensures it into
-  `~/.local/bin`); `make agent-setup` wires it into `~/.bashrc` (idempotent);
+  `~/.local/bin` and wires it into `~/.bashrc`, idempotent);
   the internal `make ssh-agent-load` starts/reuses the agent and loads each
   host's explicitly configured `vault_root_ssh_privkey_file` (`make deploy`
   invokes it automatically when the direct probe finds no credential).
@@ -226,12 +226,11 @@ human once the required `ci` checks pass. `VERSION`, the manifest and
 | `make vault-edit` | Edit a per-host vault (`HOST=` or `VAULT_FILE=`; auto if one host) |
 | `make vault-view` | View a per-host vault, read-only (`HOST=` or `VAULT_FILE=`) |
 | `make host-init` | Scaffold `host_vars/<HOST>` from a role template, vault encrypted |
-| `make agent-setup` | Wire the Keychain agent into `~/.bashrc` (idempotent) |
 | `make dry-run` | `--check --diff` preview (coarse: `raw`/`script` tasks are skipped) |
 | `make print` | Print the resolved host vars (vault decrypted); `HOST=` if not single-host |
 
 Internal helpers (`ensure-*`, `install-sshpass-local`, `keychain-fetch`,
-`verify-keychain-pin`, `ssh-agent-load`, `check-deps`,
+`verify-keychain-pin`, `agent-setup`, `ssh-agent-load`, `check-deps`,
 `check-ansible-collections`) are not part of the public API and do not appear in
 `make help`. There is no `make clean`: remove `.cache`, `collections` and
 `.ansible` yourself if needed.

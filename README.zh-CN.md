@@ -170,8 +170,8 @@ AdGuard Home、daede、openNDS，以及任意额外软件包。固化进镜像�
 - **常规情况**（私钥权限可修正）：无需任何 agent 管理器。用 `ssh-add` 把密钥加载
   进任意运行中的 agent，或直接使用 root 密码。
 - **WSL `/mnt/c` 或其他无法修正的权限（mode 0777）**：使用固定的
-  Keychain 3 作为常驻 agent（`make install` 会确保它装到 `~/.local/bin`）；
-  `make agent-setup` 会把它写入 `~/.bashrc`（幂等）；
+  Keychain 3 作为常驻 agent（`make install` 会确保它装到 `~/.local/bin`，并把它
+  写入 `~/.bashrc`，幂等）；
   内部的 `make ssh-agent-load` 启动/复用该 agent，并加载每台主机显式配置的
   `vault_root_ssh_privkey_file`（直接探测找不到凭据时，`make deploy` 会自动调用）。
 
@@ -211,12 +211,11 @@ inventory 运行 `sh -n`、`make lint` 和 `make verify-keychain-pin`。
 | `make vault-edit` | 编辑某台主机的 vault（`HOST=` 或 `VAULT_FILE=`；单主机自动） |
 | `make vault-view` | 查看某台主机的 vault（只读；`HOST=` 或 `VAULT_FILE=`） |
 | `make host-init` | 依据角色模板生成 `host_vars/<HOST>`，vault 直接加密 |
-| `make agent-setup` | 把 Keychain agent 写入 `~/.bashrc`（幂等） |
 | `make dry-run` | `--check --diff` 预览（粗略：`raw`/`script` 任务会被跳过） |
 | `make print` | 打印解析后的主机变量（vault 已解密）；非单主机时用 `HOST=` |
 
 内部辅助目标（`ensure-*`、`install-sshpass-local`、`keychain-fetch`、
-`verify-keychain-pin`、`ssh-agent-load`、`check-deps`、
+`verify-keychain-pin`、`agent-setup`、`ssh-agent-load`、`check-deps`、
 `check-ansible-collections`）不属于公开 API，也不会出现在 `make help` 中。
 不再提供 `make clean`：如确需清理，请自行删除 `.cache`、`collections` 和
 `.ansible`。

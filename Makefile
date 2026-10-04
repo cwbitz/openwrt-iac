@@ -43,9 +43,9 @@ SSHPASS_BIN ?= $(HOME)/.local/bin/sshpass
 
 # Keychain 3 — pinned long-running ssh-agent manager. It is used ONLY as a
 # fallback for private keys whose permissions OpenSSH rejects (e.g. WSL /mnt/c,
-# mode 0777). `make install` ensures it; `make agent-setup` wires it into the
-# shell; `make deploy` starts it automatically only when a direct connection
-# fails; the internal `ssh-agent-load` target loads the configured keys.
+# mode 0777). `make install` ensures it and wires it into the shell; `make
+# deploy` starts it automatically only when a direct connection fails; the
+# internal `ssh-agent-load` target loads the configured keys.
 # Version + digest live in keychain.pin, kept in sync by Renovate.
 KEYCHAIN_PIN     := $(CURDIR)/keychain.pin
 KEYCHAIN_VERSION := $(shell awk '!/^#/ && NF {print $$1; exit}' $(KEYCHAIN_PIN))
@@ -68,7 +68,7 @@ export ANSIBLE_CONFIG
 # Public API only, listed by `make help`. Internal helpers (ensure-*,
 # install-sshpass-local, keychain-*, check-deps, check-ansible-collections,
 # ssh-agent-load) are intentionally NOT declared here and never shown by `help`.
-.PHONY: help install agent-setup \
+.PHONY: help install \
         vault-init host-init vault-edit vault-view \
         lint dry-run deploy print
 
@@ -101,6 +101,7 @@ install: ## Install the pinned toolchain, prerequisites and collections (idempot
 	@$(MAKE) --no-print-directory check-deps
 	@$(MAKE) --no-print-directory ensure-sshpass
 	@$(MAKE) --no-print-directory ensure-keychain
+	@$(MAKE) --no-print-directory agent-setup
 	@$(MAKE) --no-print-directory check-ansible-collections
 
 # Internal. ansible-core (>= 2.16) is fatal; openssl and the lint tools are
@@ -171,7 +172,9 @@ check-ansible-collections:
 		ansible-galaxy collection install -r requirements.yml -p collections; \
 	fi
 
-agent-setup: ensure-keychain ## Append Keychain agent startup to ~/.bashrc (idempotent)
+# Internal. Append the Keychain agent startup block to ~/.bashrc (idempotent).
+# Reached only via `make install`, which wires the agent into the shell.
+agent-setup: ensure-keychain
 	@set -e; \
 	rc="$$HOME/.bashrc"; \
 	begin="# >>> openwrt-iac keychain >>>"; \
@@ -267,9 +270,9 @@ vault-view: vault-init ## View a per-host vault (read-only); VAULT_FILE=<path> o
 # Keychain 3 (pinned single-file zipapp) is the fallback long-running ssh-agent
 # for private keys whose permissions OpenSSH rejects (WSL /mnt/c, mode 0777).
 # The fetch, pin verification, install and key-load targets are internal;
-# `install` -> ensure-keychain is the entry point and `agent-setup` is the only
-# public agent convenience. A download failure is fatal: fetch the asset
-# manually and re-run.
+# `install` -> ensure-keychain is the entry point and `agent-setup` (also run by
+# `install`) wires the agent into the shell. A download failure is fatal: fetch
+# the asset manually and re-run.
 
 # Internal. Download the pinned asset into the cache (no checksum, no install).
 keychain-fetch:

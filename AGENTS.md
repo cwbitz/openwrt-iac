@@ -122,7 +122,7 @@ key; no `-i` key path is passed, so Ansible relies on `SSH_AUTH_SOCK`.
   ...). The alternative is the root password (auto-used by the probe).
 - **Fallback (permissions NOT fixable, e.g. WSL `/mnt/c` mode 0777)**: use the
   pinned Keychain 3 (`keychain.pin`) as the long-running agent. `make install`
-  ensures it into `~/.local/bin`; `make agent-setup` wires it into `~/.bashrc`;
+  ensures it into `~/.local/bin` and wires it into `~/.bashrc`;
   the internal `make ssh-agent-load` starts/reuses the agent and loads each
   host's explicitly configured `vault_root_ssh_privkey_file` (the private-key
   path is never derived from `vault_root_ssh_pubkey_file`), and `make deploy`
@@ -139,7 +139,7 @@ key; no `-i` key path is passed, so Ansible relies on `SSH_AUTH_SOCK`.
   `verify-keychain-pin`) and the `ssh-agent-load` key loader are internal: not
   in `help` and not in the public `.PHONY`. `make deploy` starts the agent and
   loads the configured keys automatically when the direct credential probe
-  fails; `agent-setup` is the only public agent convenience.
+  fails; `agent-setup` is run by `make install` and is not a public target.
 - `keychain.pin` is bumped only by Renovate (version + digest together);
   `make verify-keychain-pin` (also run in CI) confirms the digest.
 
@@ -333,6 +333,6 @@ console access to the device. For test devices, keep `network_enabled`,
   and the per-host private keys only when the probe finds no credential, then
   applies `playbooks/openwrt.yml`.
   Internal helpers (`ensure-*`, `install-sshpass-local`, `keychain-fetch`,
-  `verify-keychain-pin`, `ssh-agent-load`, `check-deps`,
+  `verify-keychain-pin`, `agent-setup`, `ssh-agent-load`, `check-deps`,
   `check-ansible-collections`) are not part of the public API;
   `make verify-keychain-pin` is only run directly by CI.
