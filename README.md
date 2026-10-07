@@ -153,8 +153,8 @@ first run).
 │   ├── host_vars/example-bypass/         # bypass-router overrides
 │   └── host_vars/example-ap/             # pure-AP overrides
 ├── playbooks/openwrt.yml                 # imports the probe, then the role
-├── playbooks/connectivity-probe.yml      # per-host credential probe
-├── playbooks/ssh-agent-load.yml          # load host root keys (stdin fallback)
+├── playbooks/connectivity_probe.yml      # per-host credential probe
+├── playbooks/ssh_agent_load.yml          # load host root keys (stdin fallback)
 └── roles/openwrt/
     ├── defaults/main.yml                 # fallbacks for the operator knobs
     ├── vars/main.yml                     # vault_* -> de-prefixed secret bridge
@@ -191,7 +191,7 @@ Keychain is only a fallback: every SSH-consuming target runs through the shared
 only when `agent-needed` finds a configured key whose permissions OpenSSH would
 refuse (`agent-ensure` is the unconditional variant), then loads the keys, and
 the runner retries once on a refused-key failure. Key loading lives in
-`playbooks/ssh-agent-load.yml`: it first tries `ssh-add <key>` and, when OpenSSH
+`playbooks/ssh_agent_load.yml`: it first tries `ssh-add <key>` and, when OpenSSH
 rejects the file mode, falls back to `ssh-add - < <key>` (stdin), which skips the
 permission check. Keychain itself cannot bypass that check, which is why the
 loader is a playbook. The agent is started in the same shell as the playbook, so

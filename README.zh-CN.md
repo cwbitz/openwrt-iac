@@ -144,8 +144,8 @@ AdGuard Home、daede、openNDS，以及任意额外软件包。固化进镜像�
 │   ├── host_vars/example-bypass/         # 旁路由覆盖项
 │   └── host_vars/example-ap/             # 纯 AP 覆盖项
 ├── playbooks/openwrt.yml                 # 导入连接探测，再应用角色
-├── playbooks/connectivity-probe.yml      # 按主机的凭据探测
-├── playbooks/ssh-agent-load.yml          # 加载各主机 root 密钥（stdin 回退）
+├── playbooks/connectivity_probe.yml      # 按主机的凭据探测
+├── playbooks/ssh_agent_load.yml          # 加载各主机 root 密钥（stdin 回退）
 └── roles/openwrt/
     ├── defaults/main.yml                 # 运维开关的回退默认值
     ├── vars/main.yml                     # vault_* -> 去前缀的密钥桥接
@@ -179,7 +179,7 @@ Keychain 仅作兜底：所有走 SSH 的目标都经由共享脚本
 `scripts/run-with-ssh-agent.sh` 执行。其内部的 `agent-fallback` 仅在
 `agent-needed` 检测到某个已配置私钥的权限会被 OpenSSH 拒绝时才准备 agent
 （`agent-ensure` 为无条件变体），随后加载密钥；runner 在私钥被拒时自动重试一次。
-密钥加载逻辑位于 `playbooks/ssh-agent-load.yml`：它先尝试 `ssh-add <key>`，当
+密钥加载逻辑位于 `playbooks/ssh_agent_load.yml`：它先尝试 `ssh-add <key>`，当
 OpenSSH 因文件权限拒绝时，回退到 `ssh-add - < <key>`（stdin），从而跳过权限检查。
 Keychain 本身无法绕过该检查，这正是加载器是一个 playbook 的原因。agent 在与
 playbook 相同的 shell 中启动，使 Ansible 及其 localhost 任务继承

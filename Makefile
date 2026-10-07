@@ -88,7 +88,7 @@ export SSH_AGENT_ENV
 export SSH_AGENT_KEYCHAIN_BIN  := $(KEYCHAIN_BIN)
 export SSH_AGENT_ANS_PLAY      := $(ANS_PLAY)
 export SSH_AGENT_INVENTORY     := $(INV)
-export SSH_AGENT_LOAD_PLAYBOOK := playbooks/ssh-agent-load.yml
+export SSH_AGENT_LOAD_PLAYBOOK := playbooks/ssh_agent_load.yml
 
 # (shared) Probe: exit 0 when a configured private key has unsafe permissions
 # (group/other bits set, e.g. 0777), i.e. OpenSSH would refuse it.

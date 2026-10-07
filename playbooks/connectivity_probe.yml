@@ -1,6 +1,6 @@
 ---
 # ==============================================================================
-# Connection probe (playbooks/connectivity-probe.yml)
+# Connection probe (playbooks/connectivity_probe.yml)
 # ==============================================================================
 # Probes EVERY host in the `openwrt` group and selects a working credential per
 # host, trying `root` password first and then a `root` SSH-agent key. The chosen

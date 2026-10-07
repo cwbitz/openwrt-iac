@@ -135,7 +135,7 @@ key; no `-i` key path is passed, so Ansible relies on `SSH_AUTH_SOCK`.
   retries once on a refused-key failure. `make deploy` therefore does NOT load
   the agent unconditionally; the agent is started in the same shell as the
   playbook so `SSH_AUTH_SOCK` reaches Ansible and its localhost `shell` tasks.
-- Key loading lives in `playbooks/ssh-agent-load.yml` (not Keychain) so a key
+- Key loading lives in `playbooks/ssh_agent_load.yml` (not Keychain) so a key
   whose mode OpenSSH rejects can still be loaded via stdin (`ssh-add - < key`).
 - The Keychain helpers (`ensure-keychain`, `keychain-fetch`,
   `verify-keychain-pin`), the `agent-*` helpers (`agent-needed`,
@@ -148,7 +148,7 @@ key; no `-i` key path is passed, so Ansible relies on `SSH_AUTH_SOCK`.
 ## Role Layout & Slices (Mandatory)
 
 One role + a small playbook set. `playbooks/openwrt.yml` imports
-`playbooks/connectivity-probe.yml` (which selects the per-host credential) and
+`playbooks/connectivity_probe.yml` (which selects the per-host credential) and
 then applies `roles/openwrt` to `hosts: openwrt`. `tasks/main.yml` dispatches
 per-concern task files via static `import_tasks` + tags:
 
