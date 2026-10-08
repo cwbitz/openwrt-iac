@@ -55,4 +55,6 @@ Thumbs.db
 *.swp
 *~
 .idea/
-.vscode/
+# Only the shared editor settings are tracked; everything else is local.
+.vscode/*
+!.vscode/settings.json
