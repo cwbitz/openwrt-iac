@@ -149,7 +149,7 @@ AdGuard Home、daede、openNDS，以及任意额外软件包。固化进镜像�
 ├── playbooks/ssh_agent_load.yml          # 加载各主机 root 密钥（stdin 回退）
 └── roles/openwrt/
     ├── defaults/main.yml                 # 运维开关的回退默认值
-    ├── vars/main.yml                     # vault_* -> 去前缀的密钥桥接
+    ├── vars/main.yml                     # 密钥桥接 + 角色内部常量
     ├── tasks/{main,preflight,secrets,ensure_secrets,network,system,packages,wireless,dhcp,firewall,adguardhome,daede,opennds}.yml
     └── files/*.sh                        # 目标端脚本（通过 `script` 运行）
 ```

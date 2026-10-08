@@ -263,7 +263,9 @@ defaults live in `group_vars/openwrt/vars.yml`; **only differences** go in
 - Operator knobs live in `inventory/group_vars/openwrt/vars.yml` (template
   `vars.yml.example`, gitignored). The role's `defaults/main.yml` mirrors them
   as fallbacks so the role still runs when a knob is absent.
-- Secret bridge variables live in `roles/openwrt/vars/main.yml` (see above).
+- Secret bridge variables and role-internal constants (path bases, the derived
+  VLAN set, `wifi_encryption`, `adguardhome_schema_version`) live in
+  `roles/openwrt/vars/main.yml` (see above).
 - Connection credentials are selected per host by the playbook probe: `root`
   password (`vault_root_password`), then a `root` SSH-agent key. `hosts.yml` never
   sets a connection user.

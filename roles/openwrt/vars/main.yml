@@ -32,3 +32,40 @@ wifi_iot_key: "{{ vault_wifi_iot_key | default('', true) }}"
 opennds_faskey: "{{ vault_opennds_faskey | default('', true) }}"
 opennds_accounts: "{{ vault_opennds_accounts | default([], true) }}"
 opennds_vouchers: "{{ vault_opennds_vouchers | default([], true) }}"
+
+# ==============================================================================
+# Role-internal constants (not operator-overridable; inventory cannot set these)
+# ==============================================================================
+
+# --- Internal path bases ------------------------------------------------------
+# Derived from playbook_dir (no '..' segments, which the ensure_secrets
+# path-safety guard rejects).
+project_ansible_dir: "{{ playbook_dir | dirname }}"
+# The repo root IS the Ansible project root (no nested ansible/ layer).
+project_root: "{{ project_ansible_dir }}"
+# Per-host vault, the single secret store for every device (auto-generated and
+# operator-set values alike).
+host_vault_file: "{{ project_ansible_dir }}/inventory/host_vars/{{ inventory_hostname }}/vault.yml"
+# Where the role deploys the bundled maintenance scripts.
+openwrt_script_dir: /etc/scripts
+
+# --- Derived VLAN set ---------------------------------------------------------
+# lan + every VLAN whose enabled flag is true (order preserved).
+openwrt_vlans_active: >-
+  {{ (
+       (network_vlans | dict2items | selectattr('key', 'equalto', 'lan') | list)
+       + (network_vlans | dict2items | rejectattr('key', 'equalto', 'lan')
+          | selectattr('value.enabled', 'defined')
+          | selectattr('value.enabled') | list)
+     ) | items2dict }}
+
+# --- Wireless -----------------------------------------------------------------
+# WPA3-transition encryption for every SSID.
+wifi_encryption: sae-mixed
+
+# --- AdGuard Home -------------------------------------------------------------
+# AGH config schema written into the injected file. It MUST be >= the schema the
+# installed AdGuard Home ships with (34 for 0.107.x); if it is missing/older AGH
+# runs its config migrator on every start, which corrupts `bootstrap_dns` and
+# crash-loops the service. Bump it when a newer AGH raises its schema.
+adguardhome_schema_version: 34

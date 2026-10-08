@@ -158,7 +158,7 @@ first run).
 ├── playbooks/ssh_agent_load.yml          # load host root keys (stdin fallback)
 └── roles/openwrt/
     ├── defaults/main.yml                 # fallbacks for the operator knobs
-    ├── vars/main.yml                     # vault_* -> de-prefixed secret bridge
+    ├── vars/main.yml                     # secret bridge + role-internal constants
     ├── tasks/{main,preflight,secrets,ensure_secrets,network,system,packages,wireless,dhcp,firewall,adguardhome,daede,opennds}.yml
     └── files/*.sh                        # target-side scripts (run via `script`)
 ```

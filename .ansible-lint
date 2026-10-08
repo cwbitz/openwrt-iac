@@ -11,9 +11,10 @@ skip_list:
   - yaml[comments]
   - yaml[braces]
   - yaml[line-length]
-  # Operator-facing knobs live unprefixed in group_vars/openwrt/vars.yml and the
-  # role defaults mirror them as fallbacks, so the role-prefix rule is a false
-  # positive for this single-role project.
+  # Operator-facing knobs live unprefixed in group_vars/openwrt/vars.yml; the
+  # role defaults mirror them and role-internal constants (roles/openwrt/vars/
+  # main.yml) are unprefixed too, so the role-prefix rule is a false positive
+  # for this single-role project.
   - var-naming[no-role-prefix]
   # raw/script are used intentionally (no target Python); command-instead-of-shell
   # and command-instead-of-module do not apply.
