@@ -42,8 +42,9 @@ OpenWrt images ship no Python, so the role talks to the device with
   `make install` fails loudly when a required dependency cannot be installed.
   `openssl` (auto-generates the vault secrets) comes from the OS package
   manager.
-- `ansible-lint` + `yamllint` (optional; the internal `make lint` warns and skips
-  them when absent), e.g. `pipx install ansible-lint yamllint`.
+- `ansible-lint` + `yamllint` are pinned in `.tool-versions` (mise's pipx
+  backend) so local and CI match; `make lint` still warns and skips them when
+  absent (with asdf, install them via `pipx install ansible-lint yamllint`).
 - Each OpenWrt device reachable over **Ethernet** (the preflight refuses a Wi-Fi
   session) with at least two Ethernet ports and DSA (or plain-NIC) switching.
 

@@ -1,7 +1,8 @@
 # Control-node toolchain — SINGLE SOURCE OF TRUTH for the pinned versions.
 #
-# This is the asdf `.tool-versions` format, read natively by mise, asdf and
-# other asdf-compatible version managers. Never duplicate these versions
+# This is the asdf `.tool-versions` format, read natively by mise and other
+# asdf-compatible version managers. Entries with a backend prefix (pipx:) are
+# mise-only; plain entries resolve with asdf too. Never duplicate these versions
 # elsewhere: mise.toml intentionally has NO [tools] section.
 #
 # Install:  mise install      (or: asdf install)
@@ -10,11 +11,14 @@
 # asdf note: mise ships the `ansible-core` backend out of the box; with asdf,
 # register a plugin under the same name so this file resolves as well:
 #   asdf plugin add ansible-core https://github.com/kc-workspace/asdf-ansible-core.git
-#
-# `ansible-lint` / `yamllint` are deliberately NOT pinned here (they are
-# "latest"-tracked dev tools); install them on demand, e.g.
+# `pipx:ansible-lint` / `pipx:yamllint` below use mise's pipx backend (no asdf
+# equivalent); with asdf install them manually:
 #   pipx install ansible-lint yamllint
-# `make lint` warns and skips them when they are absent.
 
 python 3.11.15
 ansible-core 2.19.11
+
+# Lint tools, pinned so local and CI use one version (mise's pipx backend).
+# `make lint` still warns and skips them when they are absent.
+pipx:ansible-lint 26.6.0
+pipx:yamllint 1.38.0

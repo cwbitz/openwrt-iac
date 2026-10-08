@@ -106,8 +106,9 @@ asdf format, read natively by mise, asdf and other asdf-compatible managers).
   `dpkg-deb` are absent); `ensure-keychain` SHA256-verifies the pinned Keychain 3
   against `keychain.pin` and installs it into `~/.local/bin` (a download failure
   is fatal: fetch the asset manually and re-run). These helpers are internal —
-  not in `help` and not in the public `.PHONY`. The lint tools are intentionally
-  NOT pinned; the internal `make lint` warns and skips when absent.
+  not in `help` and not in the public `.PHONY`. The lint tools (`ansible-lint` /
+  `yamllint`) are pinned in `.tool-versions` via mise's pipx backend; the
+  internal `make lint` still warns and skips when absent.
 - **CI**: `.github/workflows/ci.yml` installs the same `.tool-versions` with
   `jdx/mise-action` and runs the internal `make lint` / `make verify-keychain-pin`
   (`verify-keychain-pin` is internal) against the vault-free `ci/` inventory, so

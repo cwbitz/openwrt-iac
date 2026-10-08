@@ -40,8 +40,9 @@ OpenWrt 镜像不带 Python，因此本角色只通过 `ansible.builtin.script` 
   root 方式装到 `~/.local/bin`；Keychain：经 SHA256 校验后装到 `~/.local/bin`）；
   缺少任何必需依赖时 `make install` 会直接报错。
   `openssl`（用于自动生成 vault 密钥）来自操作系统包管理器。
-- `ansible-lint` + `yamllint`（可选；缺失时内部 `make lint` 会告警并跳过），
-  例如 `pipx install ansible-lint yamllint`。
+- `ansible-lint` + `yamllint` 固定在 `.tool-versions`（mise 的 pipx 后端），
+  本地与 CI 版本一致；缺失时 `make lint` 仍会告警并跳过（asdf 用户可
+  `pipx install ansible-lint yamllint`）。
 - 每台 OpenWrt 设备都可通过**以太网**访问（preflight 会拒绝 Wi-Fi 会话），
   且至少有两个以太网口和 DSA（或普通网卡）交换。
 
