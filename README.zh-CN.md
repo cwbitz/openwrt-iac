@@ -219,7 +219,7 @@ inventory 运行 `sh -n`、内部 `make lint` 和 `make verify-keychain-pin`。
 内部辅助目标（`ensure-*`、`install-sshpass-local`、`keychain-fetch`、
 `verify-keychain-pin`、`lint`、`agent-needed`、`agent-fallback`、`agent-ensure`、
 `agent-check`、`agent-setup`、`ssh-agent-load`、`check-deps`、
-`check-ansible-collections`）不属于公开 API，也不会出现在 `make help` 中。
+`ensure-ansible-collections`）不属于公开 API，也不会出现在 `make help` 中。
 其中 `lint`（语法检查 + `ansible-lint` + `yamllint`）是 CI 调用的内部入口，
-开发者仍可直接执行。不再提供 `make clean`：如确需清理，请自行删除 `.cache`、
-`collections` 和 `.ansible`。
+开发者仍可直接执行。不再提供 `make clean`：如确需清理，请自行删除 `.cache`
+和 `collections`。

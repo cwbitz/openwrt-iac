@@ -233,7 +233,7 @@ human once the required `ci` checks pass. `VERSION`, the manifest and
 Internal helpers (`ensure-*`, `install-sshpass-local`, `keychain-fetch`,
 `verify-keychain-pin`, `lint`, `agent-needed`, `agent-fallback`, `agent-ensure`,
 `agent-check`, `agent-setup`, `ssh-agent-load`, `check-deps`,
-`check-ansible-collections`) are not part of the public API and do not appear in
+`ensure-ansible-collections`) are not part of the public API and do not appear in
 `make help`. `lint` (syntax check + `ansible-lint` + `yamllint`) is the internal
 entry invoked by CI; developers can still run it. There is no `make clean`:
-remove `.cache`, `collections` and `.ansible` yourself if needed.
+remove `.cache` and `collections` yourself if needed.

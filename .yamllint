@@ -24,6 +24,9 @@ rules:
 ignore:
   - "*.tpl"
   - "*.j2"
+  # Installed collections are third-party code (vendored under collections/).
+  - "collections/"
+  - ".ansible/"
   # Real Ansible Vault files are encrypted blobs, not parseable YAML. They are
   # local-only (gitignored) and named `vault.yml`; the committed
   # `vault.yml.example` templates are still linted.

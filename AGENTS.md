@@ -341,5 +341,5 @@ console access to the device. For test devices, keep `network_enabled`,
   Internal helpers (`ensure-*`, `install-sshpass-local`, `keychain-fetch`,
   `verify-keychain-pin`, `agent-needed`, `agent-fallback`, `agent-ensure`,
   `agent-check`, `agent-setup`, `ssh-agent-load`, `check-deps`,
-  `check-ansible-collections`) are not part of the public API;
+  `ensure-ansible-collections`) are not part of the public API;
   `make verify-keychain-pin` is only run directly by CI.

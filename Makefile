@@ -122,8 +122,8 @@ endef
 
 # Internal helpers (not listed in `make help`; not part of the public interface).
 .PHONY: ensure-sshpass ensure-keychain keychain-fetch verify-keychain-pin \
-        agent-needed agent-fallback agent-ensure agent-check \
-        ssh-agent-load agent-setup lint hostkey-init
+        ensure-ansible-collections agent-needed agent-fallback agent-ensure \
+        agent-check ssh-agent-load agent-setup lint hostkey-init
 
 help: ## Show this help
 	@printf '\nUsage: make <target> [VAR=value ...]\n\n'
@@ -157,7 +157,7 @@ install: ## Install the pinned toolchain, collections, and control-node dependen
 	@$(MAKE) --no-print-directory ensure-sshpass
 	@$(MAKE) --no-print-directory ensure-keychain
 	@$(MAKE) --no-print-directory agent-setup
-	@$(MAKE) --no-print-directory check-ansible-collections
+	@$(MAKE) --no-print-directory ensure-ansible-collections
 
 # Internal. ansible-core (>= 2.16) is fatal; openssl and the lint tools are
 # advisory. Keep version-manager-agnostic — tools are resolved from PATH.
@@ -216,16 +216,14 @@ install-sshpass-local:
 	install -m 0755 root/usr/bin/sshpass "$(SSHPASS_BIN)"; \
 	echo "sshpass installed: $(SSHPASS_BIN)"
 
-# Internal. Install the required Ansible collections only when missing.
-check-ansible-collections:
-	@cols="$$(ansible-galaxy collection list 2>/dev/null)"; \
-	if printf '%s\n' "$$cols" | grep -qE '^community\.general[[:space:]]' \
-	   && printf '%s\n' "$$cols" | grep -qE '^ansible\.posix[[:space:]]'; then \
-		echo "ansible collections: present"; \
-	else \
-		echo "ansible collections: missing — installing"; \
-		ansible-galaxy collection install -r requirements.yml -p collections; \
-	fi
+# Internal. Install/refresh the pinned Ansible collections into the
+# project-local `collections/` dir (selected by ansible.cfg's `collections_path`,
+# which REPLACES the global `~/.ansible/collections`). ansible-galaxy is
+# idempotent and version-aware: it no-ops when the pinned versions are present,
+# and installs/upgrades to the exact requirements.yml pins otherwise. Always
+# project-local, never the global path, so each project pins its own versions.
+ensure-ansible-collections:
+	@ansible-galaxy collection install -r requirements.yml
 
 # Internal. Append the Keychain agent startup block to ~/.bashrc (idempotent).
 # Reached only via `make install`, which wires the agent into the shell.
