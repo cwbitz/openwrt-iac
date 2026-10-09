@@ -239,8 +239,12 @@ defaults live in `group_vars/openwrt/vars.yml`; **only differences** go in
   (`ansible/roles/pve/tasks/ensure_secrets.yml`): it generates missing secrets
   with `openssl` on the control node, never rotates existing values, encrypts
   them into the vault, loads them into the run, and prints them once.
-- Auto-generated keys: `vault_wifi_{lan,kid,guest,iot}_key` and (only when
-  `opennds_enabled`) `vault_opennds_faskey`. Operator-set keys:
+- Auto-generated keys, each generated only when its consumer is active: a
+  VLAN's `vault_wifi_<vlan>_key` only when that VLAN is `enabled` (lan is always
+  on), and `vault_opennds_faskey` only when `opennds_enabled`. This mirrors the
+  runtime gating — the network/wireless/dhcp/firewall slices and the per-VLAN
+  knobs (e.g. `firewall_iot_ha_dest_ip`, `wifi_iot_2g_only`) only take effect for
+  enabled VLANs. Operator-set keys:
   `vault_root_password`, `vault_root_ssh_pubkey_file`,
   `vault_root_ssh_privkey_file`, `vault_pppoe_username`, `vault_pppoe_password`.
 - The vault password lives OUTSIDE the repo at

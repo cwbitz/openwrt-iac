@@ -176,4 +176,11 @@ opennds_fup_upload_throttle_rate: ""
 opennds_fup_download_throttle_rate: ""
 
 # --- Firewall ----------------------------------------------------------------
-firewall_iot_ha_dest_ip: 192.168.10.252
+# Destination of the IOT -> LAN Home-Assistant allow rule (the HA host's LAN
+# address). Only takes effect when the `iot` VLAN is enabled — the firewall
+# slice gates the whole IOT rule block on `vlan_enabled iot`, and this value is
+# empty otherwise so a disabled iot zone carries no stale address. Defaults to
+# the `.252` host of the LAN subnet; override per host.
+firewall_iot_ha_dest_ip: >-
+  {{ ((network_vlans.lan.ipv4 | default('')) | regex_replace('\.[0-9]+$', '.252'))
+     if (network_vlans.iot.enabled | default(false) | bool) else '' }}

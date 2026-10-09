@@ -257,7 +257,11 @@ rule iot_to_wan_allow_http 'IOT-to-WAN-Allow-HTTP' iot wan tcp '80' ACCEPT
 rule iot_to_wan_allow_https 'IOT-to-WAN-Allow-HTTPS' iot wan tcp '443' ACCEPT
 
 rule iot_to_lan_allow_ha 'IOT-to-LAN-Allow-HA' iot lan tcp '8123' ACCEPT
-uci set firewall.iot_to_lan_allow_ha.dest_ip="${OWRT_IOT_HA_DEST_IP}"
+# Empty = no dest restriction (the operator left firewall_iot_ha_dest_ip unset);
+# only set the option when a target address is given.
+if [ -n "${OWRT_IOT_HA_DEST_IP:-}" ]; then
+    uci set firewall.iot_to_lan_allow_ha.dest_ip="${OWRT_IOT_HA_DEST_IP}"
+fi
 uci set firewall.iot_to_lan_allow_ha.enabled='1'
 rule iot_to_lan_allow_mdns 'IOT-to-LAN-Allow-mDNS' iot lan udp '5353' ACCEPT
 uci set firewall.iot_to_lan_allow_mdns.enabled='1'

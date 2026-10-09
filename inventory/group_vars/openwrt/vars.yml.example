@@ -157,4 +157,7 @@ openwrt_extra_packages: []
 luci_mediaurlbase: /luci-static/bootstrap-dark # [OPTIONAL] LuCI theme
 
 # --- Firewall ----------------------------------------------------------------
-firewall_iot_ha_dest_ip: 192.168.10.252 # [OPTIONAL] IoT -> LAN allow rule target
+# IOT -> LAN Home-Assistant allow-rule target. Only takes effect when the `iot`
+# VLAN is enabled (defaults to the .252 host of the LAN subnet); unset it to let
+# the role derive it, or set your HA host's LAN address explicitly.
+# firewall_iot_ha_dest_ip: 192.168.10.252 # [OPTIONAL] IoT -> LAN allow rule target
