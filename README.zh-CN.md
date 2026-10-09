@@ -60,7 +60,7 @@ cp inventory/hosts.yml.example inventory/hosts.yml
 cp inventory/group_vars/openwrt/vars.yml.example \
    inventory/group_vars/openwrt/vars.yml
 # 每台设备各自保留一份 vault（为每台要管理的主机复制一份）：
-cp inventory/host_vars/example/vault.yml.example \
+cp inventory/host_vars/example-main/vault.yml.example \
    inventory/host_vars/<host>/vault.yml
 
 # 3. 填写 hosts.yml 与 vars.yml 中的运维开关，然后编辑每台主机的 vault，
@@ -120,8 +120,8 @@ AdGuard Home、daede、openNDS，以及任意额外软件包。固化进镜像�
 `packages_enabled`、`wireless_enabled`、`dhcp_enabled`、`firewall_enabled`、
 `adguardhome_enabled`、`daede_enabled`、`opennds_enabled`），可按主机覆盖。
 现成模板：
-`inventory/host_vars/example/`（主路由）、`inventory/host_vars/example-bypass/`
-（旁路由）和 `inventory/host_vars/example-ap/`（纯 AP）。自动生成的密钥始终写入
+`inventory/host_vars/example-main/`（主路由）和
+`inventory/host_vars/example-ap/`（纯 AP）。自动生成的密钥始终写入
 `host_vars/<host>/vault.yml`（没有共享的 group vault）。为实现无缝漫游，AP 必须
 携带与主路由**相同**的 Wi-Fi 密钥：把这些密钥复制进 AP 自己的 vault（或在首次运行前
 手动设置它们）。
@@ -141,8 +141,7 @@ AdGuard Home、daede、openNDS，以及任意额外软件包。固化进镜像�
 ├── inventory/
 │   ├── hosts.yml.example                 # 设备（真实的 hosts.yml 已 gitignore）
 │   ├── group_vars/openwrt/vars.yml.example
-│   ├── host_vars/example/                # 主路由覆盖项
-│   ├── host_vars/example-bypass/         # 旁路由覆盖项
+│   ├── host_vars/example-main/           # 主路由覆盖项
 │   └── host_vars/example-ap/             # 纯 AP 覆盖项
 ├── playbooks/openwrt.yml                 # 导入连接探测，再应用角色
 ├── playbooks/connectivity_probe.yml      # 按主机的凭据探测

@@ -172,8 +172,8 @@ idempotent. Original configs are backed up once to `/etc/config/<name>.orig`.
 
 One inventory can manage several devices with different roles. The shared
 defaults live in `group_vars/openwrt/vars.yml`; **only differences** go in
-`host_vars/<host>/main.yml` (templates: `host_vars/example/` = main router,
-`host_vars/example-bypass/` = bypass router, `host_vars/example-ap/` = pure AP).
+`host_vars/<host>/main.yml` (templates: `host_vars/example-main/` = main router,
+`host_vars/example-ap/` = pure AP).
 
 - **Device role**: `network_mode` is `router` (default) or `ap`. In `ap` mode the
   role bridges the former WAN port into `br-lan` as the VLAN trunk and forces

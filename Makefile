@@ -246,14 +246,13 @@ agent-setup: ensure-keychain
 	} >> "$$rc"; \
 	echo "agent-setup: appended Keychain block to $$rc (run: source $$rc)"
 
-host-init: vault-init ## Scaffold host_vars/<HOST> from a role template (ROLE=main|bypass|ap; vault encrypted)
+host-init: vault-init ## Scaffold host_vars/<HOST> from a role template (ROLE=main|ap; vault encrypted)
 	@test -n "$(HOST)" || { echo "ERROR: HOST is required, e.g. HOST=openwrt-main"; exit 1; }
 	@set -e; \
 	case "$(ROLE)" in \
-		main)   tpl=example ;; \
-		bypass) tpl=example-bypass ;; \
+		main)   tpl=example-main ;; \
 		ap)     tpl=example-ap ;; \
-		*) echo "ERROR: ROLE must be main, bypass or ap (got '$(ROLE)')"; exit 1 ;; \
+		*) echo "ERROR: ROLE must be main or ap (got '$(ROLE)')"; exit 1 ;; \
 	esac; \
 	dir=inventory/host_vars/$(HOST); \
 	mkdir -p "$$dir"; \
@@ -266,7 +265,7 @@ host-init: vault-init ## Scaffold host_vars/<HOST> from a role template (ROLE=ma
 	if [ -e "$$dir/vault.yml" ]; then \
 		echo "host-init: $$dir/vault.yml exists, kept"; \
 	else \
-		cp inventory/host_vars/example/vault.yml.example "$$dir/vault.yml"; \
+		cp inventory/host_vars/example-main/vault.yml.example "$$dir/vault.yml"; \
 		ansible-vault encrypt "$$dir/vault.yml"; \
 		echo "host-init: wrote encrypted $$dir/vault.yml"; \
 	fi; \

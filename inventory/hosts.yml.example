@@ -3,8 +3,7 @@
 # copy it to `hosts.yml`, replace the host names/IPs below, and add a matching
 # `host_vars/<host>/main.yml` for every device that differs from the group
 # defaults. Ready-made templates:
-#   host_vars/example/         main router  (PPPoE WAN, DHCP/DNS)
-#   host_vars/example-bypass/  bypass router (DHCP WAN, no DHCP server)
+#   host_vars/example-main/    main router  (PPPoE WAN, DHCP/DNS)
 #   host_vars/example-ap/      pure AP (uplink bridged into br-lan, no WAN)
 #
 # The connection user is NOT set here: OpenWrt is reached as root, either with

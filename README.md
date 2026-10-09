@@ -62,7 +62,7 @@ cp inventory/hosts.yml.example inventory/hosts.yml
 cp inventory/group_vars/openwrt/vars.yml.example \
    inventory/group_vars/openwrt/vars.yml
 # Every device keeps its own vault (copy for each host you manage):
-cp inventory/host_vars/example/vault.yml.example \
+cp inventory/host_vars/example-main/vault.yml.example \
    inventory/host_vars/<host>/vault.yml
 
 # 3. Fill in hosts.yml and the operator knobs in vars.yml, then edit the
@@ -128,8 +128,8 @@ Each slice has an enable toggle (`network_enabled`, `system_enabled`,
 `packages_enabled`, `wireless_enabled`, `dhcp_enabled`, `firewall_enabled`,
 `adguardhome_enabled`, `daede_enabled`, `opennds_enabled`) that can be
 overridden per host. Ready templates:
-`inventory/host_vars/example/` (main), `inventory/host_vars/example-bypass/`
-(bypass) and `inventory/host_vars/example-ap/` (pure AP). Auto-generated secrets
+`inventory/host_vars/example-main/` (main) and `inventory/host_vars/example-ap/`
+(pure AP). Auto-generated secrets
 are always written to `host_vars/<host>/vault.yml` (there is no shared group
 vault). For seamless roaming an AP must carry the SAME Wi-Fi keys as the main
 router: copy those keys into the AP's own vault (or set them by hand before the
@@ -150,8 +150,7 @@ first run).
 ├── inventory/
 │   ├── hosts.yml.example                 # device(s) (real hosts.yml is gitignored)
 │   ├── group_vars/openwrt/vars.yml.example
-│   ├── host_vars/example/                # main-router overrides
-│   ├── host_vars/example-bypass/         # bypass-router overrides
+│   ├── host_vars/example-main/           # main-router overrides
 │   └── host_vars/example-ap/             # pure-AP overrides
 ├── playbooks/openwrt.yml                 # imports the probe, then the role
 ├── playbooks/connectivity_probe.yml      # per-host credential probe
