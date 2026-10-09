@@ -10,7 +10,7 @@
 # Suggested configuration (see the rationale below):
 #   * network_mode: router            -> route/NAT (double-NAT bypass)
 #   * network_wan_proto: dhcp         -> uplink from the main router
-#   * network_vlans: 192.168.x.1         -> its own subnets behind the main router
+#   * network_vlans: 192.168.1x0.1    -> its own subnets behind the main router
 #   * network_ipv6_enabled: false     -> no IPv6 delegation behind the main router
 #   * dhcp_enabled: false             -> the main router serves DHCP/DNS
 #   * firewall_enabled: true          -> full zone/forwarding firewall
@@ -31,14 +31,14 @@ network_require_wan: true
 network_require_ipv6: false
 # network_lan_ports: "wan lan1 lan2 lan3"   # uncomment to pin the WAN/LAN ports
 
-# Distinct VLAN ranges for the bypass.
+# Distinct VLAN ranges for the bypass (110-160, the main router uses 10-60).
 network_vlans:
-  lan: { id: 10, ipv4: 192.168.10.1, enabled: true, ipv6: true, roaming: true }
-  kid: { id: 20, ipv4: 192.168.20.1, enabled: false, ipv6: true, roaming: true }
-  guest: { id: 30, ipv4: 192.168.30.1, enabled: false, ipv6: true, roaming: true }
-  prod: { id: 40, ipv4: 192.168.40.1, enabled: false, ipv6: true, roaming: true }
-  dev: { id: 50, ipv4: 192.168.50.1, enabled: false, ipv6: true, roaming: true }
-  iot: { id: 60, ipv4: 192.168.60.1, enabled: false, ipv6: false, roaming: true }
+  lan: { id: 10, ipv4: 192.168.110.1, enabled: true, ipv6: true, roaming: true }
+  kid: { id: 20, ipv4: 192.168.120.1, enabled: false, ipv6: true, roaming: true }
+  guest: { id: 30, ipv4: 192.168.130.1, enabled: false, ipv6: true, roaming: true }
+  prod: { id: 40, ipv4: 192.168.140.1, enabled: false, ipv6: true, roaming: true }
+  dev: { id: 50, ipv4: 192.168.150.1, enabled: false, ipv6: true, roaming: true }
+  iot: { id: 60, ipv4: 192.168.160.1, enabled: false, ipv6: false, roaming: true }
 
 # The main router serves DHCP/DNS; skip the DHCP slice on the bypass.
 dhcp_enabled: false
