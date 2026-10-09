@@ -1,4 +1,3 @@
----
 # Example per-host OpenWrt vault (the only secret store: one per device). Copy
 # to host_vars/<host>/vault.yml and edit/encrypt it (the real vault.yml is
 # gitignored):

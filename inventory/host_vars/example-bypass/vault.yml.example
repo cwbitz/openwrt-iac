@@ -1,4 +1,3 @@
----
 # Example per-host vault for the BYPASS router. Copy to
 # inventory/host_vars/<bypass-host>/vault.yml and edit/encrypt it:
 #   cp vault.yml.example <bypass-host>/vault.yml

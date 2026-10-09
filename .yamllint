@@ -28,10 +28,11 @@ ignore:
   - "collections/"
   - ".ansible/"
   - ".cache/"
-  # Real Ansible Vault files are encrypted blobs, not parseable YAML. They are
-  # local-only (gitignored) and named `vault.yml`; the committed
-  # `vault.yml.example` templates are still linted.
+  # Ansible Vault files are not linted here: the real ones are encrypted blobs
+  # (local-only, gitignored) and the committed `vault.yml.example` schemas omit
+  # the `---` document start on purpose to match the generated vault layout.
   - "inventory/**/vault.yml"
+  - "inventory/**/vault.yml.example"
   # GitHub Actions workflows are not Ansible YAML; their `on:` key trips the
   # YAML 1.1 truthy rule (a false positive). GitHub validates them.
   - ".github/"
