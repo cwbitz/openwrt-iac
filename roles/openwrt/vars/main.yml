@@ -3,7 +3,7 @@
 # key; the role exposes each one under a de-prefixed name so task files only ever
 # reference the de-prefixed placeholder (e.g. {{ pppoe_password }}). The vault
 # itself is loaded automatically by Ansible (group_vars host_vars) and refreshed
-# at runtime by the ensure_secrets slice after auto-generation.
+# at runtime by the `secrets` slice after auto-generation.
 #
 # Per-host vaults (host_vars/<host>/vault.yml) override the group vault, so the
 # same de-prefixed names work for both.
@@ -37,8 +37,7 @@ opennds_vouchers: "{{ vault_opennds_vouchers | default([], true) }}"
 # ==============================================================================
 
 # --- Internal path bases ------------------------------------------------------
-# Derived from playbook_dir (no '..' segments, which the ensure_secrets
-# path-safety guard rejects).
+# Derived from playbook_dir (no '..' segments).
 project_ansible_dir: "{{ playbook_dir | dirname }}"
 # Per-host vault, the single secret store for every device (auto-generated and
 # operator-set values alike).
