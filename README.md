@@ -86,8 +86,8 @@ vault beforehand to choose your own values.
 The custom firmware only needs to get the device reachable, authenticated and
 running the packages that cannot be swapped at runtime. **Bake into the image:**
 
-1. **A management IP/interface that is up on first boot** (e.g. `192.168.10.1/24`
-   on `lan`) — required here because the LAN uses `192.168.0.0/16` rather than the
+1. **A management IP/interface that is up on first boot** (a static address on
+   `lan`) — required here because the LAN uses a custom subnet rather than the
    stock `192.168.1.1`.
 2. **The packages the operator chose** (e.g. `luci`, `dnsmasq-full`,
    `wpad-mbedtls`). The dnsmasq/wpad variant is an ImageBuilder/ASU decision; the
