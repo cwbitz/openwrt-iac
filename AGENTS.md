@@ -116,8 +116,8 @@ asdf format, read natively by mise, asdf and other asdf-compatible managers).
 
 ## SSH Agent & Keychain (Mandatory)
 
-The connection probe tries the `root` password first, then a `root` SSH-agent
-key; no `-i` key path is passed, so Ansible relies on `SSH_AUTH_SOCK`.
+The connection probe tries a `root` SSH-agent key first, then the `root`
+password; no `-i` key path is passed, so Ansible relies on `SSH_AUTH_SOCK`.
 
 - **Default (permissions fixable)**: no agent manager is needed. The operator
   loads the private key into any running agent (`ssh-add`, a desktop keyring,
@@ -270,9 +270,9 @@ defaults live in `group_vars/openwrt/vars.yml`; **only differences** go in
 - Secret bridge variables and role-internal constants (path bases, the derived
   VLAN set, `wifi_encryption`, `adguardhome_schema_version`) live in
   `roles/openwrt/vars/main.yml` (see above).
-- Connection credentials are selected per host by the playbook probe: `root`
-  password (`vault_root_password`), then a `root` SSH-agent key. `hosts.yml` never
-  sets a connection user.
+- Connection credentials are selected per host by the playbook probe: a `root`
+  SSH-agent key, then the `root` password (`vault_root_password`). `hosts.yml`
+  never sets a connection user.
 - **Package vs service toggles (MANDATORY)**: `openwrt_extra_packages` is ONLY
   for packages installed via `apk` and used verbatim (the ImageBuilder
   base/extras/LuCI-i18n/statistics sets go here); it installs them and does

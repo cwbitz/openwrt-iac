@@ -174,8 +174,8 @@ reused from `proxmox-iac`. The vault password stays outside the repo at
 
 ## SSH agent & Keychain
 
-The connection probe tries the `root` password first, then a `root` SSH-agent
-key (no `-i` key path, so Ansible uses `SSH_AUTH_SOCK`).
+The connection probe tries a `root` SSH-agent key first, then the `root`
+password (no `-i` key path, so Ansible uses `SSH_AUTH_SOCK`).
 
 - **Normal case** (the private key's permissions can be fixed): no agent manager
   is required. Load the key into any running agent with `ssh-add`, or just use

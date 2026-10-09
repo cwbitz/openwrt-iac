@@ -3,7 +3,7 @@
 # Connection probe (playbooks/connectivity_probe.yml)
 # ==============================================================================
 # Probes EVERY host in the `openwrt` group and selects a working credential per
-# host, trying `root` password first and then a `root` SSH-agent key. The chosen
+# host, trying a `root` SSH-agent key first and then the `root` password. The chosen
 # connection vars are injected with add_host, so hosts.yml sets no connection
 # user. All slice tasks are idempotent, so a run from any reachable state
 # converges.
@@ -21,27 +21,28 @@
   vars:
     probe_ssh_opts: "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5"
   tasks:
-    - name: "Probe every OpenWrt host (root password, then root agent key)"
+    - name: "Probe every OpenWrt host (root agent key, then root password)"
       ansible.builtin.shell: |
         set -u
-        addr="{{ hostvars[item].ansible_host | default(item) }}"
+        addr="{{ hostvars[probe_host].ansible_host | default(probe_host) }}"
         opts="{{ probe_ssh_opts }}"
         result="none"
-        if [ -n "${ROOT_PASSWORD:-}" ] && \
-           SSHPASS="$ROOT_PASSWORD" sshpass -e ssh $opts \
-             -o PreferredAuthentications=password -o PubkeyAuthentication=no \
-             "root@$addr" true 2>/dev/null; then
-          result="root:password"
-        elif ssh $opts -o BatchMode=yes -o PreferredAuthentications=publickey \
+        if ssh $opts -o BatchMode=yes -o PreferredAuthentications=publickey \
              "root@$addr" true 2>/dev/null; then
           result="root:key"
+        elif [ -n "${ROOT_PASSWORD:-}" ] && \
+             SSHPASS="$ROOT_PASSWORD" sshpass -e ssh $opts \
+               -o PreferredAuthentications=password -o PubkeyAuthentication=no \
+               "root@$addr" true 2>/dev/null; then
+          result="root:password"
         fi
         printf '%s\n' "$result"
       loop: "{{ groups['openwrt'] }}"
       loop_control:
-        label: "{{ item }}"
+        loop_var: probe_host
+        label: "{{ probe_host }}"
       environment:
-        ROOT_PASSWORD: "{{ hostvars[item].vault_root_password | default('') }}"
+        ROOT_PASSWORD: "{{ hostvars[probe_host].vault_root_password | default('') }}"
       changed_when: false
       failed_when: false
       no_log: true
@@ -53,30 +54,33 @@
     - name: "Fail when an OpenWrt host has no usable credential"
       ansible.builtin.assert:
         that:
-          - (item.stdout | default('none') | trim) != 'none'
+          - (probe_result.stdout | default('none') | trim) != 'none'
         fail_msg: >-
-          Host '{{ item.item }}': no working SSH credential. Tried 'root'
-          password (vault_root_password) and a 'root' SSH-agent key. Load the key
-          with `make ssh-agent-load` (or `ssh-add`), or set vault_root_password
-          in host_vars/{{ item.item }}/vault.yml (`make vault-edit`), then re-run.
-        success_msg: "{{ item.item }}: connecting as {{ item.stdout | trim }}"
+          Host '{{ probe_result.probe_host }}': no working SSH credential. Tried
+          a 'root' SSH-agent key and the 'root' password (vault_root_password).
+          Load the key with `make ssh-agent-load` (or `ssh-add`), or set
+          vault_root_password in host_vars/{{ probe_result.probe_host }}/vault.yml
+          (`make vault-edit`), then re-run.
+        success_msg: "{{ probe_result.probe_host }}: connecting as {{ probe_result.stdout | trim }}"
       loop: "{{ openwrt_probe.results }}"
       loop_control:
-        label: "{{ item.item }}"
+        loop_var: probe_result
+        label: "{{ probe_result.probe_host }}"
       tags: [always]
 
     - name: "Select the connection profile per host"
       ansible.builtin.add_host:
-        name: "{{ item.item }}"
+        name: "{{ probe_result.probe_host }}"
         ansible_user: root
         ansible_password: >-
-          {{ hostvars[item.item].vault_root_password | default('')
-             if (item.stdout | trim) == 'root:password' else omit }}
+          {{ hostvars[probe_result.probe_host].vault_root_password | default('')
+             if (probe_result.stdout | trim) == 'root:password' else omit }}
         ansible_ssh_common_args: >-
           {{ '-o PreferredAuthentications=password,publickey'
-             if (item.stdout | trim) == 'root:password' else omit }}
+             if (probe_result.stdout | trim) == 'root:password' else omit }}
       loop: "{{ openwrt_probe.results }}"
       loop_control:
-        label: "{{ item.item }}"
+        loop_var: probe_result
+        label: "{{ probe_result.probe_host }}"
       changed_when: false
       tags: [always]

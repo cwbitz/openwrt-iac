@@ -164,7 +164,7 @@ AdGuard Home、daede、openNDS，以及任意额外软件包。固化进镜像�
 
 ## SSH agent 与 Keychain
 
-连接探测先尝试 `root` 密码，再尝试 `root` 的 SSH agent 密钥（不传 `-i` 密钥
+连接探测先尝试 `root` 的 SSH agent 密钥，再尝试 `root` 密码（不传 `-i` 密钥
 路径，因此 Ansible 使用 `SSH_AUTH_SOCK`）。
 
 - **常规情况**（私钥权限可修正）：无需任何 agent 管理器。用 `ssh-add` 把密钥加载
