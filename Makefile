@@ -312,6 +312,7 @@ vault-view: vault-init ## View a per-host vault (read-only; VAULT_FILE=<path> or
 		test -n "$$host" || { echo "ERROR: cannot determine HOST (inventory has no single host); pass VAULT_FILE=<path> or HOST=<hostname>." >&2; exit 1; }; \
 		f="inventory/host_vars/$$host/vault.yml"; \
 	fi; \
+	printf '\n\033[1m== %s ==\033[0m\n' "$$f"; \
 	if [ ! -f "$$f" ]; then echo "No such vault file: $$f" >&2; exit 1; fi; \
 	if grep -q 'ANSIBLE_VAULT' "$$f"; then \
 		ansible-vault view "$$f" 2>/dev/null \
