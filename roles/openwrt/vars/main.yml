@@ -9,7 +9,6 @@
 # same de-prefixed names work for both.
 
 # --- Connection --------------------------------------------------------------
-root_password: "{{ vault_root_password | default('', true) }}"
 # Root SSH public key FILE on the control node; its contents are installed into
 # /etc/dropbear/authorized_keys (key-based management; required before password
 # auth is disabled).
@@ -41,8 +40,6 @@ opennds_vouchers: "{{ vault_opennds_vouchers | default([], true) }}"
 # Derived from playbook_dir (no '..' segments, which the ensure_secrets
 # path-safety guard rejects).
 project_ansible_dir: "{{ playbook_dir | dirname }}"
-# The repo root IS the Ansible project root (no nested ansible/ layer).
-project_root: "{{ project_ansible_dir }}"
 # Per-host vault, the single secret store for every device (auto-generated and
 # operator-set values alike).
 host_vault_file: "{{ project_ansible_dir }}/inventory/host_vars/{{ inventory_hostname }}/vault.yml"

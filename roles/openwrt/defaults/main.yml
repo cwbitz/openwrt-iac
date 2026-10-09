@@ -135,7 +135,6 @@ adguardhome_upstream_dns:
   - 119.29.29.29
 adguardhome_bootstrap_dns:
   - 223.5.5.5
-adguardhome_aaaa_disabled: true
 adguardhome_user_rules: []
 
 # --- openNDS captive portal (used when opennds_enabled=true) ------------------
