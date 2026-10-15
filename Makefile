@@ -7,7 +7,7 @@ ANS_EXTRA ?=
 # Restrict a run to one device (any Ansible host pattern). `localhost` is added
 # automatically because the playbook's connection-probe play runs on localhost
 # (otherwise `--limit <host>` skips it and no credentials are injected), e.g.
-#   make deploy ANS_LIMIT=openwrt-bypass
+#   make deploy ANS_LIMIT=openwrt-side
 ANS_LIMIT ?=
 ANS_LIMIT_ARG := $(if $(ANS_LIMIT),--limit $(ANS_LIMIT):localhost,)
 
@@ -30,6 +30,16 @@ VAULT_PASSWORD_HINT := ERROR: Ansible Vault cannot decrypt this file - the passw
 # one device.
 HOST ?=
 ROLE ?= main
+
+# Management address written into the inventory entry by host-init. Empty writes
+# the CHANGE_ME_HOST_IP placeholder, which the deploy preflight rejects until it
+# is replaced with the device's real address.
+HOST_IP ?=
+
+# Operator knobs for the scaffolding target. They are command-line inputs: a
+# value inherited from the environment is called out, because make lets an
+# environment variable win over the file default silently.
+$(foreach v,HOST HOST_IP,$(if $(filter environment,$(origin $(v))),$(warning $(v) is inherited from the environment; pass $(v)=... explicitly if unintended)))
 
 # Refresh SSH host keys before connecting (HOST_KEY=1). Useful after a device
 # is rebuilt: its new host key would otherwise fail the "host key changed"
@@ -246,16 +256,16 @@ agent-setup: ensure-keychain
 	} >> "$$rc"; \
 	echo "agent-setup: appended Keychain block to $$rc (run: source $$rc)"
 
-host-init: vault-init ## Scaffold host_vars/<HOST> from a role template (ROLE=main|ap; comment-free); adds HOST to openwrt
-	@test -n "$(HOST)" || { echo "ERROR: HOST is required, e.g. HOST=openwrt-main"; exit 1; }
-	@set -e; \
+host-init: vault-init ## Scaffold host_vars/<HOST> + the inventory entry (HOST default openwrt-main, ROLE default main, HOST_IP default CHANGE_ME_HOST_IP)
+	@host="$(HOST)"; host="$${host:-openwrt-main}"; ip="$(HOST_IP)"; ip="$${ip:-CHANGE_ME_HOST_IP}"; \
+	set -e; \
 	case "$(ROLE)" in \
 		main)   tpl=example-main ;; \
 		ap)     tpl=example-ap ;; \
 		*) echo "ERROR: ROLE must be main or ap (got '$(ROLE)')"; exit 1 ;; \
 	esac; \
 	[ -e "$(INV)" ] || { python3 $(CURDIR)/scripts/render_clean_template.py inventory/hosts.yml.example "$(INV)"; echo "host-init: created $(INV) from example (comments stripped)"; }; \
-	dir=inventory/host_vars/$(HOST); \
+	dir="inventory/host_vars/$$host"; \
 	mkdir -p "$$dir"; \
 	if [ -e "$$dir/main.yml" ]; then \
 		echo "host-init: $$dir/main.yml exists, kept"; \
@@ -270,8 +280,9 @@ host-init: vault-init ## Scaffold host_vars/<HOST> from a role template (ROLE=ma
 		ansible-vault encrypt "$$dir/vault.yml"; \
 		echo "host-init: wrote encrypted $$dir/vault.yml"; \
 	fi; \
-	python3 $(CURDIR)/scripts/ensure_inventory_host.py "$(INV)" "$(HOST)" --comment 'TODO: set the device management IP'; \
-	echo "host-init: edit the secrets with: make vault-edit VAULT_FILE=$$dir/vault.yml"
+	python3 $(CURDIR)/scripts/ensure_inventory_host.py "$(INV)" "$$host" --ansible-host "$$ip"; \
+	echo "host-init: scaffolded $$dir (ansible_host: $$ip in $(INV))"; \
+	echo "host-init: next: make vault-edit VAULT_FILE=$$dir/vault.yml   verify: make print HOST=$$host"
 
 ## Vault
 
