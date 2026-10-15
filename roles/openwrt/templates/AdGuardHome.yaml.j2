@@ -1,22 +1,15 @@
-# AdGuard Home configuration (rendered by the openwrt role, then injected by the
+# AdGuard Home configuration (rendered by the openwrt role, injected by the
 # `adguardhome` slice). Managed file — do not edit on the device.
 #
-# Design (main-router, per the audit):
-#   * AGH owns :53; dnsmasq listens on :{{ network_dnsmasq_port }} for the local
-#     zones + PTR. AGH forwards `*.{{ network_domain_suffix }}` and private
-#     reverse lookups to 127.0.0.1:{{ network_dnsmasq_port }} (loopback, never
-#     leaves the host, so dae's eBPF tproxy does not touch it).
-#   * IPv6/AAAA resolution disabled; DNSSEC/ECS/encryption disabled (daed
-#     reassembles DNS, DNSSEC would cause SERVFAIL).
-#   * DHCP disabled — the main router (dnsmasq/odhcpd) owns DHCP.
-#   * Filter set = "family-safe, ultra-stable" (AdGuard DNS filter + OISD Big +
-#     CHN AdRules + URLHaus).
+# AGH owns :53; dnsmasq listens on :{{ network_dnsmasq_port }} for the local
+# zones + PTR, and AGH forwards `*.{{ network_domain_suffix }}` and private
+# reverse lookups to 127.0.0.1:{{ network_dnsmasq_port }} (loopback, so dae's
+# eBPF tproxy never touches it). IPv6/AAAA, DHCP and ECS/encryption are off, and
+# DNSSEC is off because daed reassembles DNS (DNSSEC would SERVFAIL).
 #
-# schema_version MUST be present and at least as new as the installed AdGuard
-# Home's config schema. When it is missing, AGH assumes the oldest schema and
-# runs every migration on startup, which corrupts `bootstrap_dns` into a nested
-# sequence and makes the service crash-loop. Keep it >= the schema the device's
-# AGH ships with (34 for 0.107.x); newer AGH migrates forward cleanly.
+# schema_version MUST be present and >= the installed AGH's config schema (34 for
+# 0.107.x): when missing/older, AGH runs its migrator on every start, which
+# corrupts `bootstrap_dns` and crash-loops the service.
 schema_version: {{ adguardhome_schema_version | default(34) }}
 http:
   address: 0.0.0.0:{{ adguardhome_http_port | default(8080) }}

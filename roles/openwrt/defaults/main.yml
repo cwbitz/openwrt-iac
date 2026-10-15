@@ -5,9 +5,8 @@
 # Role-internal constants live in roles/openwrt/vars/main.yml.
 
 # --- Slice toggles (per-host overridable) -------------------------------------
-# A bypass router typically sets network_wan_proto: dhcp (not pppoe) and
-# disables dhcp_enabled (the main router serves DHCP); a pure AP sets
-# network_mode: ap and disables dhcp_enabled.
+# A bypass router typically uses a non-PPPoE WAN and disables dhcp_enabled (the
+# main router serves DHCP); a pure AP sets network_mode: ap and disables it too.
 network_enabled: true
 system_enabled: true
 packages_enabled: true
@@ -34,15 +33,9 @@ system_password_auth: false
 # Device role: router (default) routes/NATs and terminates the WAN; ap is a pure
 # L2 access point (uplink bridged into br-lan, no WAN interface).
 network_mode: router
-# VLAN table. `enabled` is the per-VLAN switch: lan is always enabled (asserted),
-# the rest default to off and can be turned on per host. The network / dhcp /
-# wireless / firewall slices all iterate the ENABLED set only. `ipv6` is the
-# per-VLAN IPv6 opt-in (default true); it only takes effect when the global
-# network_ipv6_enabled is true, so a VLAN can be excluded (e.g. iot) for a
-# smaller attack surface. `roaming` is the per-VLAN 802.11r/k/v opt-in (default
-# true); it only takes effect when the global wifi_roaming_enabled is true, so
-# e.g. iot can be excluded for legacy clients. id/ipv4/ipv6 are operator-
-# customizable.
+# VLAN table. `enabled` gates whether the network/dhcp/wireless/firewall slices
+# configure the VLAN (lan is always on). `ipv6` / `roaming` opt the VLAN into the
+# global network_ipv6_enabled / wifi_roaming_enabled switches.
 network_vlans:
   lan: { id: 10, ipv4: 192.168.10.1, enabled: true, ipv6: true, roaming: true }
   kid: { id: 20, ipv4: 192.168.20.1, enabled: false, ipv6: true, roaming: true }
@@ -65,11 +58,10 @@ network_wan_ipaddr: ""
 network_wan_netmask: 255.255.255.0
 network_wan_gateway: ""
 network_wan_dns: []
-# Global IPv6 switch. When true: a DHCPv6 + prefix-delegation WAN6 interface is
-# created (pppoe/dhcp WAN) and every VLAN whose `ipv6` flag is true gets a /64
-# (ip6assign) with router advertisements. When false: no WAN6, no per-VLAN IPv6,
-# RA disabled, IPv6 firewall filtering turned off, and IPv6 is disabled at the
-# kernel level too (/etc/sysctl.d/99-disable-ipv6.conf).
+# Global IPv6 switch: when true a DHCPv6 + prefix-delegation WAN6 interface is
+# created and every VLAN whose `ipv6` flag is true gets a /64 (ip6assign) with
+# router advertisements. When false, WAN6, per-VLAN IPv6, RA, IPv6 firewall
+# filtering and IPv6 at the kernel level (sysctl) are all disabled.
 network_ipv6_enabled: true
 # Fail the slice when the uplink does not come up (set false to warn only).
 network_require_wan: true
@@ -82,10 +74,8 @@ wifi_iot_2g_only: true
 wifi_txpower_2g: 16
 wifi_txpower_5g: 19
 wifi_txpower_6g: 20
-# Global 802.11r/k/v fast-roaming switch. It only takes effect per VLAN when BOTH
-# this and that VLAN's `roaming` flag are true (mirrors network_ipv6_enabled /
-# the per-VLAN `ipv6` flag). 802.11k/v also require the full wpad-mbedtls; with
-# the basic wpad only 802.11r is applied (with a warning).
+# Global 802.11r/k/v switch; per VLAN it also needs that VLAN's `roaming` flag.
+# 802.11k/v additionally need the full wpad-mbedtls (else only 802.11r is on).
 wifi_roaming_enabled: true
 
 # --- SQM ---------------------------------------------------------------------
@@ -101,14 +91,13 @@ sqm_overhead_override: ""
 # Which dnsmasq/wpad variant the image ships is the operator's ImageBuilder/ASU
 # choice and is NOT preset here; the role probes capabilities where used.
 openwrt_package_mirror: https://mirrors.ustc.edu.cn/openwrt
-# AdGuard Home is opt-in and CONFIGURED by this role when enabled (config file
-# is injected). Service toggles are named <service>_enabled and manage both the
-# package and its configuration.
+# AdGuard Home is opt-in and CONFIGURED by this role when enabled (its config is
+# injected). <service>_enabled toggles manage both the package and its config.
 adguardhome_enabled: false
 # daede (dae/daed eBPF proxy + luci-app-daede) is NOT an apk feed package, so it
 # is installed by its own slice with the upstream one-liner and never belongs in
-# openwrt_extra_packages. `daede_core` selects the backend (DAEDE_CORE); the
-# slice converges on the core binary unless `daede_reinstall` forces a re-run.
+# openwrt_extra_packages. `daede_core` selects the backend; `daede_reinstall`
+# forces a re-run to upgrade.
 daede_enabled: false
 daede_core: daed
 daede_install_url: https://raw.githubusercontent.com/kenzok8/openwrt-daede/refs/heads/main/scripts/install.sh
@@ -126,8 +115,8 @@ install_attendedsysupgrade: true
 openwrt_extra_packages: []
 
 # --- AdGuard Home (used when adguardhome_enabled=true) ------------------------
-# The role injects AdGuardHome.yaml with the "family-safe, ultra-stable" filter
-# set (AdGuard DNS filter + OISD Big + CHN AdRules + URLHaus).
+# The role injects AdGuardHome.yaml with a "family-safe, ultra-stable" filter set
+# (AdGuard DNS filter + OISD Big + CHN AdRules + URLHaus).
 adguardhome_http_port: 8080
 adguardhome_language: zh-cn
 adguardhome_upstream_dns:
@@ -139,18 +128,16 @@ adguardhome_user_rules: []
 
 # --- openNDS captive portal (used when opennds_enabled=true) ------------------
 # openNDS is in the apk feed but is CONFIGURED by this role, so it is a
-# <service>_enabled toggle and NOT part of openwrt_extra_packages. It captures
+# <service>_enabled toggle, not part of openwrt_extra_packages. It captures
 # unauthenticated clients on `opennds_interface` and grants access through a FAS
-# (Forward Authentication Service) after login.
-#   local  : a PHP FAS (php8-cgi) served by lighttpd on the router, validating
-#            the vault-managed accounts/vouchers.
-#   remote : an external HTTPS FAS; the FAS/RADIUS itself lives outside this
-#            repo, the role only points openNDS at it.
+# (Forward Authentication Service) after login:
+#   local  : a PHP FAS (php8-cgi) served by lighttpd on the router.
+#   remote : an external HTTPS FAS (the FAS/RADIUS lives outside this repo).
 opennds_enabled: false
 opennds_interface: guest
 opennds_gateway_name: Guest WiFi
-# Simulated FQDN used for CPD status / RFC8910 option 114. Must not be a site
-# the guest actually needs before login.
+# Simulated FQDN for CPD status / RFC 8910 option 114; must not be a site the
+# guest needs before login.
 opennds_gateway_fqdn: status.client
 opennds_fas_mode: local
 # local: fas_secure 2 (http, AES-256-CBC). remote: 3 (https + authmon).
@@ -164,7 +151,7 @@ opennds_fas_path: /fas-aes.php
 # added automatically in remote mode.
 opennds_walled_garden_fqdn: []
 opennds_walled_garden_ports: []
-# Reserved quota/session knobs (empty = unlimited / openNDS default). Applied
+# Reserved quota/session knobs (empty = unlimited / openNDS default), applied
 # globally; per-account values can be wired later through the FAS/BinAuth API.
 opennds_session_timeout: ""
 opennds_uploadrate: ""
@@ -176,10 +163,9 @@ opennds_fup_download_throttle_rate: ""
 
 # --- Firewall ----------------------------------------------------------------
 # Destination of the IOT -> LAN Home-Assistant allow rule (the HA host's LAN
-# address). Only takes effect when the `iot` VLAN is enabled — the firewall
-# slice gates the whole IOT rule block on `vlan_enabled iot`, and this value is
-# empty otherwise so a disabled iot zone carries no stale address. Defaults to
-# the `.252` host of the LAN subnet; override per host.
+# address). Only takes effect when the `iot` VLAN is enabled (the firewall slice
+# gates the whole IOT rule block on it), so a disabled iot zone carries no stale
+# address. Defaults to the `.252` host of the LAN subnet; override per host.
 firewall_iot_ha_dest_ip: >-
   {{ ((network_vlans.lan.ipv4 | default('')) | regex_replace('\.[0-9]+$', '.252'))
      if (network_vlans.iot.enabled | default(false) | bool) else '' }}

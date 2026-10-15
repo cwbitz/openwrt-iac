@@ -17,11 +17,10 @@ if ! lock -n "$lockfile"; then
 fi
 trap 'lock -u "$lockfile"' EXIT INT TERM
 
-# Build AP interface list from ubus (radio:ifname:section:band)
+# Build the AP interface list from ubus (radio:ifname:band).
 echo "Detecting wireless radios and AP interfaces..."
 wireless_status=$(ubus call network.wireless status)
 
-# Retrieve all radio device names and their AP interfaces
 ap_list=""
 for radio in $(uci show wireless | grep '=wifi-device$' | cut -d'.' -f2 | cut -d'=' -f1); do
     if ! echo "$wireless_status" | jsonfilter -e "@.${radio}" >/dev/null 2>&1; then
@@ -37,7 +36,6 @@ for radio in $(uci show wireless | grep '=wifi-device$' | cut -d'.' -f2 | cut -d
             ifname=$(echo "$wireless_status" | jsonfilter -e "@.${radio}.interfaces[$idx].ifname")
 
             if [ -n "$ifname" ]; then
-                # Append with space separator
                 ap_list="${ap_list:+$ap_list }${radio}:${ifname}:${band}"
             fi
         fi
@@ -68,7 +66,6 @@ for entry in $ap_list; do
   cur_txpower=$(uci get wireless.${radio}.txpower 2>/dev/null)
 
   if [ -z "$cur_txpower" ]; then
-    # Set default based on band
     case "$band" in
       2g) default_txpower=16 ;;
       5g) default_txpower=19 ;;
@@ -108,14 +105,11 @@ for radio_band in $(echo "$ap_list" | tr ' ' '\n' | cut -d: -f1,3 | sort -u); do
 
   echo "Processing ${radio} (${band})"
 
-  # Reuse current txpower (already fetched and initialized above)
   cur_txpower=$(uci get wireless.${radio}.txpower 2>/dev/null)
   echo "Current txpower: ${cur_txpower} dBm"
 
-  # Check if any interface has connected stations
   total_sta=0
   for entry in $ap_list; do
-    # Skip entries not matching current radio
     case "$entry" in
       ${radio}:*) ;;
       *) continue ;;
@@ -137,7 +131,7 @@ for radio_band in $(echo "$ap_list" | tr ' ' '\n' | cut -d: -f1,3 | sort -u); do
 
   echo "Collecting aggregated statistics (30s sampling period)..."
 
-  # Sample 1: Aggregate from all interfaces
+  # Sample 1
   tx1_total=0
   fa1_total=0
   re1_total=0
@@ -162,7 +156,6 @@ STATS
     re1_total=$((re1_total + re1))
   done
 
-  # Visual progress bar for 30s wait
   printf "Sampling: [%30s]\r" ""
   for i in $(seq 1 30); do
     printf "Sampling: ["
@@ -174,7 +167,7 @@ STATS
   printf "%30s" "" | tr ' ' '#'
   printf "] Done\n"
 
-  # Sample 2: Aggregate from all interfaces
+  # Sample 2
   tx2_total=0
   fa2_total=0
   re2_total=0
@@ -199,7 +192,6 @@ STATS
     re2_total=$((re2_total + re2))
   done
 
-  # Calculate deltas
   txd=$((tx2_total - tx1_total))
   fad=$((fa2_total - fa1_total))
   red=$((re2_total - re1_total))

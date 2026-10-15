@@ -84,12 +84,10 @@ ANSIBLE_CONFIG ?= ansible.cfg
 export ANSIBLE_CONFIG
 
 # ------------------------------------------------ shared ssh-agent runner ----
-# Identical across the 5 IaC projects: the generic scripts/run-with-ssh-agent.sh
-# is driven by the SSH_AGENT_* environment variables, so only the per-project
-# values below differ (the private-key hostvar names, and the inventory/playbook
-# paths already defined above). The agent is prepared proactively only when a
-# configured key has permissions OpenSSH would refuse (e.g. WSL /mnt/c), and the
-# runner retries once on a refused-key failure as a safety net.
+# scripts/run-with-ssh-agent.sh is driven entirely by the SSH_AGENT_* variables
+# below. The agent is prepared proactively only when a configured key has
+# permissions OpenSSH would refuse (e.g. WSL /mnt/c); the runner also retries
+# once on a refused-key failure as a safety net.
 SSH_AGENT_ENV   ?= $(HOME)/.cache/iac/ssh-agent.env
 SSH_AGENT_RUN   ?= $(CURDIR)/scripts/run-with-ssh-agent.sh
 # Per-project fork: hostvars holding the control-node private-key paths.
@@ -377,7 +375,7 @@ ensure-keychain: verify-keychain-pin
 	echo "keychain installed: $(KEYCHAIN_BIN) (v$(KEYCHAIN_VERSION))"
 
 # (internal) Diagnostic probe: exit 0 when a configured private key would be
-# refused by OpenSSH. Shared across the 5 projects.
+# refused by OpenSSH.
 agent-needed: vault-init
 	@$(SSH_AGENT_PROBE)
 
@@ -385,8 +383,7 @@ agent-needed: vault-init
 agent-fallback: ensure-keychain
 	$(SSH_AGENT_PREPARE)
 
-# (internal) Prepare the Keychain ssh-agent unconditionally. Unused by this
-# Ansible-only project, kept so the block is identical across the 5 projects.
+# (internal) Prepare the Keychain ssh-agent unconditionally (SSH_AGENT_FORCE=1).
 agent-ensure: ensure-keychain
 	$(SSH_AGENT_PREPARE)
 agent-ensure: SSH_AGENT_FORCE := 1

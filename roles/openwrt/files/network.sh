@@ -199,8 +199,8 @@ if [ "$changed" = "1" ] && [ "$wan_proto" != "none" ] && [ "$ipv6_enabled" = "tr
 fi
 
 # --- Kernel-level IPv6 toggle (tied to the global switch) ---------------------
-# When the global IPv6 switch is off, disable IPv6 in the kernel too (ports the
-# ImageBuilder disable-ipv6 module's sysctl behaviour); remove the file when on.
+# When the global IPv6 switch is off, disable IPv6 in the kernel too; remove the
+# file when it is on.
 sysctl_conf=/etc/sysctl.d/99-disable-ipv6.conf
 if [ "$ipv6_enabled" = "true" ]; then
     if [ -f "$sysctl_conf" ]; then
