@@ -211,7 +211,7 @@ inventory 运行 `sh -n`、内部 `make lint` 和 `make verify-keychain-pin`。
 | `make vault-init` | 生成 vault 密码（幂等） |
 | `make vault-edit` | 编辑某台主机的 vault（`HOST=` 或 `VAULT_FILE=`；单主机自动） |
 | `make vault-view` | 查看某台主机的 vault（只读；`HOST=` 或 `VAULT_FILE=`） |
-| `make host-init` | 依据角色模板生成 `host_vars/<HOST>`，vault 直接加密 |
+| `make host-init` | 依据角色模板（`ROLE=main\|ap`）无注释生成 `host_vars/<HOST>`、加入 `openwrt`，vault 立即加密（必须 `HOST=`） |
 | `make dry-run` | `--check --diff` 预览（粗略：`raw`/`script` 任务会被跳过） |
 | `make print` | 打印解析后的主机变量（vault 已解密）；非单主机时用 `HOST=` |
 

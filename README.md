@@ -225,7 +225,7 @@ human once the required `ci` checks pass. `VERSION`, the manifest and
 | `make vault-init` | Generate the vault password (idempotent) |
 | `make vault-edit` | Edit a per-host vault (`HOST=` or `VAULT_FILE=`; auto if one host) |
 | `make vault-view` | View a per-host vault, read-only (`HOST=` or `VAULT_FILE=`) |
-| `make host-init` | Scaffold `host_vars/<HOST>` from a role template, vault encrypted |
+| `make host-init` | Scaffold `host_vars/<HOST>` comment-free from a role template (`ROLE=main\|ap`), add it to `openwrt`, encrypt the vault (`HOST=` required) |
 | `make dry-run` | `--check --diff` preview (coarse: `raw`/`script` tasks are skipped) |
 | `make print` | Print the resolved host vars (vault decrypted); `HOST=` if not single-host |
 

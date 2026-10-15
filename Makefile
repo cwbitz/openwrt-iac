@@ -246,7 +246,7 @@ agent-setup: ensure-keychain
 	} >> "$$rc"; \
 	echo "agent-setup: appended Keychain block to $$rc (run: source $$rc)"
 
-host-init: vault-init ## Scaffold host_vars/<HOST> from a role template (ROLE=main|ap; vault encrypted)
+host-init: vault-init ## Scaffold host_vars/<HOST> from a role template (ROLE=main|ap; comment-free); adds HOST to openwrt
 	@test -n "$(HOST)" || { echo "ERROR: HOST is required, e.g. HOST=openwrt-main"; exit 1; }
 	@set -e; \
 	case "$(ROLE)" in \
@@ -254,21 +254,23 @@ host-init: vault-init ## Scaffold host_vars/<HOST> from a role template (ROLE=ma
 		ap)     tpl=example-ap ;; \
 		*) echo "ERROR: ROLE must be main or ap (got '$(ROLE)')"; exit 1 ;; \
 	esac; \
+	[ -e "$(INV)" ] || { python3 $(CURDIR)/scripts/render_clean_template.py inventory/hosts.yml.example "$(INV)"; echo "host-init: created $(INV) from example (comments stripped)"; }; \
 	dir=inventory/host_vars/$(HOST); \
 	mkdir -p "$$dir"; \
 	if [ -e "$$dir/main.yml" ]; then \
 		echo "host-init: $$dir/main.yml exists, kept"; \
 	else \
-		cp "inventory/host_vars/$$tpl/main.yml" "$$dir/main.yml"; \
-		echo "host-init: wrote $$dir/main.yml (from $$tpl)"; \
+		python3 $(CURDIR)/scripts/render_clean_template.py "inventory/host_vars/$$tpl/main.yml" "$$dir/main.yml"; \
+		echo "host-init: wrote $$dir/main.yml (from $$tpl, comment-free)"; \
 	fi; \
 	if [ -e "$$dir/vault.yml" ]; then \
 		echo "host-init: $$dir/vault.yml exists, kept"; \
 	else \
-		cp inventory/host_vars/example-main/vault.yml.example "$$dir/vault.yml"; \
+		python3 $(CURDIR)/scripts/render_clean_template.py inventory/host_vars/example-main/vault.yml.example "$$dir/vault.yml"; \
 		ansible-vault encrypt "$$dir/vault.yml"; \
 		echo "host-init: wrote encrypted $$dir/vault.yml"; \
 	fi; \
+	python3 $(CURDIR)/scripts/ensure_inventory_host.py "$(INV)" "$(HOST)" --comment 'TODO: set the device management IP'; \
 	echo "host-init: edit the secrets with: make vault-edit VAULT_FILE=$$dir/vault.yml"
 
 ## Vault
