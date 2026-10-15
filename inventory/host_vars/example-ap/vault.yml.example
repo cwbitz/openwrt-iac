@@ -1,16 +1,10 @@
-# Example per-host vault for the PURE AP. Secrets are always per-host, so the AP
-# keeps its own vault here.
+# Example per-host vault for the PURE AP. Copy to
+# inventory/host_vars/<host>/vault.yml and edit/encrypt it:
+#   make vault-edit VAULT_FILE=inventory/host_vars/<host>/vault.yml
 #
-# For seamless roaming the AP MUST carry the same Wi-Fi keys as the main router:
-# copy the main router's `vault_wifi_*` values into this vault BEFORE the first
-# run (otherwise each device generates its own keys and clients cannot roam).
-#
-# Copy it to inventory/host_vars/<ap-host>/vault.yml and edit/encrypt it:
-#   cp vault.yml.example <ap-host>/vault.yml
-#   make vault-edit VAULT_FILE=inventory/host_vars/<ap-host>/vault.yml
-#
-# Every key is `vault_`-prefixed; the role exposes de-prefixed names to task
-# files. The real vault.yml is gitignored; only this *.example is committed.
+# For seamless roaming the AP MUST carry the main router's Wi-Fi keys: copy its
+# vault_wifi_* values into this vault BEFORE the first run (otherwise each device
+# generates its own keys and clients cannot roam). Every key is `vault_`-prefixed.
 
 # --- Operator-set values -----------------------------------------------------
 # Root password for the connection probe (empty when an SSH key is used).

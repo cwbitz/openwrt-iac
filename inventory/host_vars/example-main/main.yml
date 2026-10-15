@@ -1,36 +1,20 @@
 ---
-# Per-host overrides for the MAIN router: copy to
-# inventory/host_vars/<main-host>/main.yml, e.g. host_vars/openwrt-main/.
-#
-# The main router is the internet edge: with `network_mode: router` it terminates
-# a PPPoE WAN and routes/NATs every VLAN to the internet, and it is the only
-# DHCP/DNS server. All other devices (bypass, AP) sit behind it.
-#
-# Suggested configuration (see the rationale below):
-#   * network_mode: router            -> route/NAT and terminate the WAN
-#   * network_wan_proto: pppoe        -> dial the ISP
-#   * network_vlans: 192.168.x.1       -> the main router owns the .1 addresses
-#   * network_ipv6_enabled: true      -> WAN6 prefix delegation + per-VLAN IPv6
-#   * dhcp_enabled: true              -> serve DHCP/DNS on every VLAN
-#   * firewall_enabled: true          -> full zone/forwarding firewall
-#   * same SSID basename + Wi-Fi keys -> copy the keys into the AP so clients roam
-#   * sqm/adguard on                  -> router services run here
-#
-# PPPoE credentials live in the vault (vault_pppoe_username /
-# vault_pppoe_password, see vault.yml.example); they are REQUIRED because this
-# device sets network_wan_proto: pppoe.
+# Per-host overrides for the MAIN router (the internet edge). Copy to
+# inventory/host_vars/<host>/main.yml. With `network_mode: router` it terminates
+# the PPPoE WAN, routes/NATs every VLAN and is the only DHCP/DNS server; other
+# devices (bypass router, AP) sit behind it. The PPPoE credentials live in the
+# vault (vault_pppoe_username / vault_pppoe_password) and are REQUIRED here.
 
 hostname: OpenWrt
 network_mode: router
 network_wan_proto: pppoe # the main router dials the ISP
-network_ipv6_enabled: true
+network_ipv6_enabled: true # WAN6 prefix delegation + per-VLAN IPv6
 network_require_wan: true
 network_require_ipv6: true
 # network_lan_ports: "wan lan1 lan2 lan3"   # uncomment to pin the WAN/LAN ports
 
-# The main router owns the VLAN plan; these match the group defaults in
-# inventory/group_vars/openwrt/vars.yml (shown here for clarity).
-# DESENSITIZED placeholder addresses (replace with your real per-VLAN subnets).
+# The main router owns the .1 address of every VLAN (replace the placeholder
+# subnets with your real ones).
 network_vlans:
   lan: { id: 10, ipv4: 192.168.10.1, enabled: true, ipv6: true, roaming: true }
   kid: { id: 20, ipv4: 192.168.20.1, enabled: true, ipv6: true, roaming: true }
@@ -41,14 +25,22 @@ network_vlans:
 
 # The main router is the only DHCP/DNS server.
 dhcp_enabled: true
-# Full zone/forwarding firewall (router mode).
-firewall_enabled: true
+firewall_enabled: true # full zone/forwarding firewall (router mode)
 wireless_enabled: true
 system_enabled: true
 packages_enabled: true # needed for wpad-mbedtls (Wi-Fi)
+
+# Safety switches for a live device: true manages the service (a dropbear
+# restart can drop the session; network changes the LAN).
+system_manage_dropbear: false
+system_password_auth: true
+network_enabled: false
 
 # Router services run on the main router.
 sqm_enabled: true
 adguardhome_enabled: true
 daede_enabled: false
+daede_core: both # dae | daed | both (only when daede_enabled)
 opennds_enabled: false
+
+openwrt_extra_packages: [] # installed verbatim, never configured

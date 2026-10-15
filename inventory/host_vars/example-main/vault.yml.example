@@ -1,14 +1,11 @@
-# Example per-host OpenWrt vault (the only secret store: one per device). Copy
-# to host_vars/<host>/vault.yml and edit/encrypt it (the real vault.yml is
-# gitignored):
-#   cp vault.yml.example <host>/vault.yml
+# Example per-host vault (one per device; the only secret store). Copy to
+# inventory/host_vars/<host>/vault.yml, then edit/encrypt it (the real vault.yml
+# is gitignored):
 #   make vault-edit VAULT_FILE=inventory/host_vars/<host>/vault.yml
 #
 # Every key is `vault_`-prefixed; the role exposes de-prefixed names to task
-# files. The auto-generated Wi-Fi keys (and, when opennds_enabled,
-# vault_opennds_faskey) are written here on the first run.
-#
-# Example (uncomment and fill in as needed):
+# files. The auto-generated Wi-Fi keys (and vault_opennds_faskey when opennds is
+# enabled) are written here on the first run. Operator-set keys:
 # vault_root_password: ""
 # vault_root_ssh_pubkey_file: ""
 # vault_root_ssh_privkey_file: ""

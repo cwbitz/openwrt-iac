@@ -1,38 +1,24 @@
 ---
-# Per-host overrides for a PURE AP (dumb access point): copy to
-# inventory/host_vars/<ap-host>/main.yml, e.g. host_vars/openwrt-ap/.
+# Per-host overrides for a PURE AP (dumb access point). Copy to
+# inventory/host_vars/<host>/main.yml. With `network_mode: ap` the role bridges
+# the former WAN port into br-lan as the VLAN trunk (the cable to the main
+# router) and creates no WAN interface, so the AP is L2-only.
 #
-# A pure AP is a Layer-2 device: it does not route/NAT and does not terminate a
-# WAN. With `network_mode: ap` the role bridges the former WAN port into br-lan
-# as the VLAN trunk (that port is the cable to the main router) and creates no
-# WAN interface. Wi-Fi and the local LAN ports land on the same VLANs as the
-# main router, so clients roam between the two.
-#
-# Suggested configuration (see the rationale below):
-#   * network_mode: ap                -> bridge the uplink, no WAN
-#   * network_vlans: 192.168.x.2       -> the AP needs its OWN management IPs
-#   * network_ipv6_enabled: false     -> the main router owns IPv6/RA
-#   * dhcp_enabled: false             -> the main router serves DHCP/DNS
-#   * firewall_enabled: true          -> applied as a permissive LAN-only firewall
-#   * same SSID basename + Wi-Fi keys -> copy the main router's keys into this AP's vault
-#   * sqm/adguard off                 -> router-only services
-#
-# Port note: the role puts the uplink first (trunk) and the first remaining port
-# first as the untagged access port; extra LAN ports go to the blackhole VLAN.
-# Override `network_lan_ports` (uplink first, then access ports) if the
-# auto-detected ports do not match your cabling, e.g. `"wan lan1"`.
+# Port note: the uplink first (trunk), then the first remaining port as the
+# untagged access port; extra LAN ports go to the blackhole VLAN. Override
+# `network_lan_ports` (uplink first) if that does not match your cabling,
+# e.g. "wan lan1".
 
 hostname: OpenWrt-AP
 network_mode: ap
-network_wan_proto: none # forced to none in AP mode; kept explicit for clarity
-network_ipv6_enabled: false
+network_wan_proto: none # forced to none in AP mode
+network_ipv6_enabled: false # the main router owns IPv6/RA
 network_require_wan: false
 network_require_ipv6: false
 # network_lan_ports: "wan lan1"   # uncomment to pin the uplink/access ports
 
-# The AP extends the main router's VLANs, so it uses the SAME VLAN ids and
-# subnets but DIFFERENT host addresses (192.168.x.2 instead of 192.168.x.1).
-# DESENSITIZED placeholder addresses (match the main router's real subnets).
+# The AP extends the main router's VLANs: same ids/subnets but DIFFERENT host
+# addresses (192.168.x.2, not .1). Replace with your real subnets.
 network_vlans:
   lan: { id: 10, ipv4: 192.168.10.2, enabled: true, ipv6: true, roaming: true }
   kid: { id: 20, ipv4: 192.168.20.2, enabled: true, ipv6: true, roaming: true }
@@ -43,8 +29,7 @@ network_vlans:
 
 # The main router is the only DHCP/DNS server.
 dhcp_enabled: false
-# AP mode applies a permissive LAN-only firewall (no routing zones).
-firewall_enabled: true
+firewall_enabled: true # applied as a permissive LAN-only firewall (no routing)
 wireless_enabled: true
 system_enabled: true
 packages_enabled: true # needed for wpad-mbedtls (Wi-Fi)
@@ -55,6 +40,6 @@ adguardhome_enabled: false
 daede_enabled: false
 opennds_enabled: false
 
-# Roaming: this AP must carry the SAME Wi-Fi keys as the main router. Auto-
-# generated keys are per-host, so copy the main router's vault_wifi_* values into
-# this AP's own host_vars/<ap-host>/vault.yml before the first run.
+# For roaming this AP must carry the SAME Wi-Fi keys as the main router: copy its
+# vault_wifi_* values into host_vars/<host>/vault.yml before the first run
+# (auto-generated keys are per-host).

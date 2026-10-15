@@ -1,12 +1,8 @@
 ---
 # Example group-wide OpenWrt configuration (operator entry point). Copy to
-# `vars.yml` in this same directory and fill in real values; vars.yml is
-# gitignored (local-only), only this *.example template is committed.
-#
-# Sensitive values do NOT belong here: PPPoE credentials and Wi-Fi keys live in
-# the encrypted `vault.yml` next to this file (see vault.yml.example). The role
-# exposes each of them under a de-prefixed name (e.g. `pppoe_password`,
-# `wifi_lan_key`) so task files never mention the `vault_` prefix.
+# `vars.yml` in this directory (gitignored; only this *.example is committed).
+# Secrets do NOT belong here: PPPoE credentials and Wi-Fi keys live in the
+# encrypted `vault.yml` (see vault.yml.example).
 
 # --- System ------------------------------------------------------------------
 hostname: OpenWrt # [OPTIONAL] router hostname
@@ -23,19 +19,12 @@ system_manage_dropbear: true
 system_password_auth: false
 
 # --- Network -----------------------------------------------------------------
-# Device role: router (default) routes/NATs and terminates the WAN; ap is a
-# pure L2 access point that bridges its uplink port into br-lan and never
-# creates a WAN interface (network_wan_proto is forced to none).
+# Device role: router (default) routes/NATs and terminates the WAN; ap is a pure
+# L2 access point that bridges its uplink into br-lan and creates no WAN.
 network_mode: router
-# VLAN table. `enabled` is the per-VLAN switch: `lan` is always enabled and
-# cannot be turned off; the others default to off and can be enabled per host.
-# Enabling a VLAN creates its network interface, firewall zone and (for
-# lan/kid/guest/iot) its Wi-Fi SSIDs. `ipv6` opts a VLAN into IPv6 and only
-# applies when network_ipv6_enabled is true (default true; disable e.g. iot to
-# shrink its attack surface). `roaming` opts a VLAN into 802.11r/k/v and only
-# applies when wifi_roaming_enabled is true (default true; disable e.g. iot for
-# legacy clients that dislike 11r). id/ipv4/ipv6 are all operator-customizable;
-# lan's ipv4 is NOT auto-detected (the router's LAN address is a design choice).
+# VLAN table. `enabled` is the per-VLAN switch (lan is always enabled). `ipv6`
+# and `roaming` opt the VLAN into IPv6 / 802.11r-k-v and only apply when the
+# matching global switch (network_ipv6_enabled / wifi_roaming_enabled) is on.
 network_vlans:
   lan: { id: 10, ipv4: 192.168.10.1, enabled: true, ipv6: true, roaming: true }
   kid: { id: 20, ipv4: 192.168.20.1, enabled: false, ipv6: true, roaming: true }
@@ -82,12 +71,10 @@ wifi_iot_2g_only: true # [OPTIONAL] publish the IoT SSID on 2.4 GHz only
 wifi_txpower_2g: 16 # [OPTIONAL] initial txpower (dBm); autotuned later
 wifi_txpower_5g: 19
 wifi_txpower_6g: 20
-# [OPTIONAL] Global 802.11r/k/v fast-roaming switch. Effective per VLAN only
-# when BOTH this and the VLAN's `roaming` flag are true (mirrors
-# network_ipv6_enabled / the per-VLAN `ipv6` flag). 802.11k/v additionally need
-# the full wpad-mbedtls; with the basic wpad only 802.11r is applied.
+# [OPTIONAL] Global 802.11r/k/v fast-roaming switch; per VLAN it also needs that
+# VLAN's `roaming` flag. 802.11k/v additionally need wpad-mbedtls (else only
+# 802.11r is applied, with a warning).
 wifi_roaming_enabled: true
-# SSIDs are derived from the VLAN index (lan=1, kid=2, guest=3, prod=4, ...).
 
 # --- SQM ---------------------------------------------------------------------
 sqm_enabled: true # [OPTIONAL] install/configure SQM (cake)
@@ -110,21 +97,18 @@ openwrt_package_mirror: https://mirrors.ustc.edu.cn/openwrt # [OPTIONAL] apk fee
 # its configuration via the matching slice. Default off; enable per host.
 adguardhome_enabled: false # [OPTIONAL] AdGuard Home (install + config injection)
 # [OPTIONAL] daede (dae/daed eBPF proxy + LuCI app). NOT an apk feed package:
-# installed by the dedicated daede slice via the upstream one-liner, so it must
-# never be listed in openwrt_extra_packages. daede_core: dae | daed | both;
-# daede_reinstall: true re-runs the installer to upgrade an existing install.
+# the daede slice installs it, so never list it in openwrt_extra_packages.
+# daede_core: dae | daed | both; daede_reinstall: true upgrades an existing install.
 daede_enabled: false
 daede_core: daed
 daede_install_url: https://raw.githubusercontent.com/kenzok8/openwrt-daede/refs/heads/main/scripts/install.sh
 daede_reinstall: false
 install_attendedsysupgrade: true # [OPTIONAL] ASU web UI + auto upgrade check
-# [OPTIONAL] openNDS captive portal for the guest VLAN (splash + login).
-# Installed via apk but configured by the role, so it is a <service>_enabled
-# toggle and must never be listed in openwrt_extra_packages.
-#   fas_mode: local  -> PHP FAS on the router (lighttpd + php8-cgi),
-#                      validates vault_opennds_accounts / vault_opennds_vouchers.
-#             remote -> external HTTPS FAS (FAS/RADIUS lives outside this repo);
-#                      set opennds_fas_host, opennds_fas_port: 443 and secure 3.
+# [OPTIONAL] openNDS captive portal on the guest VLAN. Installed via apk but
+# configured by the role, so it is a <service>_enabled toggle (never list it in
+# openwrt_extra_packages). fas_mode local = a PHP FAS on the router (validates
+# vault_opennds_accounts/vouchers); remote = an external HTTPS FAS (also set
+# opennds_fas_host, opennds_fas_port: 443, opennds_fas_secure_enabled: 3).
 opennds_enabled: false
 opennds_interface: guest
 opennds_gateway_name: Guest WiFi
@@ -145,8 +129,8 @@ opennds_uploadquota: ""
 opennds_downloadquota: ""
 opennds_fup_upload_throttle_rate: ""
 opennds_fup_download_throttle_rate: ""
-# [OPTIONAL] Extra packages installed verbatim and NOT configured by this role.
-# Anything needing configuration belongs in a slice + <service>_enabled toggle.
+# [OPTIONAL] Extra packages installed verbatim and NOT configured by this role;
+# anything needing configuration belongs in a slice + <service>_enabled toggle.
 # Ready-made sets:
 #   base:   [openssl-util, openssh-sftp-server, rsync]
 #   extras: [curl, vim-full, diffutils, bind-dig, nping, conntrack, tcpdump]
