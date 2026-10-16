@@ -1,0 +1,44 @@
+# Device roles
+
+One inventory can drive three kinds of device; the difference is the per-host
+knobs, not a separate role. Shared settings live in
+`inventory/group_vars/openwrt/vars.yml`; only differences go in
+`inventory/host_vars/<host>/main.yml`. Ready templates:
+`inventory/host_vars/example-main/` and `example-ap/`.
+
+| Setting | Main router | Bypass router | Pure AP |
+| --- | --- | --- | --- |
+| `network_mode` | `router` | `router` | `ap` |
+| `network_wan_proto` | `pppoe` | `dhcp` (or `static`) | forced `none` |
+| `network_vlans` | `192.168.x.1` | own subnets | `192.168.x.2` (same VLANs) |
+| `network_ipv6_enabled` | `true` | `false` | `false` |
+| `dhcp_enabled` | `true` | `false` | `false` |
+| `firewall_enabled` | `true` | `true` | `true` (permissive, LAN-only) |
+| Router-only extras | SQM/AdGuard | as needed | all off |
+
+- **Main router** — the internet edge: terminates the WAN, routes/NATs every
+  VLAN and is the only DHCP/DNS server.
+- **Bypass router** — routes with a non-PPPoE WAN and leaves DHCP/DNS to the main
+  router.
+- **Pure AP (`network_mode: ap`)** — an L2 access point: the former WAN port is
+  bridged into `br-lan` as the VLAN trunk (the cable to the main router),
+  `network_wan_proto` is forced to `none` and the firewall slice applies a
+  permissive LAN-only firewall. An AP MUST use DIFFERENT management IPs than the
+  main router (`192.168.x.2`). See [network.md](network.md) for the port topology.
+
+## Slice toggles
+
+Every slice has a per-host enable toggle, gating its `import_tasks` in
+`roles/openwrt/tasks/main.yml` with `when: <slice>_enabled | default(true) | bool`:
+`network_enabled`, `system_enabled`, `packages_enabled`, `wireless_enabled`,
+`dhcp_enabled`, `firewall_enabled` (core) and `adguardhome_enabled`,
+`daede_enabled`, `opennds_enabled` (services, default off). See
+[services.md](services.md).
+
+## Per-device secrets
+
+The `secrets` slice always targets `host_vars/<host>/vault.yml`, so
+auto-generated Wi-Fi keys differ per device. For seamless roaming an AP must
+carry the SAME Wi-Fi keys as the main router: copy them into the AP's own vault
+before the first run. See [wireless.md](wireless.md) and the Secrets & Local
+Files section of `../AGENTS.md`.

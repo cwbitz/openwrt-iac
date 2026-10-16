@@ -1,0 +1,45 @@
+# Network & VLANs
+
+Owned by the `network` slice (`roles/openwrt/files/network.sh`); see
+[architecture.md](architecture.md) for the convergence contract. `network` is a
+[dangerous slice](../AGENTS.md): it rebuilds the management IP.
+
+## VLAN table
+
+`network_vlans` is the per-zone store: each entry has `id` (the 802.1Q tag), an
+`ipv4` address and three flags. `enabled` gates whether the
+network/dhcp/wireless/firewall slices configure the VLAN (`lan` is always on);
+`ipv6` and `roaming` opt a VLAN into the global `network_ipv6_enabled` /
+`wifi_roaming_enabled` switches. A disabled VLAN is never configured, so it
+leaves no stale address, zone or rule behind.
+
+## WAN
+
+`network_wan_proto` is `pppoe | dhcp | static | none`:
+
+- `pppoe` — the main router; `vault_pppoe_username` / `vault_pppoe_password` are
+  then REQUIRED (the `secrets` slice asserts this for a `router`).
+- `static` — uses `network_wan_ipaddr` / `network_wan_netmask` /
+  `network_wan_gateway` / `network_wan_dns`.
+- `dhcp` — the typical bypass-router WAN.
+- `none` — no routed WAN (forced in AP mode).
+
+## IPv6
+
+`network_ipv6_enabled` (default `true`) is a single global switch: it gates the
+WAN6 DHCPv6 + prefix-delegation client, the per-VLAN `ip6assign` (only for VLANs
+whose `ipv6` flag is true) and router advertisements, and sets
+`firewall.disable_ipv6` plus the kernel sysctls. There is no separate per-WAN6
+toggle. `network_wan6_prefix_length` sets the minimum accepted PD length;
+`network_require_wan` / `network_require_ipv6` choose fail vs warn when the
+uplink does not come up.
+
+## Port topology
+
+The `preflight` slice resolves the WAN/LAN ports from `/etc/board.json` (or from
+`network_wan_device` / `network_lan_ports` when set) and rejects a Wi-Fi session,
+a single-arm router and legacy `swconfig`. In AP mode the uplink (trunk) is taken
+first and the first remaining port becomes the untagged `lan` access port; extra
+LAN ports are parked on `network_blackhole_vlan`. Packet steering is sized from
+`network_steering_ram_percent`; `network_dnsmasq_port` and
+`network_domain_suffix` feed the DHCP/DNS slice.

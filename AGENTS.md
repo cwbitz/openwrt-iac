@@ -1,6 +1,8 @@
 # AGENTS.md
 
-Guidelines for AI coding agents working in this repository.
+Guidelines for AI coding agents working in this repository (an OpenWrt-only
+Ansible project). Topic deep dives live in `docs/` — see
+[Detailed documentation](#detailed-documentation).
 
 ## Commit Policy (Mandatory)
 
@@ -50,7 +52,7 @@ One inventory can hold several devices: shared defaults in
 `inventory/group_vars/openwrt/vars.yml`, per-device differences in
 `inventory/host_vars/<host>/main.yml`, per-device secrets in
 `inventory/host_vars/<host>/vault.yml` (always per-host; there is no shared group
-vault).
+vault). See [docs/device-roles.md](docs/device-roles.md).
 
 Out of scope (managed elsewhere): the Proxmox hypervisor and its VMs
 (`proxmox-iac`), container stacks, and any non-OpenWrt device. Do NOT add
@@ -76,111 +78,7 @@ Consequences to respect when editing:
   `__CHANGED__` / `__OK__` markers; `.ansible-lint` treats
   `command-instead-of-shell` as a false positive here).
 
-## Control-node Toolchain & Version Managers (Mandatory)
-
-The pinned control-node toolchain is declared once in **`.tool-versions`** (asdf
-format; read by mise, asdf and compatible managers).
-
-- **Single source of truth**: never repeat tool versions. `mise.toml` holds only
-  mise tasks and MUST NOT have a `[tools]` section.
-- **Manager-agnostic code**: resolve tools from `PATH` (`command -v`) so mise,
-  asdf, pipx and a system install all work. `make install` is the single setup
-  entry point and installs the pins with whichever manager is present
-  (`mise install` / `asdf install`).
-- **Prerequisites**: `check-deps` (internal, called only by `install`) treats
-  `ansible-core` as fatal and `openssl` / `ansible-lint` / `yamllint` as
-  advisory; `ensure-sshpass` installs `sshpass` (passwordless `sudo apt-get`,
-  else a rootless install into `~/.local/bin`) and `ensure-keychain`
-  SHA256-verifies the pinned Keychain against `keychain.pin` and installs it into
-  `~/.local/bin`. Keep these helpers internal (not in `make help`, not in the
-  public `.PHONY`).
-- **CI**: `.github/workflows/ci.yml` installs the same `.tool-versions` with
-  `jdx/mise-action` and runs `sh -n`, the internal `make lint` and
-  `make verify-keychain-pin` against the vault-free `ci/` inventory, so local ==
-  CI tool versions. Never point CI at a real device or vault.
-
-## SSH Agent & Keychain (Mandatory)
-
-The connection probe tries a `root` SSH-agent key first, then the `root`
-password; no `-i` key path is passed, so Ansible relies on `SSH_AUTH_SOCK`.
-
-- **Default (permissions fixable)**: no agent manager is needed. Load the private
-  key into any running agent (`ssh-add`, a desktop keyring, ...); the alternative
-  is the root password.
-- **Fallback (permissions NOT fixable, e.g. WSL `/mnt/c` mode 0777)**: the pinned
-  **Keychain 3** (`keychain.pin`) is the long-running agent. `make install` wires
-  it into `~/.bashrc`; the internal `make ssh-agent-load` loads each host's
-  explicitly configured `vault_root_ssh_privkey_file` (the private-key path is
-  never derived from `vault_root_ssh_pubkey_file`).
-- Every SSH-consuming target runs through the shared
-  `scripts/run-with-ssh-agent.sh`: it prepares the agent only when a configured
-  key has permissions OpenSSH would refuse (`agent-needed` probe; `agent-ensure`
-  forces it) and retries once on a refused-key failure. The agent is started in
-  the same shell as the playbook so `SSH_AUTH_SOCK` reaches Ansible and its
-  localhost `shell` tasks.
-- Keys whose mode OpenSSH rejects are loaded via stdin (`ssh-add - < key`) by
-  `playbooks/ssh_agent_load.yml` — Keychain itself cannot bypass that check.
-- `keychain.pin` is bumped only by Renovate (version + digest together);
-  `make verify-keychain-pin` (also run in CI) confirms the digest.
-
-## Role Layout & Slices (Mandatory)
-
-One role + a small playbook set. `playbooks/openwrt.yml` imports
-`playbooks/connectivity_probe.yml` (which selects the per-host credential) and
-then applies `roles/openwrt` to `hosts: openwrt`. `tasks/main.yml` dispatches
-per-concern task files via static `import_tasks` + tags:
-
-- `preflight` (tag `always`) — rejects Wi-Fi sessions / single-arm routers /
-  legacy `swconfig`, resolves the WAN/LAN port topology into facts.
-- `secrets` (tag `always`) — provisions the per-host vault through the shared
-  `roles/helpers` role.
-- `network` / `system` / `packages` / `wireless` / `dhcp` / `firewall` /
-  `adguardhome` / `daede` / `opennds` — one slice each.
-
-Adding a slice = add one `tasks/<name>.yml` (+ optional `files/<name>.sh`) and one
-`import_tasks` line in `main.yml`.
-
-Each slice converges by **rebuilding its managed `uci` sections and committing
-only when the rendered config differs** (the scripts compare `uci export`
-hashes). An initial run is disruptive by design (it owns the device), but re-runs
-are idempotent. Original configs are backed up once to `/etc/config/<name>.orig`.
-
-## Devices & Device Roles (Mandatory conventions)
-
-- **Device role**: `network_mode` is `router` (default) or `ap`. In `ap` mode the
-  role bridges the former WAN port into `br-lan` as the VLAN trunk (the cable to
-  the main router) and forces `network_wan_proto: none` (no routed WAN); the
-  firewall slice then applies a permissive LAN-only firewall. An AP must use
-  DIFFERENT management IPs than the main router (`192.168.x.2`).
-- **Slice toggles** (per-host overridable): `network_enabled`, `system_enabled`,
-  `packages_enabled`, `wireless_enabled`, `dhcp_enabled`, `firewall_enabled`.
-  `tasks/main.yml` gates each `import_tasks` with
-  `when: <slice>_enabled | default(true) | bool`. A bypass router or AP typically
-  sets `dhcp_enabled: false` (the main router serves DHCP).
-- **WAN is parameterized**: `network_wan_proto` is `pppoe | dhcp | static | none`
-  (`network_wan_ipaddr`/`netmask`/`gateway`/`dns` for `static`). The `secrets`
-  slice only requires `vault_pppoe_*` for a `router` with a `pppoe` WAN.
-- **IPv6 is a global switch**: `network_ipv6_enabled` (default `true`) gates the
-  WAN6 DHCPv6/PD client, the per-VLAN `ip6assign` (only for VLANs whose `ipv6`
-  flag is true) and router advertisements, and sets `firewall.disable_ipv6`.
-  There is no separate per-WAN6 toggle.
-- **Wi-Fi roaming is a global switch + per-VLAN flag**: `wifi_roaming_enabled`
-  (default `true`) is the master 802.11r/k/v switch; each VLAN's
-  `network_vlans[].roaming` (default `true`) opts it in. Roaming applies only
-  when BOTH are true. 802.11k/v additionally require full `wpad-mbedtls`; only
-  802.11r is applied otherwise (with a warning).
-- **Per-device secrets**: the `secrets` slice always targets
-  `host_vars/<host>/vault.yml`, so auto-generated Wi-Fi keys differ per device.
-  For roaming an AP must carry the SAME Wi-Fi keys as the main router (copy them
-  into the AP's own vault).
-- **Services are `<service>_enabled` toggles** whose slice installs the package
-  and injects/commits its config: `adguardhome_enabled` (AGH on `:53`, per-zone
-  dnsmasq on `network_dnsmasq_port`; enable together with `dhcp_enabled`),
-  `daede_enabled` (dae/daed eBPF proxy + `luci-app-daede`; NOT an apk-feed
-  package, so it never goes through `openwrt_extra_packages`),
-  `opennds_enabled` (guest captive portal; `opennds_fas_mode: local | remote`).
-
-## Variables & Secrets (Mandatory)
+## Secrets & Local Files (Mandatory)
 
 - Operator knobs live in `inventory/group_vars/openwrt/vars.yml` (template
   `vars.yml.example`, gitignored). `roles/openwrt/defaults/main.yml` mirrors them
@@ -190,14 +88,14 @@ are idempotent. Original configs are backed up once to `/etc/config/<name>.orig`
   `roles/openwrt/vars/main.yml`. Vault keys are `vault_`-prefixed; task files
   reference only the **de-prefixed** name (e.g. `{{ pppoe_password }}`), and this
   bridge is the single place that mentions the prefix.
-- The shared `roles/helpers` role generates missing secrets with `openssl` on the
-  control node, never rotates existing values, encrypts them into the per-host
-  vault (`read_vault` / `write_vault` / `dispatch_secrets` / `generate_secrets`)
-  and loads them into the run. Generate a secret only when its consumer is
-  active: a VLAN's `vault_wifi_<vlan>_key` only when that VLAN is `enabled` (lan
-  is always on), and `vault_opennds_faskey` only when `opennds_enabled`. This
-  mirrors the runtime gating — the per-VLAN knobs (e.g. `firewall_iot_ha_dest_ip`,
-  `wifi_iot_2g_only`) also only take effect for enabled VLANs.
+- Every device keeps its secrets in its own encrypted vault at
+  `inventory/host_vars/<host>/vault.yml` (no shared group vault). The shared
+  `roles/helpers` role generates missing secrets with `openssl` on the control
+  node, never rotates existing values and loads them into the run. Generate a
+  secret only when its consumer is active: a VLAN's `vault_wifi_<vlan>_key` only
+  when that VLAN is `enabled` (lan is always on), and `vault_opennds_faskey` only
+  when `opennds_enabled` — see [docs/wireless.md](docs/wireless.md) and
+  [docs/services.md](docs/services.md).
 - Operator-set keys: `vault_root_password`, `vault_root_ssh_pubkey_file`,
   `vault_root_ssh_privkey_file`, `vault_pppoe_username`, `vault_pppoe_password`.
 - The vault password lives OUTSIDE the repo at
@@ -208,35 +106,6 @@ are idempotent. Original configs are backed up once to `/etc/config/<name>.orig`
   `VAULT_FILE=`); if you call `ansible-vault` directly, make sure a globally
   exported `ANSIBLE_VAULT_PASSWORD_FILE` from another project does not override
   this project's `ansible.cfg` (env vars win).
-- **Package vs service toggles (MANDATORY)**: `openwrt_extra_packages` is ONLY
-  for packages installed via `apk` and used verbatim; it installs them and does
-  **NOT** configure them. Every package installed by any other means (e.g. an
-  upstream installer script, like daede) or that needs automated configuration
-  after an `apk` install MUST be defined as a service with a `<service>_enabled`
-  toggle whose matching slice installs it and, when it has managed
-  configuration, injects/commits that config. Never put those packages in
-  `openwrt_extra_packages`.
-- **No package-variant assumptions**: which `dnsmasq`/`wpad` variant the image
-  ships is the operator's ImageBuilder/ASU choice and is NOT preset here. The
-  role probes capabilities where it uses them (e.g. `wireless.sh` checks for
-  `wpad-mbedtls` before enabling 802.11k/v) and degrades with an explicit warning
-  instead of hard-failing.
-- `system_manage_dropbear`, `system_password_auth` and `vault_root_ssh_pubkey_file`
-  control dropbear hardening + root key installation. The qemu guest agent is
-  auto-detected and installed/started only when the device is a VM (internal, not
-  a user knob). The dropbear restart is a deferred end-of-play handler (detached)
-  so it can never kill the connection of a running task.
-
-## Firmware Bootstrap (image vs Ansible)
-
-The image must only (1) bring up a management IP/interface on first boot, (2)
-ship the packages the operator chose (dnsmasq/wpad variants are an
-ImageBuilder/ASU decision; the role probes capabilities), and (3) ship LuCI. The
-management credential is user-provided (`vault_root_password` /
-`vault_root_ssh_pubkey_file`), not baked. Everything else is owned by this role
-and exposed as variables, and the baked values are static and survive
-`sysupgrade` with "keep configuration". Do NOT add per-device service
-configuration back into the image.
 
 ## Dangerous Slices (Explicit Approval Required) — MANDATORY
 
@@ -292,3 +161,24 @@ Shared by the `*-iac` repos; keep this chain statically resolvable so
   Keychain agent (probe-gated by `agent-needed`) and the per-host private keys
   only when a key's permissions would be refused, then applies
   `playbooks/openwrt.yml` (whose probe selects the per-host credential).
+
+## Detailed documentation
+
+Topic guides under `docs/`; the mandatory rules above win on conflict.
+
+- [docs/architecture.md](docs/architecture.md) — role layout, slices, tags and the
+  convergence contract.
+- [docs/control-node.md](docs/control-node.md) — pinned toolchain, version
+  managers, prerequisites and the SSH-agent/Keychain fallback.
+- [docs/device-roles.md](docs/device-roles.md) — main router / bypass router /
+  pure AP, slice toggles and per-device secrets.
+- [docs/network.md](docs/network.md) — VLANs, WAN types (PPPoE/DHCP/static/none),
+  the IPv6 switch and port topology.
+- [docs/wireless.md](docs/wireless.md) — radios, SSIDs, fast roaming and the
+  Wi-Fi keys.
+- [docs/firewall.md](docs/firewall.md) — zones, forwarding matrix and the
+  per-zone rule blocks.
+- [docs/services.md](docs/services.md) — AdGuard Home, daede and openNDS; the
+  package-vs-service toggle rule.
+- [docs/firmware.md](docs/firmware.md) — what the image bakes vs what Ansible
+  owns.

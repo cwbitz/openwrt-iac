@@ -1,0 +1,48 @@
+# Control node: toolchain & SSH agent
+
+## Toolchain & version managers (Mandatory)
+
+The pinned control-node toolchain is declared once in **`.tool-versions`** (asdf
+format; read by mise, asdf and compatible managers).
+
+- **Single source of truth**: never repeat tool versions. `mise.toml` holds only
+  mise tasks and MUST NOT have a `[tools]` section.
+- **Manager-agnostic code**: resolve tools from `PATH` (`command -v`) so mise,
+  asdf, pipx and a system install all work. `make install` is the single setup
+  entry point and installs the pins with whichever manager is present
+  (`mise install` / `asdf install`).
+- **Prerequisites**: `check-deps` (internal, called only by `install`) treats
+  `ansible-core` as fatal and `openssl` / `ansible-lint` / `yamllint` as
+  advisory; `ensure-sshpass` installs `sshpass` (passwordless `sudo apt-get`,
+  else a rootless install into `~/.local/bin`) and `ensure-keychain`
+  SHA256-verifies the pinned Keychain against `keychain.pin` and installs it into
+  `~/.local/bin`. Keep these helpers internal (not in `make help`, not in the
+  public `.PHONY`).
+- **CI**: `.github/workflows/ci.yml` installs the same `.tool-versions` with
+  `jdx/mise-action` and runs `sh -n`, the internal `make lint` and
+  `make verify-keychain-pin` against the vault-free `ci/` inventory, so local ==
+  CI tool versions. Never point CI at a real device or vault.
+
+## SSH agent & Keychain (Mandatory)
+
+The connection probe tries a `root` SSH-agent key first, then the `root`
+password; no `-i` key path is passed, so Ansible relies on `SSH_AUTH_SOCK`.
+
+- **Default (permissions fixable)**: no agent manager is needed. Load the private
+  key into any running agent (`ssh-add`, a desktop keyring, ...); the alternative
+  is the root password.
+- **Fallback (permissions NOT fixable, e.g. WSL `/mnt/c` mode 0777)**: the pinned
+  **Keychain 3** (`keychain.pin`) is the long-running agent. `make install` wires
+  it into `~/.bashrc`; the internal `make ssh-agent-load` loads each host's
+  explicitly configured `vault_root_ssh_privkey_file` (the private-key path is
+  never derived from `vault_root_ssh_pubkey_file`).
+- Every SSH-consuming target runs through the shared
+  `scripts/run-with-ssh-agent.sh`: it prepares the agent only when a configured
+  key has permissions OpenSSH would refuse (`agent-needed` probe; `agent-ensure`
+  forces it) and retries once on a refused-key failure. The agent is started in
+  the same shell as the playbook so `SSH_AUTH_SOCK` reaches Ansible and its
+  localhost `shell` tasks.
+- Keys whose mode OpenSSH rejects are loaded via stdin (`ssh-add - < key`) by
+  `playbooks/ssh_agent_load.yml` — Keychain itself cannot bypass that check.
+- `keychain.pin` is bumped only by Renovate (version + digest together);
+  `make verify-keychain-pin` (also run in CI) confirms the digest.

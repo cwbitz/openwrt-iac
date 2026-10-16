@@ -2,8 +2,8 @@
 # daede slice: install the dae/daed eBPF proxy + LuCI app with the upstream
 # one-liner. The stack is not an apk feed package, so it has its own
 # <service>_enabled toggle instead of living in openwrt_extra_packages
-# (see AGENTS.md). The script is idempotent (skips when the core is present)
-# and prints __CHANGED__ / __OK__.
+# (see docs/services.md). The script is idempotent (skips when the core is
+# present) and prints __CHANGED__ / __OK__.
 
 - name: Install daede (dae/daed + LuCI app) via the upstream installer
   ansible.builtin.script: daede.sh

@@ -1,7 +1,7 @@
 #!/bin/sh
 # daede (dae/daed eBPF proxy + luci-app-daede) slice. The stack is NOT served by
 # the apk feeds, so it is installed with the upstream one-liner instead of
-# openwrt_extra_packages (see AGENTS.md):
+# openwrt_extra_packages (see docs/services.md):
 #   wget -O - <install_url> | ash
 # The installer resolves the arch-specific packages, downloads them locally and
 # verifies their checksums. Idempotent: skipped once the requested core binary
