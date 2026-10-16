@@ -1,9 +1,17 @@
-# openwrt-iac
+<div align="center">
+
+# OpenWrt IaC
 
 Infrastructure-as-Code for one or more OpenWrt devices (a main router, a bypass
 router and/or a pure AP) managed from a single inventory. Ansible converges each
 device to declarative config; stock OpenWrt ships no Python, so the role talks to
 the device with `ansible.builtin.script` / `ansible.builtin.raw` only.
+
+One inventory, every OpenWrt device converged
+
+[![License](https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square)](LICENSE)
+
+</div>
 
 ## What it configures
 
@@ -75,7 +83,8 @@ choose your own values.
 
 One inventory can manage a main router, a bypass router and pure APs. Shared
 settings live in `inventory/group_vars/openwrt/vars.yml`; only per-device
-differences go in `inventory/host_vars/<host>/main.yml`:
+differences go in `inventory/host_vars/<host>/main.yml` (see
+[docs/device-roles.md](docs/device-roles.md)):
 
 | Setting | Main router | Bypass router | Pure AP |
 | --- | --- | --- | --- |
@@ -87,10 +96,9 @@ differences go in `inventory/host_vars/<host>/main.yml`:
 | `firewall_enabled` | `true` | `true` | `true` (permissive, LAN-only) |
 | Router-only extras | SQM/AdGuard | as needed | all off |
 
-Every slice has an enable toggle (`network_enabled`, `system_enabled`,
-`packages_enabled`, `wireless_enabled`, `dhcp_enabled`, `firewall_enabled`,
-`adguardhome_enabled`, `daede_enabled`, `opennds_enabled`) overridable per host.
-Ready templates: `inventory/host_vars/example-main/` and `example-ap/`.
+Every slice has an enable toggle, overridable per host (see
+[docs/device-roles.md](docs/device-roles.md)). Ready templates:
+`inventory/host_vars/example-main/` and `example-ap/`.
 
 For seamless roaming an AP must carry the **same** Wi-Fi keys as the main router:
 copy them into the AP's own vault before the first run (auto-generated keys are
@@ -102,45 +110,30 @@ Every device keeps its secrets in its own encrypted vault
 (`host_vars/<host>/vault.yml`); there is no shared group vault. Keys are
 `vault_`-prefixed, and the role exposes de-prefixed names to task files through
 the single bridge in `roles/openwrt/vars/main.yml`. The shared `roles/helpers`
-role generates missing secrets with `openssl` on the control node, merges them
-into the encrypted vault and loads them into the run; existing values are never
-rotated. A secret is generated only when its consumer is active: a VLAN's Wi-Fi
-key only when that VLAN is enabled, and `vault_opennds_faskey` only when openNDS
-is enabled.
-
-The vault password lives outside the repo at
+role generates missing secrets with `openssl` on the control node and never
+rotates existing values. The vault password lives outside the repo at
 `~/.config/projects/openwrt-iac/ansible_vault_password` (created by
-`make vault-init`).
+`make vault-init`). See `AGENTS.md` for the full contract.
 
 ## SSH access
 
 The connection probe tries a `root` SSH-agent key first, then the `root` password
 (`vault_root_password`); `hosts.yml` never sets a connection user. In the normal
 case no agent manager is required — load your key with `ssh-add`, or just use the
-root password.
-
-When the private key's permissions cannot be fixed (e.g. the WSL `/mnt/c` mount,
-mode 0777), `make install` wires the pinned **Keychain 3** into your shell as a
-long-running agent, and `make ssh-agent-load` loads each host's configured
-`vault_root_ssh_privkey_file` (set explicitly; never derived from the public key).
-Every SSH-consuming target runs through `scripts/run-with-ssh-agent.sh`, which
-prepares the agent only when it is needed and retries once on a refused key.
+root password. When the private key's permissions cannot be fixed (e.g. the WSL
+`/mnt/c` mount, mode 0777), `make install` wires the pinned **Keychain 3** in and
+`make ssh-agent-load` loads each host's configured `vault_root_ssh_privkey_file`.
+See [docs/control-node.md](docs/control-node.md).
 
 ## Firmware vs Ansible
 
-Bake into the image only what is needed to reach and authenticate the device:
-
-1. **A management IP/interface that is up on first boot** (a static address on
-   `lan`).
-2. **The packages the operator chose** (e.g. `luci`, a `dnsmasq`/`wpad` variant).
-3. **LuCI** (assumed present; add `luci` to `openwrt_extra_packages` if not).
-
-The management credential is not baked: `vault_root_password` (set once via
-LuCI/console) and/or `vault_root_ssh_pubkey_file` are installed by the `system`
-slice. Everything else — PPPoE, VLANs, hostname/timezone, IPv6, firewall,
-wireless, DHCP/DNS, AdGuard Home, daede, openNDS and extra packages — is owned by
-this role. Baked values are static and survive `sysupgrade` with "keep
-configuration"; ASU/`owut` upgrades preserve `/etc/config` and the overlay.
+Bake into the image only a first-boot management IP/interface, the packages the
+operator chose and LuCI. The management credential is not baked:
+`vault_root_password` (set once via LuCI/console) and/or
+`vault_root_ssh_pubkey_file` are installed by the `system` slice. Everything else
+— PPPoE, VLANs, hostname/timezone, IPv6, firewall, wireless, DHCP/DNS, AdGuard
+Home, daede, openNDS and extra packages — is owned by this role. See
+[docs/firmware.md](docs/firmware.md).
 
 ## Validation & Make targets
 
@@ -171,6 +164,7 @@ never touch a real device.
 ├── ansible.cfg / .ansible-lint / .yamllint / requirements.yml
 ├── .github/workflows/{ci,release-please}.yml   # lint on a vault-free inventory; releases
 ├── ci/                                         # CI-only config (no vault, no device)
+├── docs/                                       # topic guides (indexed from AGENTS.md)
 ├── inventory/
 │   ├── hosts.yml.example                       # device(s) (real hosts.yml is gitignored)
 │   ├── group_vars/openwrt/vars.yml.example     # shared operator knobs
