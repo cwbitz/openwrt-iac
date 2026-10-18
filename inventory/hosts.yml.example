@@ -9,16 +9,14 @@
 # The connection user is NOT set here: OpenWrt is reached as root, either with
 # the password in the vault (vault_root_password) or an SSH key in the running
 # ssh-agent; the probe selects the credential per host.
-all:
-  children:
-    openwrt:
-      hosts:
-        # Main router: owns the internet uplink and serves DHCP/DNS.
-        openwrt-main:
-          ansible_host: CHANGE_ME_HOST_IP
-        # Bypass router: DHCP/static uplink behind the main router.
-        openwrt-side:
-          ansible_host: CHANGE_ME_HOST_IP
-        # Pure AP: bridged access point extending the main router's VLANs.
-        openwrt-ap:
-          ansible_host: CHANGE_ME_HOST_IP
+openwrt:
+  hosts:
+    # `make host-init HOST=<name> HOST_IP=<addr>` adds the entry; with no
+    # arguments it scaffolds the default device `openwrt-main` with a placeholder
+    # address. Example entries:
+    #   openwrt-main:            # main router (PPPoE WAN, DHCP/DNS)
+    #     ansible_host: 203.0.113.10
+    #   openwrt-side:            # bypass router behind the main router
+    #     ansible_host: 203.0.113.11
+    #   openwrt-ap:              # pure AP (uplink bridged into br-lan, no WAN)
+    #     ansible_host: 203.0.113.12
