@@ -11,3 +11,8 @@
 # vault_root_ssh_privkey_file: ""
 # vault_pppoe_username: ""
 # vault_pppoe_password: ""
+
+# openNDS captive portal (used only while opennds_enabled is set on the device):
+# the operator-set voucher/account lists the role feeds to openNDS; empty = none.
+# vault_opennds_accounts: []
+# vault_opennds_vouchers: []

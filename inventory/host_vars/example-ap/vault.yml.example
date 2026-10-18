@@ -20,3 +20,7 @@ vault_root_ssh_privkey_file: ""
 # vault_wifi_kid_key: ""
 # vault_wifi_guest_key: ""
 # vault_wifi_iot_key: ""
+
+# --- openNDS captive portal (used only while opennds_enabled is set) ----------
+# vault_opennds_accounts: []
+# vault_opennds_vouchers: []
