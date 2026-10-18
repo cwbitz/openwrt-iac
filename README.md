@@ -142,7 +142,7 @@ Home, daede, openNDS and extra packages — is owned by this role. See
 | Target | Purpose |
 | --- | --- |
 | `make install` | Install the pinned toolchain, prerequisites and collections |
-| `make deploy` | Configure the device(s); `ANS_LIMIT=<host>`, `ANS_EXTRA=<vars>`, `HOST_KEY=1` |
+| `make deploy` | Configure the device(s); `ANS_LIMIT=<host>`, `ANS_EXTRA=<vars>`, `REFRESH=1` |
 | `make dry-run` | `--check --diff` preview (coarse: `raw`/`script` tasks are skipped) |
 | `make vault-init` | Generate the vault password (idempotent) |
 | `make vault-edit` / `make vault-view` | Edit / view a per-host vault (`HOST=` or `VAULT_FILE=`) |

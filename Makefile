@@ -41,11 +41,11 @@ HOST_IP ?=
 # environment variable win over the file default silently.
 $(foreach v,HOST HOST_IP,$(if $(filter environment,$(origin $(v))),$(warning $(v) is inherited from the environment; pass $(v)=... explicitly if unintended)))
 
-# Refresh SSH host keys before connecting (HOST_KEY=1). Useful after a device
+# Refresh SSH host keys before connecting (REFRESH=1). Useful after a device
 # is rebuilt: its new host key would otherwise fail the "host key changed"
 # check. hostkey-init scans every inventory host and (re)writes its key into
 # the control node's known_hosts. dry-run/deploy call it when set.
-HOST_KEY ?=
+REFRESH ?=
 # known_hosts file to write (control node). Defaults to OpenSSH's user file.
 KNOWN_HOSTS ?= $(HOME)/.ssh/known_hosts
 
@@ -131,7 +131,7 @@ endef
 # Internal helpers (not listed in `make help`; not part of the public interface).
 .PHONY: ensure-sshpass ensure-keychain keychain-fetch verify-keychain-pin \
         ensure-ansible-collections agent-needed agent-fallback agent-ensure \
-        agent-check ssh-agent-load agent-setup lint hostkey-init
+        agent-check ssh-agent-load agent-setup lint
 
 help: ## Show this help
 	@printf '\nUsage: make <target> [VAR=value ...]\n\n'
@@ -427,10 +427,11 @@ lint: vault-init
 		echo "WARN: yamllint not installed, skipped"; \
 	fi
 
-# (internal) Scan every inventory host and (re)write its SSH host key into the
-# control node's known_hosts (removing any stale entry first). Invoked by
-# dry-run/deploy when HOST_KEY=1, and usable standalone.
-hostkey-init: vault-init
+# Refresh every managed host's SSH host key in the control node's known_hosts
+# (removing any stale entry first). Also run automatically when REFRESH=1 is set
+# on dry-run / deploy.
+.PHONY: hostkey-init
+hostkey-init: vault-init ## Refresh every managed host's SSH host key in known_hosts
 	@set -e; \
 	nh="$(KNOWN_HOSTS)"; mkdir -p "$$(dirname "$$nh")"; tmp=$$(mktemp); \
 	$(ANS_PLAY) -i $(INV) playbooks/host_keys.yml -e host_keys_out="$$tmp" >/dev/null; \
@@ -449,9 +450,9 @@ hostkey-init: vault-init
 # --check only previews tasks that support check mode. This role is
 # raw/script-based (no Python on the target), so those tasks are reported as
 # skipped and the preview is coarse — use it for a sanity check, not a diff.
-dry-run: vault-init agent-fallback ## Dry-run (--check --diff; raw/script tasks are skipped; ANS_EXTRA=<extra -e vars>; HOST_KEY=1 refreshes host keys first)
+dry-run: vault-init agent-fallback ## Dry-run (--check --diff; raw/script tasks are skipped; ANS_EXTRA=<extra -e vars>; REFRESH=1 refreshes host keys first)
 	@test -f $(INV) || { echo "ERROR: $(INV) missing — copy inventory/hosts.yml.example to inventory/hosts.yml first."; exit 1; }
-	@if [ -n "$(HOST_KEY)" ]; then $(MAKE) --no-print-directory hostkey-init; fi
+	@if [ -n "$(REFRESH)" ]; then $(MAKE) --no-print-directory hostkey-init; fi
 	@echo "WARNING: raw/script tasks do not support check mode and are reported as skipped;" >&2
 	@echo "         this is a coarse preview, not a true diff." >&2
 	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/openwrt.yml $(ANS_LIMIT_ARG) $(ANS_EXTRA) --check --diff
@@ -459,9 +460,9 @@ dry-run: vault-init agent-fallback ## Dry-run (--check --diff; raw/script tasks 
 # Keychain is a fallback: the shared agent-fallback starts the agent only when a
 # configured private key has permissions OpenSSH would refuse (root password auth
 # needs no agent), and the runner retries once on a refused-key failure.
-deploy: install vault-init agent-fallback ## Configure the OpenWrt device(s); ANS_LIMIT=<host> to target one; ANS_EXTRA=<extra -e vars>; HOST_KEY=1 refreshes host keys first
+deploy: install vault-init agent-fallback ## Configure the OpenWrt device(s); ANS_LIMIT=<host> to target one; ANS_EXTRA=<extra -e vars>; REFRESH=1 refreshes host keys first
 	@test -f $(INV) || { echo "ERROR: $(INV) missing — copy inventory/hosts.yml.example to inventory/hosts.yml first."; exit 1; }
-	@if [ -n "$(HOST_KEY)" ]; then $(MAKE) --no-print-directory hostkey-init; fi
+	@if [ -n "$(REFRESH)" ]; then $(MAKE) --no-print-directory hostkey-init; fi
 	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/openwrt.yml $(ANS_LIMIT_ARG) $(ANS_EXTRA)
 
 ## Operations
