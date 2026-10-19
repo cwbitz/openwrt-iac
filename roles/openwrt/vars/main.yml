@@ -37,11 +37,11 @@ opennds_vouchers: "{{ vault_opennds_vouchers | default([], true) }}"
 # ==============================================================================
 
 # --- Internal path bases ------------------------------------------------------
-# Derived from playbook_dir (no '..' segments).
-project_ansible_dir: "{{ playbook_dir | dirname }}"
 # Per-host vault, the single secret store for every device (auto-generated and
-# operator-set values alike).
-host_vault_file: "{{ project_ansible_dir }}/inventory/host_vars/{{ inventory_hostname }}/vault.yml"
+# operator-set values alike). `inventory_dir` is the directory of the active
+# inventory (inventory/), the same base the shared helpers role uses — no
+# playbook-relative arithmetic.
+vault_file: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/vault.yml"
 # Where the role deploys the bundled maintenance scripts.
 openwrt_script_dir: /etc/scripts
 
