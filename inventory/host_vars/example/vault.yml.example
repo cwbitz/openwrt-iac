@@ -1,0 +1,49 @@
+# ==============================================================================
+# Per-host secrets schema (inventory/host_vars/example/vault.yml.example)
+# ==============================================================================
+# `make host-init HOST=<host>` copies this schema into
+# inventory/host_vars/<host>/vault.yml and encrypts it; edit it with
+# `make vault-edit`. The real vault.yml is gitignored and NEVER committed (even
+# encrypted); the vault password file that decrypts it is created by
+# `make vault-init` (path set in ansible.cfg).
+#
+# Every key is `vault_`-prefixed; the role exposes de-prefixed names to its task
+# files. Wi-Fi keys (and vault_opennds_faskey when openNDS is enabled) are
+# generated into this file on the first run when left empty.
+# ==============================================================================
+
+# --- Operator-set values -----------------------------------------------------
+# Root password for the connection probe (empty when an SSH key is used).
+vault_root_password: ""
+# Root SSH public key FILE on the control node; its contents are installed into
+# /etc/dropbear/authorized_keys (required before password auth is disabled).
+vault_root_ssh_pubkey_file: ""
+# Control-node root SSH private key loaded into the agent (ssh-agent-load).
+vault_root_ssh_privkey_file: ""
+
+# --- WAN (network_wan_proto: pppoe) -------------------------------------------
+# REQUIRED for the main router; the role fails fast when one is missing.
+vault_pppoe_username: ""
+vault_pppoe_password: ""
+
+# --- Roaming ----------------------------------------------------------------
+# An AP must carry the SAME Wi-Fi keys as the main router: copy them here before
+# the first run, otherwise each device generates its own and clients cannot roam.
+#   vault_wifi_lan_key: ""
+#   vault_wifi_kid_key: ""
+#   vault_wifi_guest_key: ""
+#   vault_wifi_iot_key: ""
+
+# --- openNDS captive portal (used only while opennds_enabled) ----------------
+# The operator-set voucher/account lists the role feeds to openNDS; empty = none.
+#   vault_opennds_accounts: []
+#   vault_opennds_vouchers: []
+
+# ==============================================================================
+# Secrets written by the role (fill-if-empty; never rotated)
+# ==============================================================================
+#   vault_wifi_<vlan>_key        per-VLAN WPA3 passphrase, generated when that
+#                                VLAN is enabled
+#   vault_opennds_faskey         local FAS pre-shared key, generated when
+#                                opennds_enabled
+# ==============================================================================

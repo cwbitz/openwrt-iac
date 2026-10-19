@@ -1,10 +1,10 @@
 # Device roles
 
 One inventory can drive three kinds of device; the difference is the per-host
-knobs, not a separate role. Shared settings live in
-`inventory/group_vars/openwrt/vars.yml`; only differences go in
-`inventory/host_vars/<host>/main.yml`. Ready templates:
-`inventory/host_vars/example-main/` and `example-ap/`.
+knobs, not a separate role. Every device keeps its complete
+knob set in `inventory/host_vars/<host>/main.yml`; the three roles below differ
+only in the values shown. Ready template: `inventory/host_vars/example/`
+(`make host-init` copies it).
 
 | Setting | Main router | Bypass router | Pure AP |
 | --- | --- | --- | --- |

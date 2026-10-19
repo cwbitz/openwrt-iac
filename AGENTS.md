@@ -48,9 +48,8 @@ opt-in services (AdGuard Home, daede, openNDS). The repo root IS the Ansible
 project root (there is no nested `ansible/` directory); paths here are relative
 to the repo root.
 
-One inventory can hold several devices: shared defaults in
-`inventory/group_vars/openwrt/vars.yml`, per-device differences in
-`inventory/host_vars/<host>/main.yml`, per-device secrets in
+One inventory can hold several devices: each keeps its complete knob set in
+`inventory/host_vars/<host>/main.yml`, and its own secrets in
 `inventory/host_vars/<host>/vault.yml` (always per-host; there is no shared group
 vault). See [docs/device-roles.md](docs/device-roles.md).
 
@@ -80,9 +79,10 @@ Consequences to respect when editing:
 
 ## Secrets & Local Files (Mandatory)
 
-- Operator knobs live in `inventory/group_vars/openwrt/vars.yml` (template
-  `vars.yml.example`, gitignored). `roles/openwrt/defaults/main.yml` mirrors them
-  as fallbacks so the role still runs when a knob is absent.
+- Operator knobs live in `inventory/host_vars/<host>/main.yml` (template
+  `inventory/host_vars/example/main.yml`; every device keeps the FULL set, so a
+  host file is self-describing). `roles/openwrt/defaults/main.yml` mirrors the
+  template as fallbacks so the role still runs when a knob is absent.
 - Secret bridge variables and role-internal constants (path bases, the derived
   VLAN set, `wifi_encryption`, `adguardhome_schema_version`) live in
   `roles/openwrt/vars/main.yml`. Vault keys are `vault_`-prefixed; task files

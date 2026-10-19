@@ -1,7 +1,7 @@
 ---
 # OpenWrt role fallback values for operator knobs. The operator entry point is
-# inventory/group_vars/openwrt/vars.yml (template vars.yml.example); the values
-# below mirror that template so the role still runs when a knob is absent.
+# inventory/host_vars/<host>/main.yml (template host_vars/example/main.yml); the
+# values below mirror that template so the role still runs when a knob is absent.
 # Role-internal constants live in roles/openwrt/vars/main.yml.
 
 # --- Slice toggles (per-host overridable) -------------------------------------

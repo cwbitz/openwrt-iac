@@ -1,0 +1,162 @@
+---
+# ==============================================================================
+# Per-host configuration template (inventory/host_vars/example/main.yml)
+# ==============================================================================
+# ONE example for every device role: copy this directory to
+# inventory/host_vars/<host>/ (the name MUST match the inventory host) and edit
+# it. `make host-init HOST=<host>` does exactly that. Real host directories are
+# gitignored; only this example is committed.
+#
+# Every knob the project declares is listed here with its project default, so a
+# scaffolded device starts from the documented baseline and nothing is implicit.
+# `scripts/audit_example_knobs.py` enforces that (run by `make lint`).
+#
+# Device roles differ only in the values below — see docs/device-roles.md:
+#   main router   network_mode: router, network_wan_proto: pppoe, dhcp_enabled: true
+#   bypass router network_mode: router, network_wan_proto: dhcp,   dhcp_enabled: false
+#   pure AP       network_mode: ap,     network_wan_proto: none,   dhcp_enabled: false
+# Secrets (PPPoE credentials, Wi-Fi keys, root key/password) live in the encrypted
+# vault.yml next to this file; see vault.yml.example.
+
+# --- System ------------------------------------------------------------------
+hostname: OpenWrt
+timezone: Asia/Shanghai
+timezone_code: CST-8
+ntp_servers:
+  - ntp.aliyun.com
+  - time1.cloud.tencent.com
+luci_mediaurlbase: /luci-static/bootstrap-dark
+# Manage dropbear (SSH) config; false leaves the stock config untouched (a
+# dropbear restart can drop the session you are using).
+system_manage_dropbear: true
+# Keep SSH password auth (true) or disable it once a root key is installed
+# (false). Set true if you only have the root password.
+system_password_auth: false
+
+# --- Slice toggles ------------------------------------------------------------
+# Each slice is gated on its own switch; a bypass router/AP turns off what the
+# main router already provides.
+network_enabled: true
+system_enabled: true
+packages_enabled: true
+wireless_enabled: true
+dhcp_enabled: true
+firewall_enabled: true
+
+# --- Network ------------------------------------------------------------------
+# router (routes/NATs, terminates the WAN) | ap (pure L2 access point).
+network_mode: router
+# VLAN table. `enabled` gates whether the slices configure the VLAN (lan is
+# always on); `ipv6` / `roaming` opt the VLAN into the global switches below.
+network_vlans:
+  lan: { id: 10, ipv4: 192.168.10.1, enabled: true, ipv6: true, roaming: true }
+  kid: { id: 20, ipv4: 192.168.20.1, enabled: false, ipv6: true, roaming: true }
+  guest: { id: 30, ipv4: 192.168.30.1, enabled: false, ipv6: true, roaming: true }
+  prod: { id: 40, ipv4: 192.168.40.1, enabled: false, ipv6: true, roaming: true }
+  dev: { id: 50, ipv4: 192.168.50.1, enabled: false, ipv6: true, roaming: true }
+  iot: { id: 60, ipv4: 192.168.60.1, enabled: false, ipv6: true, roaming: true }
+network_netmask: 255.255.255.0
+network_blackhole_vlan: 666
+network_wan6_prefix_length: 62
+network_steering_ram_percent: 1
+network_dnsmasq_port: 54
+network_domain_suffix: internal
+# Empty = auto-detect from /etc/board.json (pin them for boards whose board.json
+# differs from the cabling). For an AP, `network_lan_ports` is uplink first.
+network_wan_device: ""
+network_lan_ports: ""
+# WAN uplink: pppoe (main router) | dhcp | static | none (AP / leaf).
+network_wan_proto: pppoe
+# Static-WAN parameters (network_wan_proto: static only).
+network_wan_ipaddr: ""
+network_wan_netmask: 255.255.255.0
+network_wan_gateway: ""
+network_wan_dns: []
+# Global IPv6 (WAN6 prefix delegation + per-VLAN /64 + RA + kernel sysctl).
+network_ipv6_enabled: true
+# Fail the slice when the uplink / the IPv6 prefix does not come up (false = warn).
+network_require_wan: true
+network_require_ipv6: true
+
+# --- Wireless -----------------------------------------------------------------
+wifi_country: CN
+# SSIDs are <basename><index> (lan=0, kid=2, ...).
+wifi_ssid_basename: MyWifi
+wifi_iot_2g_only: true
+wifi_txpower_2g: 16
+wifi_txpower_5g: 19
+wifi_txpower_6g: 20
+# Global 802.11r/k/v switch; a VLAN also needs its own `roaming` flag.
+wifi_roaming_enabled: true
+
+# --- SQM ----------------------------------------------------------------------
+sqm_enabled: true
+# Three speed tests per direction; the minimum is the shaping baseline. Leave a
+# list empty to skip SQM configuration.
+sqm_speedtest_download_mbps: []
+sqm_speedtest_upload_mbps: []
+sqm_shaping_factor: 0.95
+sqm_link_type: ftth
+sqm_isp_vlan: single
+sqm_overhead_override: ""
+
+# --- Packages -----------------------------------------------------------------
+openwrt_package_mirror: https://mirrors.ustc.edu.cn/openwrt
+# Extra packages installed verbatim and never configured by this role.
+openwrt_extra_packages: []
+install_attendedsysupgrade: true
+
+# --- AdGuard Home (adguardhome_enabled) ---------------------------------------
+adguardhome_enabled: false
+adguardhome_http_port: 8080
+adguardhome_language: zh-cn
+adguardhome_upstream_dns:
+  - 223.5.5.5
+  - 119.29.29.29
+adguardhome_bootstrap_dns:
+  - 223.5.5.5
+adguardhome_user_rules: []
+
+# --- daede (daede_enabled) ----------------------------------------------------
+# Not an apk feed package: its own slice installs it from the upstream one-liner.
+daede_enabled: false
+daede_core: daed
+daede_install_url: https://raw.githubusercontent.com/kenzok8/openwrt-daede/refs/heads/main/scripts/install.sh
+daede_reinstall: false
+
+# --- openNDS captive portal (opennds_enabled) ---------------------------------
+opennds_enabled: false
+opennds_interface: guest
+opennds_gateway_name: Guest WiFi
+opennds_gateway_fqdn: status.client
+opennds_fas_mode: local
+opennds_fas_secure_enabled: 2
+opennds_fas_host: ""
+opennds_fas_port: 2080
+opennds_fas_path: /fas-aes.php
+opennds_walled_garden_fqdn: []
+opennds_walled_garden_ports: []
+# Empty = unlimited / openNDS default.
+opennds_session_timeout: ""
+opennds_uploadrate: ""
+opennds_downloadrate: ""
+opennds_uploadquota: ""
+opennds_downloadquota: ""
+opennds_fup_upload_throttle_rate: ""
+opennds_fup_download_throttle_rate: ""
+
+# --- Firewall -----------------------------------------------------------------
+# [DERIVED — leave commented] Destination of the IOT -> LAN Home-Assistant allow
+# rule; defaults to the .252 host of the LAN subnet while the iot VLAN is enabled.
+# firewall_iot_ha_dest_ip: 192.168.10.252
+
+# --- Monitoring (prometheus-node-exporter-lua) --------------------------------
+monitoring_enabled: true
+monitoring_listen_interface: "lan"
+monitoring_collectors:
+  - netstat
+  - filesystem
+  - openwrt
+# Forward logd to the central syslog receiver; empty = no forwarding.
+monitoring_syslog_target: ""
+monitoring_syslog_proto: "udp"

@@ -29,7 +29,6 @@ VAULT_PASSWORD_HINT := ERROR: Ansible Vault cannot decrypt this file - the passw
 # host-init). Optional for the vault targets when the inventory holds exactly
 # one device.
 HOST ?=
-ROLE ?= main
 
 # Management address written into the inventory entry by host-init. Empty writes
 # the CHANGE_ME_HOST_IP placeholder, which the deploy preflight rejects until it
@@ -254,27 +253,22 @@ agent-setup: ensure-keychain
 	} >> "$$rc"; \
 	echo "agent-setup: appended Keychain block to $$rc (run: source $$rc)"
 
-host-init: vault-init ## Scaffold host_vars/<HOST> + the inventory entry (HOST default openwrt-main, ROLE default main, HOST_IP default CHANGE_ME_HOST_IP)
+host-init: vault-init ## Scaffold host_vars/<HOST> + the inventory entry (HOST default openwrt-main, HOST_IP default CHANGE_ME_HOST_IP)
 	@host="$(HOST)"; host="$${host:-openwrt-main}"; ip="$(HOST_IP)"; ip="$${ip:-CHANGE_ME_HOST_IP}"; \
 	set -e; \
-	case "$(ROLE)" in \
-		main)   tpl=example-main ;; \
-		ap)     tpl=example-ap ;; \
-		*) echo "ERROR: ROLE must be main or ap (got '$(ROLE)')"; exit 1 ;; \
-	esac; \
 	[ -e "$(INV)" ] || { python3 $(CURDIR)/scripts/render_clean_template.py inventory/hosts.yml.example "$(INV)"; echo "host-init: created $(INV) from example (comments stripped)"; }; \
 	dir="inventory/host_vars/$$host"; \
 	mkdir -p "$$dir"; \
 	if [ -e "$$dir/main.yml" ]; then \
 		echo "host-init: $$dir/main.yml exists, kept"; \
 	else \
-		python3 $(CURDIR)/scripts/render_clean_template.py "inventory/host_vars/$$tpl/main.yml" "$$dir/main.yml"; \
-		echo "host-init: wrote $$dir/main.yml (from $$tpl, comment-free)"; \
+		python3 $(CURDIR)/scripts/render_clean_template.py inventory/host_vars/example/main.yml "$$dir/main.yml"; \
+		echo "host-init: wrote $$dir/main.yml (from example, comment-free)"; \
 	fi; \
 	if [ -e "$$dir/vault.yml" ]; then \
 		echo "host-init: $$dir/vault.yml exists, kept"; \
 	else \
-		python3 $(CURDIR)/scripts/render_clean_template.py inventory/host_vars/example-main/vault.yml.example "$$dir/vault.yml"; \
+		python3 $(CURDIR)/scripts/render_clean_template.py inventory/host_vars/example/vault.yml.example "$$dir/vault.yml"; \
 		ansible-vault encrypt "$$dir/vault.yml"; \
 		echo "host-init: wrote encrypted $$dir/vault.yml"; \
 	fi; \

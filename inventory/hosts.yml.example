@@ -1,10 +1,8 @@
 ---
 # Static inventory: the OpenWrt device(s). This file is local-only (gitignored);
 # copy it to `hosts.yml`, replace the host names/IPs, and add a matching
-# `host_vars/<host>/main.yml` for every device that differs from the group
-# defaults. Ready-made templates:
-#   host_vars/example-main/   main router (PPPoE WAN, DHCP/DNS)
-#   host_vars/example-ap/     pure AP (uplink bridged into br-lan, no WAN)
+# `host_vars/<host>/main.yml` for every device. Ready-made template:
+#   host_vars/example/        every knob, with the main-router values
 #
 # The connection user is NOT set here: OpenWrt is reached as root, either with
 # the password in the vault (vault_root_password) or an SSH key in the running

@@ -58,22 +58,19 @@ mise install                     # pinned toolchain
 make vault-init                  # vault password, kept outside the repo
 
 cp inventory/hosts.yml.example inventory/hosts.yml
-cp inventory/group_vars/openwrt/vars.yml.example \
-   inventory/group_vars/openwrt/vars.yml
-cp inventory/host_vars/example-main/vault.yml.example \
-   inventory/host_vars/<host>/vault.yml
+cp -r inventory/host_vars/example \
+   inventory/host_vars/<host>
 
-# Fill in hosts.yml and vars.yml, then set vault_root_password and (for PPPoE)
-# vault_pppoe_username / vault_pppoe_password:
+# Fill in hosts.yml and host_vars/<host>/main.yml, then set vault_root_password
+# and (for PPPoE) vault_pppoe_username / vault_pppoe_password:
 make vault-edit VAULT_FILE=inventory/host_vars/<host>/vault.yml
 
 make deploy                      # configure the device(s)
 make deploy ANS_LIMIT=<host>     # ...or a single device
 ```
 
-`make host-init ROLE=main|ap HOST=<host> HOST_IP=<ip>` scaffolds
-`host_vars/<host>/` from a template and registers the host, as an alternative to
-copying the examples by hand.
+`make host-init HOST=<host> HOST_IP=<ip>` scaffolds `host_vars/<host>/` from
+the example and registers the host, as an alternative to copying it by hand.
 
 Wi-Fi keys are generated on the first run and printed once; they are then stored
 in the encrypted vault and never rotated. Set them in the vault beforehand to
@@ -98,7 +95,7 @@ differences go in `inventory/host_vars/<host>/main.yml` (see
 
 Every slice has an enable toggle, overridable per host (see
 [docs/device-roles.md](docs/device-roles.md)). Ready templates:
-`inventory/host_vars/example-main/` and `example-ap/`.
+`inventory/host_vars/example/`.
 
 For seamless roaming an AP must carry the **same** Wi-Fi keys as the main router:
 copy them into the AP's own vault before the first run (auto-generated keys are
@@ -146,7 +143,7 @@ Home, daede, openNDS and extra packages — is owned by this role. See
 | `make dry-run` | `--check --diff` preview (coarse: `raw`/`script` tasks are skipped) |
 | `make vault-init` | Generate the vault password (idempotent) |
 | `make vault-edit` / `make vault-view` | Edit / view a per-host vault (`HOST=` or `VAULT_FILE=`) |
-| `make host-init` | Scaffold `host_vars/<HOST>` and its inventory entry (`ROLE=`, `HOST_IP=`) |
+| `make host-init` | Scaffold `host_vars/<HOST>` from `example/` and its inventory entry (`HOST_IP=`) |
 | `make print` | Print the resolved host vars (vault decrypted); `HOST=` if not single-host |
 
 Validation is the internal `make lint` (playbook syntax check + `ansible-lint`
@@ -167,8 +164,7 @@ never touch a real device.
 ├── docs/                                       # topic guides (indexed from AGENTS.md)
 ├── inventory/
 │   ├── hosts.yml.example                       # device(s) (real hosts.yml is gitignored)
-│   ├── group_vars/openwrt/vars.yml.example     # shared operator knobs
-│   └── host_vars/example-{main,ap}/            # main-router / pure-AP overrides
+│   └── host_vars/example/                      # the per-device template (every knob)
 ├── playbooks/openwrt.yml                       # imports the probe, then the role
 ├── playbooks/{connectivity_probe,ssh_agent_load,host_keys}.yml
 ├── roles/

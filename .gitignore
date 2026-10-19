@@ -2,9 +2,6 @@
 # hosts.yml is local-only (contains your real router IPs); hosts.yml.example is
 # the committed template.
 inventory/hosts.yml
-# group_vars/openwrt/vars.yml is the local-only operator entry point; only the
-# *.example template next to it is committed.
-inventory/group_vars/**/vars.yml
 collections/
 .cache/
 .ansible/
@@ -13,8 +10,7 @@ collections/
 
 # Everything under host_vars/ is local-only, EXCEPT the example folders.
 inventory/host_vars/*
-!inventory/host_vars/example-main/
-!inventory/host_vars/example-ap/
+!inventory/host_vars/example/
 
 # ===== Secrets / keys =====
 *.pem
