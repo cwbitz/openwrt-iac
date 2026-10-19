@@ -295,7 +295,7 @@ vault-init: ## One-time: generate the vault password (idempotent)
 			|| { printf '%s\n' "$(VAULT_PASSWORD_HINT)" >&2; exit 1; }; \
 	fi
 
-vault-edit: vault-init ## Edit a per-host vault (plaintext auto-encrypted first; VAULT_FILE=<path> or HOST=)
+vault-edit: vault-init ## Edit a per-host vault (plaintext auto-encrypted first, keys re-sorted alphabetically; VAULT_FILE=<path> or HOST=)
 	@host="$(EFFECTIVE_HOST)"; \
 	if [ -n "$(VAULT_FILE)" ]; then f="$(VAULT_FILE)"; \
 	else \
@@ -307,7 +307,21 @@ vault-edit: vault-init ## Edit a per-host vault (plaintext auto-encrypted first;
 		echo "Encrypting plaintext $$f before editing..."; \
 		ansible-vault encrypt "$$f"; \
 	fi; \
-	ansible-vault edit "$$f"
+	edit_rc=0; ansible-vault edit "$$f" || edit_rc=$$?; \
+	if [ $$edit_rc -eq 0 ]; then \
+		b=$$(mktemp); a=$$(mktemp); rc=0; \
+		ansible-vault view "$$f" > "$$b" || rc=1; \
+		if [ $$rc -eq 0 ]; then cp "$$b" "$$a" || rc=1; fi; \
+		if [ $$rc -eq 0 ]; then python3 $(CURDIR)/scripts/sort_vault_keys.py "$$a" || rc=1; fi; \
+		if [ $$rc -ne 0 ]; then \
+			echo "ERROR: could not normalise the key order of $$f; it is unchanged (as edited)" >&2; \
+		elif ! cmp -s "$$b" "$$a"; then \
+			ansible-vault encrypt --output "$$f" "$$a" \
+				&& echo "vault-edit: re-encrypted with the keys in alphabetical order"; \
+		fi; \
+		rm -f "$$b" "$$a"; \
+	fi; \
+	exit $$edit_rc
 
 vault-view: vault-init ## View a per-host vault (read-only; VAULT_FILE=<path> or HOST=)
 	@host="$(EFFECTIVE_HOST)"; \
