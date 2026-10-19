@@ -34,7 +34,9 @@ version and `CHANGELOG.md` from them. Config lives in `release-please-config.jso
 
 1. Make the change — match the surrounding style and keep it minimal.
 2. Validate: the internal `make lint` (playbook syntax check + `ansible-lint` +
-   `yamllint`) and `sh -n roles/openwrt/files/*.sh`.
+   `yamllint` + `scripts/audit_example_knobs.py`) and
+   `sh -n roles/openwrt/files/*.sh`. The audit keeps
+   `host_vars/example/main.yml` a complete mirror of every knob.
 3. Stop and report the diff for review — do not commit.
 
 All source files, comments and markdown docs are **English**.
@@ -157,8 +159,9 @@ Shared by the `*-iac` repos; keep this chain statically resolvable so
 - `make install` — install the pinned toolchain (mise/asdf), prerequisites and
   Ansible collections; fails loudly on any missing required dependency.
 - The internal `make lint` — playbook syntax check (temp copy of the example
-  inventory) + `ansible-lint` (production profile) + `yamllint` (run by CI;
-  hidden from `make help`).
+  inventory) + `ansible-lint` (production profile) + `yamllint` +
+  `scripts/audit_example_knobs.py` (keeps `host_vars/example/main.yml` a complete
+  mirror of every knob; run by CI; hidden from `make help`).
 - `sh -n roles/openwrt/files/*.sh` — shell syntax check.
 - `make dry-run` — `--check --diff` preview (coarse: `raw`/`script` tasks are
   skipped, since OpenWrt has no Python).

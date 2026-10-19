@@ -420,6 +420,9 @@ lint: vault-init
 	else \
 		echo "WARN: yamllint not installed, skipped"; \
 	fi
+	# The example main.yml is the template host-init copies: it must carry every
+	# operator knob with its project default (stdlib-only script).
+	python3 scripts/audit_example_knobs.py
 
 # Refresh every managed host's SSH host key in the control node's known_hosts
 # (removing any stale entry first). Also run automatically when REFRESH=1 is set
