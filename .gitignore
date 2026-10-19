@@ -8,9 +8,11 @@ collections/
 *.retry
 *.log
 
-# Everything under host_vars/ is local-only, EXCEPT the example folders.
+# Everything under host_vars/ is local-only, EXCEPT the example folders. The
+# negated entry has no trailing slash on purpose: with one, editor gitignore
+# matchers (VS Code) still dim the folder although git tracks its contents.
 inventory/host_vars/*
-!inventory/host_vars/example/
+!inventory/host_vars/example
 
 # ===== Secrets / keys =====
 *.pem
