@@ -83,8 +83,7 @@ choose your own values.
 ## Multiple devices
 
 One inventory can manage a main router, a bypass router and pure APs. Shared
-settings live in `inventory/group_vars/openwrt/vars.yml`; only per-device
-differences go in `inventory/host_vars/<host>/main.yml` (see
+settings live in each device's `inventory/host_vars/<host>/main.yml` (see
 [docs/device-roles.md](docs/device-roles.md)):
 
 | Setting | Main router | Bypass router | Pure AP |
