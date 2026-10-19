@@ -169,3 +169,31 @@ opennds_fup_download_throttle_rate: ""
 firewall_iot_ha_dest_ip: >-
   {{ ((network_vlans.lan.ipv4 | default('')) | regex_replace('\.[0-9]+$', '.252'))
      if (network_vlans.iot.enabled | default(false) | bool) else '' }}
+
+# --- Monitoring (prometheus-node-exporter-lua) --------------------------------
+# Host metrics for the central Prometheus (the repo installs the Lua exporter the
+# OpenWrt feed ships, NOT the Go node_exporter the Debian-family projects use).
+# The single listen address is pinned to an interface name (`listen_interface`),
+# so the exporter binds that interface's address(es) instead of the packaged
+# `loopback` (127.0.0.1 only). `*` would bind every address.
+monitoring_enabled: true
+monitoring_listen_interface: "lan"
+monitoring_listen_port: 9100
+# Extra collector packages to install (the base package already ships meminfo,
+# loadavg, netdev, netclass, time, uname, filefd, selinux). Available in the feed:
+# netstat, filesystem, openwrt, thermal, hwmon, hostapd_stations, wifi,
+# wifi_stations, dawn, nat_traffic, nft, snmp6, unbound, mwan3, modemmanager,
+# textfile, uci_dhcp_host, ethtool, realtek, ubnt, bmx7.
+monitoring_collectors:
+  - netstat
+  - filesystem
+  - openwrt
+
+# Forward the device's logd to the central syslog receiver (the observability
+# stack's Alloy `loki.source.syslog`; set `alloy_syslog_publish` there). Empty
+# target = no forwarding (OpenWrt cannot run Alloy itself). The receiver derives
+# the Loki `host` label from the syslog HOSTNAME lowercased, so set `hostname`
+# above to the inventory/peer name (RT-Main-1 -> rt-main-1).
+monitoring_syslog_target: ""
+monitoring_syslog_port: 5514
+monitoring_syslog_proto: "udp"

@@ -1,0 +1,22 @@
+---
+# Monitoring slice: expose host metrics to the central Prometheus.
+#
+# OpenWrt's feed ships the Lua exporter (`prometheus-node-exporter-lua`, served by
+# its own uhttpd instance), not the Go node_exporter the Debian-family projects
+# install. The slice installs it, pins its single listen address to the LAN
+# interface (UCI `listen_interface`; the packaged default is `loopback`, which
+# only serves 127.0.0.1) and enables the service. Both apk (OpenWrt >= 25.x) and
+# opkg (24.10 and older) are supported by the script.
+
+- name: Install and pin prometheus-node-exporter-lua
+  ansible.builtin.script: monitoring.sh
+  environment:
+    OWRT_MONITORING_COLLECTORS: "{{ monitoring_collectors | join(' ') }}"
+    OWRT_MONITORING_INTERFACE: "{{ monitoring_listen_interface }}"
+    OWRT_MONITORING_PORT: "{{ monitoring_listen_port | string }}"
+    OWRT_MONITORING_SYSLOG_TARGET: "{{ monitoring_syslog_target }}"
+    OWRT_MONITORING_SYSLOG_PORT: "{{ monitoring_syslog_port | string }}"
+    OWRT_MONITORING_SYSLOG_PROTO: "{{ monitoring_syslog_proto }}"
+  register: openwrt_monitoring
+  changed_when: "'__CHANGED__' in openwrt_monitoring.stdout"
+  # noqa: command-instead-of-shell (script module is required; no target Python)
