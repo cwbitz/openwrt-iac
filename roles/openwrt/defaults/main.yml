@@ -116,7 +116,8 @@ openwrt_extra_packages: []
 
 # --- AdGuard Home (used when adguardhome_enabled=true) ------------------------
 # The role injects AdGuardHome.yaml with a "family-safe, ultra-stable" filter set
-# (AdGuard DNS filter + OISD Big + CHN AdRules + URLHaus).
+# (AdGuard DNS filter + OISD Big + CHN AdRules + URLHaus). The HTTP port is the
+# AdGuard web UI listener on this device.
 adguardhome_http_port: 8080
 adguardhome_language: zh-cn
 adguardhome_upstream_dns:
