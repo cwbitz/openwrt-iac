@@ -9,7 +9,7 @@ dispatches per-concern task files via static `import_tasks` + tags:
 - `secrets` (tag `always`) — provisions the per-host vault through the shared
   `roles/helpers` role.
 - `network` / `system` / `packages` / `wireless` / `dhcp` / `firewall` /
-  `adguardhome` / `daede` / `opennds` — one slice each.
+  `adguardhome` / `daede` / `opennds` / `monitoring` — one slice each.
 
 Adding a slice = add one `tasks/<name>.yml` (+ optional `files/<name>.sh`) and one
 `import_tasks` line in `main.yml`.

@@ -1,6 +1,6 @@
 ---
 # Dispatcher for the OpenWrt slices. Run subsets with `--tags`:
-#   --tags network | system | packages | wireless | dhcp | firewall | adguardhome | daede | opennds
+#   --tags network | system | packages | wireless | dhcp | firewall | adguardhome | daede | opennds | monitoring
 # preflight and secrets are tagged `always` (they gate/support every slice).
 # Without --tags the whole role runs.
 #
@@ -60,3 +60,8 @@
   ansible.builtin.import_tasks: opennds.yml
   tags: [opennds]
   when: opennds_enabled | default(false) | bool
+
+- name: Install and pin prometheus-node-exporter-lua (metrics for the central Prometheus)
+  ansible.builtin.import_tasks: monitoring.yml
+  tags: [monitoring]
+  when: monitoring_enabled | default(true) | bool

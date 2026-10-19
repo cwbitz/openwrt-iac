@@ -33,6 +33,10 @@ Each concern is a slice with its own enable toggle and `--tags` value:
   explicit WAN/KID/GUEST/PROD/DEV/IOT rules (permissive LAN-only in AP mode).
 - **adguardhome / daede / opennds** — opt-in services, each installing its
   package and injecting/committing its config.
+- **monitoring** — `prometheus-node-exporter-lua` (the collector the OpenWrt feed
+  ships; a Go node_exporter is not packaged) with its single listen address pinned
+  to the LAN interface via UCI, for the central Prometheus. Supports both `apk`
+  (OpenWrt ≥ 25.x) and `opkg` (24.10 and older).
 
 ## Requirements
 
