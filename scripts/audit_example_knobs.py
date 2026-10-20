@@ -10,9 +10,9 @@ audit (run by ``make lint`` / CI) keeps that true:
   represented in the example.
 * **Value** — its example value must equal the role default, so scaffolding a
   device is behaviour-neutral.
-* **Derived knobs** — a knob whose ABSENCE is meaningful (its value is derived
-  from another variable at run time, e.g. ``x | default(<derived>)``) must be
-  documented but COMMENTED OUT, otherwise the derivation is defeated.
+* **Derived knobs** — a knob whose value is derived from another variable at run
+  time (e.g. ``x | default(<derived>)``) is NOT an operator knob: it must be
+  omitted from the example (setting it, even empty, defeats the derivation).
 * Not per-device knobs (skipped): role-internal constants (fixed ports) and the
   control-node tooling — see the explicit sets below.
 
@@ -37,8 +37,8 @@ import sys
 INTERNAL = {"monitoring_listen_port", "monitoring_syslog_port"}
 # Control-node tooling, never an operator knob (the ansible-vault password path).
 TOOLING = {"helper_vault_password_file", "helper_ansible_vault_bin"}
-# Knobs whose ABSENCE is meaningful: the example documents them COMMENTED OUT so
-# the run-time derivation still applies.
+# Values derived at run time from another setting: not per-device knobs, so they
+# are absent from the example (setting one, even empty, defeats the derivation).
 DERIVED = {"firewall_iot_ha_dest_ip"}
 # Vault-bound inputs (the example references the vault variable while the role
 # default adds a `| default('', true)` guard) — none in defaults/ today.
@@ -161,13 +161,11 @@ def main(argv: list[str]) -> int:
         if key in INTERNAL or key in TOOLING:
             continue
         if key in DERIVED:
-            if key not in commented:
+            if key in active or key in commented:
                 problems.append(
-                    f"{key}: documented (commented) entry missing — setting it, even "
-                    f"empty, defeats its run-time derivation ({source})"
+                    f"{key}: must be omitted from the example — its value is derived "
+                    f"at run time from another setting ({source})"
                 )
-            elif key in active:
-                problems.append(f"{key}: must not be an ACTIVE line (derived on absence)")
             continue
         if key not in active:
             problems.append(f"{key}: missing from the example (default {default!r} in {source})")

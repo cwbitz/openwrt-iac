@@ -139,11 +139,6 @@ opennds_downloadquota: ""
 opennds_fup_upload_throttle_rate: ""
 opennds_fup_download_throttle_rate: ""
 
-# --- Firewall -----------------------------------------------------------------
-# [DERIVED — leave commented] Destination of the IOT -> LAN Home-Assistant allow
-# rule; defaults to the .252 host of the LAN subnet while the iot VLAN is enabled.
-# firewall_iot_ha_dest_ip: 192.168.10.252
-
 # --- Monitoring (prometheus-node-exporter-lua) --------------------------------
 monitoring_enabled: true
 monitoring_listen_interface: "lan"
