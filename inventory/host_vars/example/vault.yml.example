@@ -1,15 +1,12 @@
 # ==============================================================================
 # Per-host secrets schema (inventory/host_vars/example/vault.yml.example)
 # ==============================================================================
-# `make host-init HOST=<host>` copies this schema into
-# inventory/host_vars/<host>/vault.yml and encrypts it; edit it with
-# `make vault-edit`. The real vault.yml is gitignored and NEVER committed (even
-# encrypted); the vault password file that decrypts it is created by
-# `make vault-init` (path set in ansible.cfg).
+# `make host-init HOST=<host>` copies this schema into <host>/vault.yml and
+# encrypts it; edit it with `make vault-edit`. Never commit the real vault.yml
+# (even encrypted); `make vault-init` creates the password file.
 #
-# Every key is `vault_`-prefixed; the role exposes de-prefixed names to its task
-# files. Wi-Fi keys (and vault_opennds_faskey when openNDS is enabled) are
-# generated into this file on the first run when left empty.
+# Wi-Fi keys (and vault_opennds_faskey when openNDS is enabled) are generated
+# into this file on the first run when left empty.
 # ==============================================================================
 
 # --- Operator-set values -----------------------------------------------------
