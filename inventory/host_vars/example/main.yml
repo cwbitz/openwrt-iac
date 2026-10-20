@@ -2,21 +2,15 @@
 # ==============================================================================
 # Per-host configuration template (inventory/host_vars/example/main.yml)
 # ==============================================================================
-# ONE example for every device role: copy this directory to
-# inventory/host_vars/<host>/ (the name MUST match the inventory host) and edit
-# it. `make host-init HOST=<host>` does exactly that. Real host directories are
-# gitignored; only this example is committed.
+# `make host-init HOST=<host>` copies this to inventory/host_vars/<host>/ (the
+# name MUST match the inventory host). Every per-device knob is listed with its
+# default.
 #
-# Every knob the project declares is listed here with its project default, so a
-# scaffolded device starts from the documented baseline and nothing is implicit.
-# `scripts/audit_example_knobs.py` enforces that (run by `make lint`).
-#
-# Device roles differ only in the values below — see docs/device-roles.md:
+# Device roles differ only in the values below:
 #   main router   network_mode: router, network_wan_proto: pppoe, dhcp_enabled: true
 #   bypass router network_mode: router, network_wan_proto: dhcp,   dhcp_enabled: false
 #   pure AP       network_mode: ap,     network_wan_proto: none,   dhcp_enabled: false
-# Secrets (PPPoE credentials, Wi-Fi keys, root key/password) live in the encrypted
-# vault.yml next to this file; see vault.yml.example.
+# Secrets (PPPoE credentials, Wi-Fi keys, root key/password) live in vault.yml.
 
 # --- System ------------------------------------------------------------------
 hostname: OpenWrt
