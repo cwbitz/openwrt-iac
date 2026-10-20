@@ -66,7 +66,7 @@ cp -r inventory/host_vars/example \
    inventory/host_vars/<host>
 
 # Fill in hosts.yml and host_vars/<host>/main.yml, then set vault_root_password
-# and (for PPPoE) vault_pppoe_username / vault_pppoe_password:
+# and (for PPPoE) the password (the username is pppoe_username in main.yml):
 make vault-edit VAULT_FILE=inventory/host_vars/<host>/vault.yml
 
 make deploy                      # configure the device(s)
@@ -122,7 +122,7 @@ The connection probe tries a `root` SSH-agent key first, then the `root` passwor
 case no agent manager is required — load your key with `ssh-add`, or just use the
 root password. When the private key's permissions cannot be fixed (e.g. the WSL
 `/mnt/c` mount, mode 0777), `make install` wires the pinned **Keychain 3** in and
-`make ssh-agent-load` loads each host's configured `vault_root_ssh_privkey_file`.
+`make ssh-agent-load` loads each host's configured `root_ssh_privkey_file`.
 See [docs/control-node.md](docs/control-node.md).
 
 ## Firmware vs Ansible
@@ -130,7 +130,7 @@ See [docs/control-node.md](docs/control-node.md).
 Bake into the image only a first-boot management IP/interface, the packages the
 operator chose and LuCI. The management credential is not baked:
 `vault_root_password` (set once via LuCI/console) and/or
-`vault_root_ssh_pubkey_file` are installed by the `system` slice. Everything else
+`root_ssh_pubkey_file` are installed by the `system` slice. Everything else
 — PPPoE, VLANs, hostname/timezone, IPv6, firewall, wireless, DHCP/DNS, AdGuard
 Home, daede, openNDS and extra packages — is owned by this role. See
 [docs/firmware.md](docs/firmware.md).

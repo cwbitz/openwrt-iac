@@ -10,7 +10,14 @@
 #   main router   network_mode: router, network_wan_proto: pppoe, dhcp_enabled: true
 #   bypass router network_mode: router, network_wan_proto: dhcp,   dhcp_enabled: false
 #   pure AP       network_mode: ap,     network_wan_proto: none,   dhcp_enabled: false
-# Secrets (PPPoE credentials, Wi-Fi keys, root key/password) live in vault.yml.
+# Secrets (PPPoE credentials, Wi-Fi keys, root password) live in vault.yml.
+
+# --- SSH key paths (non-secret; the root password stays in vault.yml) ---------
+# Root SSH public key FILE on the control node; its contents are installed into
+# /etc/dropbear/authorized_keys (required before password auth is disabled).
+root_ssh_pubkey_file: ""
+# Control-node root SSH private key loaded into the agent (ssh-agent-load).
+root_ssh_privkey_file: ""
 
 # --- System ------------------------------------------------------------------
 hostname: OpenWrt
@@ -61,6 +68,8 @@ network_wan_device: ""
 network_lan_ports: ""
 # WAN uplink: pppoe (main router) | dhcp | static | none (AP / leaf).
 network_wan_proto: pppoe
+# PPPoE account name (non-secret; the password stays in vault.yml).
+pppoe_username: ""
 # Static-WAN parameters (network_wan_proto: static only).
 network_wan_ipaddr: ""
 network_wan_netmask: 255.255.255.0

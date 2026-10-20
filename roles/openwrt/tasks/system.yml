@@ -4,9 +4,9 @@
 - name: Warn when SSH password auth is disabled without an installed key
   ansible.builtin.debug:
     msg: >-
-      system_password_auth is false but vault_root_ssh_pubkey_file is empty: the
+      system_password_auth is false but root_ssh_pubkey_file is empty: the
       device will reject password logins after this run. Make sure the
-      connecting key is already authorized, or provide vault_root_ssh_pubkey_file,
+      connecting key is already authorized, or set root_ssh_pubkey_file,
       or set system_password_auth: true.
   when:
     - not (system_password_auth | bool)

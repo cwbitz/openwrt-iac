@@ -34,8 +34,8 @@ password; no `-i` key path is passed, so Ansible relies on `SSH_AUTH_SOCK`.
 - **Fallback (permissions NOT fixable, e.g. WSL `/mnt/c` mode 0777)**: the pinned
   **Keychain 3** (`keychain.pin`) is the long-running agent. `make install` wires
   it into `~/.bashrc`; the internal `make ssh-agent-load` loads each host's
-  explicitly configured `vault_root_ssh_privkey_file` (the private-key path is
-  never derived from `vault_root_ssh_pubkey_file`).
+  explicitly configured `root_ssh_privkey_file` (the private-key path is
+  never derived from `root_ssh_pubkey_file`).
 - Every SSH-consuming target runs through the shared
   `scripts/run-with-ssh-agent.sh`: it prepares the agent only when a configured
   key has permissions OpenSSH would refuse (`agent-needed` probe; `agent-ensure`

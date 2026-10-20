@@ -4,6 +4,14 @@
 # values below mirror that template so the role still runs when a knob is absent.
 # Role-internal constants live in roles/openwrt/vars/main.yml.
 
+# --- Connection --------------------------------------------------------------
+# Root SSH public key FILE on the control node; its contents are installed into
+# /etc/dropbear/authorized_keys (key-based management; required before password
+# authentication is disabled). The private-key path is consumed by the
+# control-node agent loader (make ssh-agent-load / playbooks/ssh_agent_load.yml).
+root_ssh_pubkey_file: ""
+root_ssh_privkey_file: ""
+
 # --- Slice toggles (per-host overridable) -------------------------------------
 # A bypass router typically uses a non-PPPoE WAN and disables dhcp_enabled (the
 # main router serves DHCP); a pure AP sets network_mode: ap and disables it too.
@@ -53,6 +61,8 @@ network_wan_device: ""
 network_lan_ports: ""
 # WAN uplink type: pppoe (main router) | dhcp | static | none (bypass / leaf).
 network_wan_proto: pppoe
+# PPPoE account name (non-secret; the password stays in vault.yml).
+pppoe_username: ""
 # Static-WAN parameters (network_wan_proto: static only).
 network_wan_ipaddr: ""
 network_wan_netmask: 255.255.255.0

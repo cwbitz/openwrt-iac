@@ -8,14 +8,7 @@
 # Per-host vaults (host_vars/<host>/vault.yml) override the group vault, so the
 # same de-prefixed names work for both.
 
-# --- Connection --------------------------------------------------------------
-# Root SSH public key FILE on the control node; its contents are installed into
-# /etc/dropbear/authorized_keys (key-based management; required before password
-# auth is disabled).
-root_ssh_pubkey_file: "{{ vault_root_ssh_pubkey_file | default('', true) }}"
-
 # --- WAN PPPoE ---------------------------------------------------------------
-pppoe_username: "{{ vault_pppoe_username | default('', true) }}"
 pppoe_password: "{{ vault_pppoe_password | default('', true) }}"
 
 # --- Wireless ----------------------------------------------------------------

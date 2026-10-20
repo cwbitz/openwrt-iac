@@ -90,7 +90,7 @@ export ANSIBLE_CONFIG
 SSH_AGENT_ENV   ?= $(HOME)/.cache/iac/ssh-agent.env
 SSH_AGENT_RUN   ?= $(CURDIR)/scripts/run-with-ssh-agent.sh
 # Per-project fork: hostvars holding the control-node private-key paths.
-SSH_AGENT_KEY_VARS ?= vault_root_ssh_privkey_file
+SSH_AGENT_KEY_VARS ?= root_ssh_privkey_file
 export SSH_AGENT_ENV
 export SSH_AGENT_KEYCHAIN_BIN  := $(KEYCHAIN_BIN)
 export SSH_AGENT_ANS_PLAY      := $(ANS_PLAY)
