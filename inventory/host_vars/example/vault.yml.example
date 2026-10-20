@@ -12,15 +12,13 @@
 # --- Operator-set values -----------------------------------------------------
 # Root password for the connection probe (empty when an SSH key is used).
 vault_root_password: ""
-# Root SSH public key FILE on the control node; its contents are installed into
-# /etc/dropbear/authorized_keys (required before password auth is disabled).
-vault_root_ssh_pubkey_file: ""
-# Control-node root SSH private key loaded into the agent (ssh-agent-load).
-vault_root_ssh_privkey_file: ""
+# The root SSH key PATHS are non-secret and live in
+# inventory/host_vars/<host>/main.yml (root_ssh_pubkey_file /
+# root_ssh_privkey_file); only the password above stays in this file.
 
 # --- WAN (network_wan_proto: pppoe) -------------------------------------------
-# REQUIRED for the main router; the role fails fast when one is missing.
-vault_pppoe_username: ""
+# REQUIRED for the main router; the role fails fast when one is missing. The
+# account name is non-secret and lives in main.yml (pppoe_username).
 vault_pppoe_password: ""
 
 # --- Roaming ----------------------------------------------------------------

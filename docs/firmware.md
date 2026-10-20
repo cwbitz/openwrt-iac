@@ -7,8 +7,9 @@ The image must only:
    ImageBuilder/ASU decision — the role probes capabilities), and
 3. ship LuCI (add `luci` to `openwrt_extra_packages` if it is missing).
 
-The management credential is user-provided (`vault_root_password` /
-`vault_root_ssh_pubkey_file`), not baked. Everything else — PPPoE, VLANs,
+The management credential is user-provided (`vault_root_password` and/or the
+root SSH public-key path `root_ssh_pubkey_file` in
+`host_vars/<host>/main.yml`), not baked. Everything else — PPPoE, VLANs,
 hostname/timezone, IPv6, firewall, wireless, DHCP/DNS, AdGuard Home, daede,
 openNDS and extra packages — is owned by this role and exposed as variables.
 Baked values are static and survive `sysupgrade` with "keep configuration";
