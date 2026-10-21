@@ -1,0 +1,139 @@
+---
+operator_knob_schema:
+  root_ssh_pubkey_file: "root_ssh_pubkey_file is not defined or root_ssh_pubkey_file is string"
+  root_ssh_privkey_file: "root_ssh_privkey_file is not defined or root_ssh_privkey_file is string"
+  hostname: "hostname is not defined or hostname is string"
+  timezone: "timezone is not defined or timezone is string"
+  timezone_code: "timezone_code is not defined or timezone_code is string"
+  ntp_servers: "ntp_servers is not defined or ((ntp_servers is sequence) and not (ntp_servers is string) and not (ntp_servers is mapping))"
+  luci_mediaurlbase: "luci_mediaurlbase is not defined or luci_mediaurlbase is string"
+  system_manage_dropbear: "system_manage_dropbear is not defined or system_manage_dropbear is boolean"
+  system_password_auth: "system_password_auth is not defined or system_password_auth is boolean"
+  network_enabled: "network_enabled is not defined or network_enabled is boolean"
+  system_enabled: "system_enabled is not defined or system_enabled is boolean"
+  packages_enabled: "packages_enabled is not defined or packages_enabled is boolean"
+  wireless_enabled: "wireless_enabled is not defined or wireless_enabled is boolean"
+  dhcp_enabled: "dhcp_enabled is not defined or dhcp_enabled is boolean"
+  firewall_enabled: "firewall_enabled is not defined or firewall_enabled is boolean"
+  openwrt_package_mirror: >-
+    (openwrt_package_mirror | default('', true) | string | trim) == '' or
+    (openwrt_package_mirror | string) is match('^https?://[^\s]+$')
+  openwrt_extra_packages: >-
+    openwrt_extra_packages is not defined or ((openwrt_extra_packages is sequence) and
+    not (openwrt_extra_packages is string) and not (openwrt_extra_packages is mapping))
+  install_attendedsysupgrade: "install_attendedsysupgrade is not defined or install_attendedsysupgrade is boolean"
+  monitoring_enabled: "monitoring_enabled is not defined or monitoring_enabled is boolean"
+  monitoring_listen_interface: "monitoring_listen_interface is not defined or monitoring_listen_interface is string"
+  monitoring_collectors: >-
+    monitoring_collectors is not defined or ((monitoring_collectors is sequence) and
+    not (monitoring_collectors is string) and not (monitoring_collectors is mapping))
+  monitoring_syslog_target: "monitoring_syslog_target is not defined or monitoring_syslog_target is string or monitoring_syslog_target is number"
+  monitoring_syslog_proto: "monitoring_syslog_proto is not defined or (monitoring_syslog_proto | string) in [\"udp\", \"tcp\"]"
+  network_mode: "network_mode is not defined or (network_mode | string) in [\"router\", \"ap\"]"
+  network_vlans: "network_vlans is not defined or network_vlans is mapping"
+  network_netmask: "network_netmask is not defined or network_netmask is string"
+  network_blackhole_vlan: "network_blackhole_vlan is not defined or ((network_blackhole_vlan is number) and not (network_blackhole_vlan is boolean))"
+  network_wan6_prefix_length: >-
+    network_wan6_prefix_length is not defined or ((network_wan6_prefix_length is number) and
+    not (network_wan6_prefix_length is boolean))
+  network_steering_ram_percent: >-
+    (network_steering_ram_percent | default('', true) | string | trim) == '' or
+    (((network_steering_ram_percent | string) is match('^[0-9]+$')) and
+    ((network_steering_ram_percent | int) >= 0) and ((network_steering_ram_percent | int) <= 100))
+  network_dnsmasq_port: >-
+    (network_dnsmasq_port | default('', true) | string | trim) == '' or
+    (((network_dnsmasq_port | string) is match('^[0-9]+(-[0-9]+)?$')) and
+    ((network_dnsmasq_port | string | regex_replace('-[0-9]+$', '') | int) >= 1) and
+    ((network_dnsmasq_port | string | regex_replace('^[0-9]+-', '') | int) <= 65535))
+  network_domain_suffix: "network_domain_suffix is not defined or network_domain_suffix is string"
+  network_wan_device: "network_wan_device is not defined or network_wan_device is string or network_wan_device is number"
+  network_lan_ports: >-
+    network_lan_ports is not defined or (((network_lan_ports is sequence) and
+    not (network_lan_ports is string) and not (network_lan_ports is mapping)) and
+    ((network_lan_ports | map('string') | reject('match', '^[0-9]+(-[0-9]+)?$') | list | length) == 0))
+  network_wan_proto: "network_wan_proto is not defined or (network_wan_proto | string) in [\"pppoe\", \"dhcp\", \"static\", \"none\"]"
+  pppoe_username: "pppoe_username is not defined or pppoe_username is string or pppoe_username is number"
+  network_wan_ipaddr: "network_wan_ipaddr is not defined or network_wan_ipaddr is string or network_wan_ipaddr is number"
+  network_wan_netmask: "network_wan_netmask is not defined or network_wan_netmask is string"
+  network_wan_gateway: "network_wan_gateway is not defined or network_wan_gateway is string or network_wan_gateway is number"
+  network_wan_dns: "network_wan_dns is not defined or ((network_wan_dns is sequence) and not (network_wan_dns is string) and not (network_wan_dns is mapping))"
+  network_ipv6_enabled: "network_ipv6_enabled is not defined or network_ipv6_enabled is boolean"
+  network_require_wan: "network_require_wan is not defined or network_require_wan is boolean"
+  network_require_ipv6: "network_require_ipv6 is not defined or network_require_ipv6 is boolean"
+  wifi_country: "wifi_country is not defined or wifi_country is string"
+  wifi_ssid_basename: "wifi_ssid_basename is not defined or wifi_ssid_basename is string"
+  wifi_iot_2g_only: "wifi_iot_2g_only is not defined or wifi_iot_2g_only is boolean"
+  wifi_txpower_2g: "wifi_txpower_2g is not defined or ((wifi_txpower_2g is number) and not (wifi_txpower_2g is boolean))"
+  wifi_txpower_5g: "wifi_txpower_5g is not defined or ((wifi_txpower_5g is number) and not (wifi_txpower_5g is boolean))"
+  wifi_txpower_6g: "wifi_txpower_6g is not defined or ((wifi_txpower_6g is number) and not (wifi_txpower_6g is boolean))"
+  wifi_roaming_enabled: "wifi_roaming_enabled is not defined or wifi_roaming_enabled is boolean"
+  sqm_enabled: "sqm_enabled is not defined or sqm_enabled is boolean"
+  sqm_speedtest_download_mbps: >-
+    sqm_speedtest_download_mbps is not defined or ((sqm_speedtest_download_mbps is sequence) and
+    not (sqm_speedtest_download_mbps is string) and not (sqm_speedtest_download_mbps is mapping))
+  sqm_speedtest_upload_mbps: >-
+    sqm_speedtest_upload_mbps is not defined or ((sqm_speedtest_upload_mbps is sequence) and
+    not (sqm_speedtest_upload_mbps is string) and not (sqm_speedtest_upload_mbps is mapping))
+  sqm_shaping_factor: "sqm_shaping_factor is not defined or sqm_shaping_factor is number"
+  sqm_link_type: "sqm_link_type is not defined or (sqm_link_type | string) in [\"ethernet\", \"atm\", \"ptm\", \"ftth\"]"
+  sqm_isp_vlan: "sqm_isp_vlan is not defined or (sqm_isp_vlan | string) in [\"single\", \"multi\"]"
+  sqm_overhead_override: "sqm_overhead_override is not defined or sqm_overhead_override is string or sqm_overhead_override is number"
+  adguardhome_enabled: "adguardhome_enabled is not defined or adguardhome_enabled is boolean"
+  adguardhome_http_port: >-
+    (adguardhome_http_port | default('', true) | string | trim) == '' or
+    (((adguardhome_http_port | string) is match('^[0-9]+(-[0-9]+)?$')) and
+    ((adguardhome_http_port | string | regex_replace('-[0-9]+$', '') | int) >= 1) and
+    ((adguardhome_http_port | string | regex_replace('^[0-9]+-', '') | int) <= 65535))
+  adguardhome_language: "adguardhome_language is not defined or adguardhome_language is string"
+  adguardhome_upstream_dns: >-
+    adguardhome_upstream_dns is not defined or ((adguardhome_upstream_dns is sequence) and
+    not (adguardhome_upstream_dns is string) and not (adguardhome_upstream_dns is mapping))
+  adguardhome_bootstrap_dns: >-
+    adguardhome_bootstrap_dns is not defined or ((adguardhome_bootstrap_dns is sequence) and
+    not (adguardhome_bootstrap_dns is string) and not (adguardhome_bootstrap_dns is mapping))
+  adguardhome_user_rules: >-
+    adguardhome_user_rules is not defined or ((adguardhome_user_rules is sequence) and
+    not (adguardhome_user_rules is string) and not (adguardhome_user_rules is mapping))
+  daede_enabled: "daede_enabled is not defined or daede_enabled is boolean"
+  daede_core: "daede_core is not defined or daede_core is string"
+  daede_install_url: >-
+    (daede_install_url | default('', true) | string | trim) == '' or
+    (daede_install_url | string) is match('^https?://[^\s]+$')
+  daede_reinstall: "daede_reinstall is not defined or daede_reinstall is boolean"
+  opennds_enabled: "opennds_enabled is not defined or opennds_enabled is boolean"
+  opennds_interface: "opennds_interface is not defined or opennds_interface is string"
+  opennds_gateway_name: "opennds_gateway_name is not defined or opennds_gateway_name is string"
+  opennds_gateway_fqdn: >-
+    (opennds_gateway_fqdn | default('', true) | string | trim) == '' or
+    (opennds_gateway_fqdn | string) is match('^[A-Za-z0-9_.:-]+$')
+  opennds_fas_mode: "opennds_fas_mode is not defined or (opennds_fas_mode | string) in [\"local\", \"external\"]"
+  opennds_fas_secure_enabled: >-
+    opennds_fas_secure_enabled is not defined or ((opennds_fas_secure_enabled is number) and
+    not (opennds_fas_secure_enabled is boolean))
+  opennds_fas_host: >-
+    (opennds_fas_host | default('', true) | string | trim) == '' or
+    (opennds_fas_host | string) is match('^[A-Za-z0-9_.:-]+$')
+  opennds_fas_port: >-
+    (opennds_fas_port | default('', true) | string | trim) == '' or
+    (((opennds_fas_port | string) is match('^[0-9]+(-[0-9]+)?$')) and
+    ((opennds_fas_port | string | regex_replace('-[0-9]+$', '') | int) >= 1) and
+    ((opennds_fas_port | string | regex_replace('^[0-9]+-', '') | int) <= 65535))
+  opennds_fas_path: "opennds_fas_path is not defined or opennds_fas_path is string"
+  opennds_walled_garden_fqdn: >-
+    (opennds_walled_garden_fqdn | default('', true) | string | trim) == '' or
+    (opennds_walled_garden_fqdn | string) is match('^[A-Za-z0-9_.:-]+$')
+  opennds_walled_garden_ports: >-
+    opennds_walled_garden_ports is not defined or (((opennds_walled_garden_ports is sequence) and
+    not (opennds_walled_garden_ports is string) and not (opennds_walled_garden_ports is mapping)) and
+    ((opennds_walled_garden_ports | map('string') | reject('match', '^[0-9]+(-[0-9]+)?$') | list | length) == 0))
+  opennds_session_timeout: "opennds_session_timeout is not defined or opennds_session_timeout is string or opennds_session_timeout is number"
+  opennds_uploadrate: "opennds_uploadrate is not defined or opennds_uploadrate is string or opennds_uploadrate is number"
+  opennds_downloadrate: "opennds_downloadrate is not defined or opennds_downloadrate is string or opennds_downloadrate is number"
+  opennds_uploadquota: "opennds_uploadquota is not defined or opennds_uploadquota is string or opennds_uploadquota is number"
+  opennds_downloadquota: "opennds_downloadquota is not defined or opennds_downloadquota is string or opennds_downloadquota is number"
+  opennds_fup_upload_throttle_rate: >-
+    opennds_fup_upload_throttle_rate is not defined or opennds_fup_upload_throttle_rate is string or
+    opennds_fup_upload_throttle_rate is number
+  opennds_fup_download_throttle_rate: >-
+    opennds_fup_download_throttle_rate is not defined or opennds_fup_download_throttle_rate is string or
+    opennds_fup_download_throttle_rate is number

@@ -1,0 +1,41 @@
+---
+- name: Validate operator knobs
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Load the operator knob schema
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../inventory/knob_schema.yml"
+
+    - name: Assert the schema covers every example knob
+      ansible.builtin.assert:
+        that:
+          - operator_knob_schema.keys() | sort == (lookup('file', playbook_dir ~ '/../inventory/host_vars/example/main.yml') | from_yaml).keys() | sort
+        fail_msg: "inventory/knob_schema.yml is out of sync with inventory/host_vars/example/main.yml"
+        quiet: true
+
+    - name: Validate every operator knob
+      ansible.builtin.assert:
+        that:
+          - "{{ item.value }}"
+        fail_msg: >-
+          {{ inventory_hostname }}: invalid {{ item.key }} =
+          {{ vars[item.key] | default('<unset>') | to_json }}
+        quiet: true
+      loop: "{{ operator_knob_schema | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+
+    - name: Validate network VLANs
+      ansible.builtin.assert:
+        that:
+          - item.value.id is number
+          - item.value.ipv4 | default('') is string
+          - item.value.enabled | default(false) is boolean
+          - item.value.ipv6 | default(false) is boolean
+          - item.value.roaming | default(false) is boolean
+        fail_msg: "{{ inventory_hostname }}: invalid network_vlans.{{ item.key }}"
+        quiet: true
+      loop: "{{ network_vlans | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
