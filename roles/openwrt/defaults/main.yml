@@ -1,49 +1,25 @@
 ---
-# OpenWrt role fallback values for operator knobs. The operator entry point is
-# inventory/host_vars/<host>/main.yml (template host_vars/example/main.yml); the
-# values below mirror that template so the role still runs when a knob is absent.
-# Role-internal constants live in roles/openwrt/vars/main.yml.
-
-# --- Connection --------------------------------------------------------------
-# Root SSH public key FILE on the control node; its contents are installed into
-# /etc/dropbear/authorized_keys (key-based management; required before password
-# authentication is disabled). The private-key path is consumed by the
-# control-node agent loader (make ssh-agent-load / playbooks/ssh_agent_load.yml).
 root_ssh_pubkey_file: ""
 root_ssh_privkey_file: ""
-
-# --- Slice toggles (per-host overridable) -------------------------------------
-# A bypass router typically uses a non-PPPoE WAN and disables dhcp_enabled (the
-# main router serves DHCP); a pure AP sets network_mode: ap and disables it too.
 network_enabled: true
 system_enabled: true
 packages_enabled: true
 wireless_enabled: true
 dhcp_enabled: true
 firewall_enabled: true
-
-# --- System ------------------------------------------------------------------
 hostname: OpenWrt
 timezone: Asia/Shanghai
 timezone_code: CST-8
+
 ntp_servers:
   - ntp.aliyun.com
   - time1.cloud.tencent.com
-luci_mediaurlbase: /luci-static/bootstrap-dark
-# Manage dropbear (SSH server) config. Disable to leave the stock SSH config
-# untouched (safer while testing: a dropbear restart can drop the session).
-system_manage_dropbear: true
-# Keep SSH password auth enabled (true) or disable it once a root key is
-# installed (false, default). Set true if you only have the root password.
-system_password_auth: false
 
-# --- Network -----------------------------------------------------------------
-# Device role: router (default) routes/NATs and terminates the WAN; ap is a pure
-# L2 access point (uplink bridged into br-lan, no WAN interface).
+luci_mediaurlbase: /luci-static/bootstrap-dark
+system_manage_dropbear: true
+system_password_auth: false
 network_mode: router
-# VLAN table. `enabled` gates whether the network/dhcp/wireless/firewall slices
-# configure the VLAN (lan is always on). `ipv6` / `roaming` opt the VLAN into the
-# global network_ipv6_enabled / wifi_roaming_enabled switches.
+
 network_vlans:
   lan: { id: 10, ipv4: 192.168.10.1, enabled: true, ipv6: true, roaming: true }
   kid: { id: 20, ipv4: 192.168.20.1, enabled: false, ipv6: true, roaming: true }
@@ -51,6 +27,7 @@ network_vlans:
   prod: { id: 40, ipv4: 192.168.40.1, enabled: false, ipv6: true, roaming: true }
   dev: { id: 50, ipv4: 192.168.50.1, enabled: false, ipv6: true, roaming: true }
   iot: { id: 60, ipv4: 192.168.60.1, enabled: false, ipv6: true, roaming: true }
+
 network_netmask: 255.255.255.0
 network_blackhole_vlan: 666
 network_wan6_prefix_length: 62
@@ -59,36 +36,22 @@ network_dnsmasq_port: 54
 network_domain_suffix: internal
 network_wan_device: ""
 network_lan_ports: ""
-# WAN uplink type: pppoe (main router) | dhcp | static | none (bypass / leaf).
 network_wan_proto: pppoe
-# PPPoE account name (non-secret; the password stays in vault.yml).
 pppoe_username: ""
-# Static-WAN parameters (network_wan_proto: static only).
 network_wan_ipaddr: ""
 network_wan_netmask: 255.255.255.0
 network_wan_gateway: ""
 network_wan_dns: []
-# Global IPv6 switch: when true a DHCPv6 + prefix-delegation WAN6 interface is
-# created and every VLAN whose `ipv6` flag is true gets a /64 (ip6assign) with
-# router advertisements. When false, WAN6, per-VLAN IPv6, RA, IPv6 firewall
-# filtering and IPv6 at the kernel level (sysctl) are all disabled.
 network_ipv6_enabled: true
-# Fail the slice when the uplink does not come up (set false to warn only).
 network_require_wan: true
 network_require_ipv6: true
-
-# --- Wireless ----------------------------------------------------------------
 wifi_country: CN
 wifi_ssid_basename: MyWifi
 wifi_iot_2g_only: true
 wifi_txpower_2g: 16
 wifi_txpower_5g: 19
 wifi_txpower_6g: 20
-# Global 802.11r/k/v switch; per VLAN it also needs that VLAN's `roaming` flag.
-# 802.11k/v additionally need the full wpad-mbedtls (else only 802.11r is on).
 wifi_roaming_enabled: true
-
-# --- SQM ---------------------------------------------------------------------
 sqm_enabled: true
 sqm_speedtest_download_mbps: []
 sqm_speedtest_upload_mbps: []
@@ -96,74 +59,36 @@ sqm_shaping_factor: 0.95
 sqm_link_type: ftth
 sqm_isp_vlan: single
 sqm_overhead_override: ""
-
-# --- Packages ----------------------------------------------------------------
-# Which dnsmasq/wpad variant the image ships is the operator's ImageBuilder/ASU
-# choice and is NOT preset here; the role probes capabilities where used.
 openwrt_package_mirror: https://mirrors.ustc.edu.cn/openwrt
-# AdGuard Home is opt-in and CONFIGURED by this role when enabled (its config is
-# injected). <service>_enabled toggles manage both the package and its config.
 adguardhome_enabled: false
-# daede (dae/daed eBPF proxy + luci-app-daede) is NOT an apk feed package, so it
-# is installed by its own slice with the upstream one-liner and never belongs in
-# openwrt_extra_packages. `daede_core` selects the backend; `daede_reinstall`
-# forces a re-run to upgrade.
 daede_enabled: false
 daede_core: daed
 daede_install_url: https://raw.githubusercontent.com/kenzok8/openwrt-daede/refs/heads/main/scripts/install.sh
 daede_reinstall: false
-# Attended Sysupgrade web UI + auto upgrade check (sets auto_search/upgrade_packages).
 install_attendedsysupgrade: true
-# Extra packages installed verbatim and NOT configured by this role. Anything
-# that needs configuration belongs in a slice + <service>_enabled toggle, not
-# here. Recommended sets:
-#   base:    openssl-util openssh-sftp-server rsync
-#   extras:  curl vim-full diffutils bind-dig nping conntrack tcpdump
-#   i18n:    luci-i18n-base-zh-cn luci-i18n-firewall-zh-cn
-#   stats:   luci-app-statistics collectd-mod-irq collectd-mod-sensors
-#   resize:  parted fdisk resize2fs   (online rootfs expansion)
 openwrt_extra_packages: []
-
-# --- AdGuard Home (used when adguardhome_enabled=true) ------------------------
-# The role injects AdGuardHome.yaml with a "family-safe, ultra-stable" filter set
-# (AdGuard DNS filter + OISD Big + CHN AdRules + URLHaus). The HTTP port is the
-# AdGuard web UI listener on this device.
 adguardhome_http_port: 8080
 adguardhome_language: zh-cn
+
 adguardhome_upstream_dns:
   - 223.5.5.5
   - 119.29.29.29
+
 adguardhome_bootstrap_dns:
   - 223.5.5.5
-adguardhome_user_rules: []
 
-# --- openNDS captive portal (used when opennds_enabled=true) ------------------
-# openNDS is in the apk feed but is CONFIGURED by this role, so it is a
-# <service>_enabled toggle, not part of openwrt_extra_packages. It captures
-# unauthenticated clients on `opennds_interface` and grants access through a FAS
-# (Forward Authentication Service) after login:
-#   local  : a PHP FAS (php8-cgi) served by lighttpd on the router.
-#   remote : an external HTTPS FAS (the FAS/RADIUS lives outside this repo).
+adguardhome_user_rules: []
 opennds_enabled: false
 opennds_interface: guest
 opennds_gateway_name: Guest WiFi
-# Simulated FQDN for CPD status / RFC 8910 option 114; must not be a site the
-# guest needs before login.
 opennds_gateway_fqdn: status.client
 opennds_fas_mode: local
-# local: fas_secure 2 (http, AES-256-CBC). remote: 3 (https + authmon).
 opennds_fas_secure_enabled: 2
-# Remote FAS FQDN (no scheme); required when opennds_fas_mode=remote.
 opennds_fas_host: ""
-# Local FAS must not use port 80 (openNDS forbids it); remote typically 443.
 opennds_fas_port: 2080
 opennds_fas_path: /fas-aes.php
-# Preauthenticated walled garden (autonomous). The remote FAS FQDN (and 443) is
-# added automatically in remote mode.
 opennds_walled_garden_fqdn: []
 opennds_walled_garden_ports: []
-# Reserved quota/session knobs (empty = unlimited / openNDS default), applied
-# globally; per-account values can be wired later through the FAS/BinAuth API.
 opennds_session_timeout: ""
 opennds_uploadrate: ""
 opennds_downloadrate: ""
@@ -172,39 +97,19 @@ opennds_downloadquota: ""
 opennds_fup_upload_throttle_rate: ""
 opennds_fup_download_throttle_rate: ""
 
-# --- Firewall ----------------------------------------------------------------
-# Destination of the IOT -> LAN Home-Assistant allow rule (the HA host's LAN
-# address). Only takes effect when the `iot` VLAN is enabled (the firewall slice
-# gates the whole IOT rule block on it), so a disabled iot zone carries no stale
-# address. Defaults to the `.252` host of the LAN subnet; override per host.
 firewall_iot_ha_dest_ip: >-
   {{ ((network_vlans.lan.ipv4 | default('')) | regex_replace('\.[0-9]+$', '.252'))
      if (network_vlans.iot.enabled | default(false) | bool) else '' }}
 
-# --- Monitoring (prometheus-node-exporter-lua) --------------------------------
-# Host metrics for the central Prometheus (the repo installs the Lua exporter the
-# OpenWrt feed ships, NOT the Go node_exporter the Debian-family projects use).
-# The single listen address is pinned to an interface name (`listen_interface`),
-# so the exporter binds that interface's address(es) instead of the packaged
-# `loopback` (127.0.0.1 only). `*` would bind every address.
 monitoring_enabled: true
 monitoring_listen_interface: "lan"
 monitoring_listen_port: 9100
-# Extra collector packages to install (the base package already ships meminfo,
-# loadavg, netdev, netclass, time, uname, filefd, selinux). Available in the feed:
-# netstat, filesystem, openwrt, thermal, hwmon, hostapd_stations, wifi,
-# wifi_stations, dawn, nat_traffic, nft, snmp6, unbound, mwan3, modemmanager,
-# textfile, uci_dhcp_host, ethtool, realtek, ubnt, bmx7.
+
 monitoring_collectors:
   - netstat
   - filesystem
   - openwrt
 
-# Forward the device's logd to the central syslog receiver (the observability
-# stack's Alloy `loki.source.syslog`; set `alloy_syslog_publish` there). Empty
-# target = no forwarding (OpenWrt cannot run Alloy itself). The receiver derives
-# the Loki `host` label from the syslog HOSTNAME lowercased, so set `hostname`
-# above to the inventory/peer name (RT-Main-1 -> rt-main-1).
 monitoring_syslog_target: ""
 monitoring_syslog_port: 5514
 monitoring_syslog_proto: "udp"

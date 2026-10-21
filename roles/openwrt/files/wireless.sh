@@ -1,17 +1,8 @@
 #!/bin/sh
-# OpenWrt wireless configuration: regulatory domain, txpower/cell-density per
-# band, and one multi-SSID AP per user-facing VLAN (LAN/KID/GUEST/IOT), with
-# isolation on GUEST/IOT and optional 802.11r/k/v roaming. Roaming is gated by
-# the global OWRT_WIFI_ROAMING_ENABLED and each VLAN's roaming flag (the 5th
-# field of OWRT_VLANS). Rebuilds the managed wifi-iface sections and only
-# commits + reloads when they differ.
 set -eu
 
 fail() { echo "ERROR: $*" >&2; exit 1; }
 
-# Capability probe: 802.11k/v (rrm_*, time advertisement) require the full
-# `wpad-mbedtls`; the default `wpad-basic-mbedtls` only supports 802.11r. When
-# the full wpad is absent we keep 802.11r and skip k/v with a warning.
 has_full_wpad=0
 if apk list --installed 2>/dev/null | grep -q '^wpad-mbedtls-'; then
     has_full_wpad=1
@@ -34,8 +25,6 @@ vlan_index_of() {
     echo $(( $1 / 10 ))
 }
 
-# Per-VLAN roaming flag (5th field of OWRT_VLANS: name:id:ipv4:ipv6:roaming).
-# Missing field defaults to enabled.
 vlan_roaming_of() {
     for rec in $OWRT_VLANS; do
         n="${rec%%:*}"
@@ -56,7 +45,6 @@ key_of() {
     esac
 }
 
-# --- Detect radios ------------------------------------------------------------
 all_radios=""
 for radio in $(uci show wireless 2>/dev/null | grep '=wifi-device$' | cut -d. -f2 | cut -d= -f1); do
     band="$(uci -q get "wireless.${radio}.band" 2>/dev/null || true)"
@@ -75,7 +63,6 @@ fi
 
 before="$(uci export wireless 2>/dev/null | md5sum)"
 
-# --- Regulatory domain + per-band radio settings ------------------------------
 radios_2g=""; radios_5g=""; radios_6g=""
 for entry in $all_radios; do
     radio="${entry%%:*}"
@@ -95,7 +82,6 @@ first_2g="$(echo $radios_2g | awk '{print $1}')"
 first_5g="$(echo $radios_5g | awk '{print $1}')"
 first_6g="$(echo $radios_6g | awk '{print $1}')"
 
-# --- Remove previous AP interfaces, then rebuild ------------------------------
 for section in $(uci show wireless 2>/dev/null | grep '=wifi-iface$' | cut -d. -f2 | cut -d= -f1); do
     uci -q delete "wireless.${section}"
 done
@@ -120,7 +106,6 @@ create_ap() {
     uci set "wireless.${section}.key=${key}"
     uci set "wireless.${section}.ssid=${OWRT_WIFI_SSID_BASENAME}${index}"
 
-    # Client isolation is a per-VLAN property, independent of roaming.
     case "$iface" in
         guest|iot)
             uci set "wireless.${section}.isolate=1"
@@ -130,8 +115,6 @@ create_ap() {
             ;;
     esac
 
-    # 802.11r/k/v fast roaming: enabled only when the global switch AND this
-    # VLAN's roaming flag are both true.
     if [ "${OWRT_WIFI_ROAMING_ENABLED:-true}" = "true" ] && [ "$roaming" != "0" ]; then
         uci set "wireless.${section}.ieee80211r=1"
         uci set "wireless.${section}.mobility_domain=${mobility}"
@@ -169,7 +152,6 @@ for iface in $OWRT_ENABLED_VLANS; do
     fi
 done
 
-# --- Commit + reload only when the configuration changed ----------------------
 echo "HAS_WIFI=1"
 after="$(uci export wireless 2>/dev/null | md5sum)"
 if [ "$before" != "$after" ]; then

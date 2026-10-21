@@ -1,21 +1,4 @@
 ---
-# ==============================================================================
-# Load the control-node root private keys into the running SSH agent
-# (playbooks/ssh_agent_load.yml)
-# ==============================================================================
-# The SSH agent is key-based, not path-based: it holds private keys and the
-# device's authorized_keys decides which is accepted. This playbook loads the
-# private keys the operator recorded explicitly in each host's configuration
-# (root_ssh_privkey_file, including per-host overrides); the path is never
-# derived from the public key.
-#
-# Run via `make ssh-agent-load`, which starts/reuses the pinned Keychain agent
-# (`keychain agent start --eval`) in the current shell first. Keys that OpenSSH
-# rejects because of file permissions (e.g. on the WSL /mnt/c mount, mode 0777)
-# are loaded via stdin (`ssh-add - < key`), which skips the permission check.
-# This is why key loading lives here rather than in Keychain.
-# ==============================================================================
-
 - name: "Load the control-node root private keys into the running SSH agent"
   hosts: localhost
   gather_facts: false

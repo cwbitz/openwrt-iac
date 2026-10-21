@@ -13,9 +13,6 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     env:
-      # Vault-free CI config: no `vault_password_file`, placeholder inventory.
-      # The committed ansible.cfg is for operators and preloads their local
-      # vault password file, which does not exist on GitHub.
       ANSIBLE_CONFIG: ci/ansible-ci.cfg
     steps:
       - name: Check out

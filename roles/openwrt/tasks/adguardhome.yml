@@ -1,10 +1,4 @@
 ---
-# AdGuard Home slice: render and inject AdGuardHome.yaml, then (re)start the
-# service. Enabled by `adguardhome_enabled` (per host). The config puts AGH on
-# :53 and points local-domain lookups at the per-zone dnsmasq instances
-# (127.0.0.1:network_dnsmasq_port); the dhcp slice must therefore expose dnsmasq
-# on that port and hand :53 to AdGuard Home.
-
 - name: Render the AdGuard Home config
   ansible.builtin.set_fact:
     adguardhome_cfg_b64: "{{ lookup('template', role_path + '/templates/AdGuardHome.yaml.j2') | b64encode }}"

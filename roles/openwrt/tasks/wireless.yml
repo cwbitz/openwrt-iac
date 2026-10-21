@@ -1,8 +1,4 @@
 ---
-# Wireless slice: radios (country/txpower/cell-density), multi-SSID APs per
-# VLAN with optional 802.11r/k/v roaming (global wifi_roaming_enabled +
-# per-VLAN network_vlans[].roaming) and the bundled autotuning helper.
-
 - name: Configure wireless (radios, SSIDs, roaming)
   ansible.builtin.script: wireless.sh
   environment:
@@ -19,7 +15,6 @@
     OWRT_WIFI_GUEST_KEY: "{{ wifi_guest_key }}"
     OWRT_WIFI_IOT_KEY: "{{ wifi_iot_key }}"
     OWRT_TIMEZONE_CODE: "{{ timezone_code }}"
-    # name:id:ipv4:ipv6:roaming (1/0 flags; the VLAN table is the per-zone store).
     OWRT_VLANS: >-
       {% for name, vlan in openwrt_vlans_active.items() -%}
       {{ name }}:{{ vlan.id }}:{{ vlan.ipv4 }}:{{ 1 if (vlan.ipv6 | default(true)) else 0 }}:
@@ -31,10 +26,6 @@
   no_log: true
   # noqa: command-instead-of-shell (script module is required; no target Python)
 
-# Deploy the autotuning helper only when the device actually has Wi-Fi radios
-# (the wireless slice reports HAS_WIFI=1). Deploy the script in small base64
-# chunks: a single large raw command exceeds the device SSH server's
-# command-size limit and drops the connection.
 - name: Load wifi-autotune.sh as base64
   ansible.builtin.set_fact:
     openwrt_wifi_autotune_b64: "{{ lookup('file', role_path + '/files/wifi-autotune.sh') | b64encode }}"

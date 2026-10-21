@@ -1,7 +1,5 @@
 #!/bin/sh
-# Automatic Wi-Fi txpower tuning based on retry/failure rate analysis
 
-# Prevent sourcing
 case "${0##*/}" in
     sh|-sh|ash|-ash|bash|-bash)
         echo "Error: This script must be executed as a standalone process, not sourced into the current shell."
@@ -17,7 +15,6 @@ if ! lock -n "$lockfile"; then
 fi
 trap 'lock -u "$lockfile"' EXIT INT TERM
 
-# Build the AP interface list from ubus (radio:ifname:band).
 echo "Detecting wireless radios and AP interfaces..."
 wireless_status=$(ubus call network.wireless status)
 
@@ -84,7 +81,6 @@ if [ -n "$(uci changes wireless)" ]; then
   wifi reload
   echo "Initial configuration applied. Waiting 10s for Wi-Fi to stabilize..."
 
-  # Visual progress bar for 10s wait
   printf "Waiting: [%10s]\r" ""
   for i in $(seq 1 10); do
     printf "Waiting: ["
@@ -98,7 +94,6 @@ if [ -n "$(uci changes wireless)" ]; then
 fi
 echo ""
 
-# Aggregate statistics and adjust txpower per radio
 for radio_band in $(echo "$ap_list" | tr ' ' '\n' | cut -d: -f1,3 | sort -u); do
   radio="${radio_band%%:*}"
   band="${radio_band##*:}"
@@ -131,7 +126,6 @@ for radio_band in $(echo "$ap_list" | tr ' ' '\n' | cut -d: -f1,3 | sort -u); do
 
   echo "Collecting aggregated statistics (30s sampling period)..."
 
-  # Sample 1
   tx1_total=0
   fa1_total=0
   re1_total=0
@@ -167,7 +161,6 @@ STATS
   printf "%30s" "" | tr ' ' '#'
   printf "] Done\n"
 
-  # Sample 2
   tx2_total=0
   fa2_total=0
   re2_total=0
@@ -201,7 +194,6 @@ STATS
     continue
   fi
 
-  # Calculate failure rate (fr) and retry rate (rr)
   fr=$(awk "BEGIN{printf \"%.2f\", ($fad/$txd)*100}")
   rr=$(awk "BEGIN{printf \"%.2f\", ($red/$txd)*100}")
 
@@ -216,42 +208,29 @@ STATS
     6g) min_txpower=17; max_txpower=23 ;;
   esac
 
-  # Tuning policy (conservative - reduce interference only):
-  #   High RR (>10%) + High FR (>1%): Signal too weak -> increase power (exception)
-  #   High RR (>8%)  + Low FR (<1%):  Interference    -> reduce power
-  #   Low RR (<8%)   + Low FR (<1%):  Optimal         -> no change (no auto-increase)
-
   new_txpower="$cur_txpower"
 
-  # Critical: High failure rate safety check
   if awk "BEGIN{exit !($fr > 1)}"; then
     echo "WARNING: High failure rate (${fr}%) detected - signal quality critical!"
     if awk "BEGIN{exit !($rr > 10)}"; then
-      # High retry + high failure = signal too weak, need more power
       new_txpower=$((cur_txpower + 2))
       echo "Signal strength insufficient. Increasing txpower by 2 dB: ${cur_txpower} → ${new_txpower} dBm"
     elif awk "BEGIN{exit !($rr > 5)}"; then
-      # High failure with moderate retry = possible interference + weak signal
       echo "Failure rate high with moderate retry rate (${rr}%). Reducing interference."
       new_txpower=$((cur_txpower - 1))
       echo "Reducing txpower by 1 dB: ${cur_txpower} → ${new_txpower} dBm"
     else
-      # High failure with low retry = abnormal, maintain for further observation
       echo "Failure rate high but retry rate low (${rr}%). Maintaining for observation."
     fi
   elif awk "BEGIN{exit !($rr > 15)}"; then
-    # Very high retry rate with low failure rate = too much power/interference
     new_txpower=$((cur_txpower - 2))
     echo "Retry rate (${rr}%) is very high (>15%)"
     echo "Reducing txpower by 2 dB: ${cur_txpower} → ${new_txpower} dBm"
   elif awk "BEGIN{exit !($rr > 8)}"; then
-    # Moderate retry rate with low failure rate = slight interference
     new_txpower=$((cur_txpower - 1))
     echo "Retry rate (${rr}%) is moderate (8-15%)"
     echo "Reducing txpower by 1 dB: ${cur_txpower} → ${new_txpower} dBm"
   else
-    # Optimal range: No automatic power increase to avoid positive feedback loop
-    # Manual adjustment recommended if coverage expansion is needed
     echo "Retry rate (${rr}%) is optimal (<8%). No adjustment needed."
   fi
 

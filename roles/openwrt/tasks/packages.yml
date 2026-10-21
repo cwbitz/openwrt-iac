@@ -1,8 +1,4 @@
 ---
-# Package slice: apk feed mirror, AdGuard Home and extra packages, plus SQM.
-# dnsmasq-full / wpad-mbedtls must be baked into the firmware and are verified,
-# not installed, here.
-
 - name: Install packages (apk mirror, AdGuard Home, extras)
   ansible.builtin.script: packages.sh
   environment:

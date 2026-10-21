@@ -1,7 +1,4 @@
 ---
-# Firewall slice: hardened defaults, per-zone policies, the zone forwarding
-# matrix and the explicit WAN/KID/GUEST/PROD/DEV/IOT rules.
-
 - name: Configure the firewall (zones, forwarding, rules)
   ansible.builtin.script: firewall.sh
   environment:

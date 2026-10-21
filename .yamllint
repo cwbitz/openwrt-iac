@@ -1,13 +1,10 @@
 ---
 # yamllint config. Ansible template files (*.j2) and bundled shell scripts are
-# excluded because they are not plain YAML.
 extends: default
 
 rules:
-  # Settings required for compatibility with ansible-lint.
   comments:
     min-spaces-from-content: 1
-  # Long Jinja expressions / URLs / firewall rule names are idiomatic in Ansible.
   line-length:
     max: 160
   comments-indentation: false
@@ -16,7 +13,6 @@ rules:
   octal-values:
     forbid-implicit-octal: true
     forbid-explicit-octal: true
-  # Handwritten Ansible YAML often omits the --- document start.
   document-start:
     present: true
     level: warning
@@ -24,15 +20,9 @@ rules:
 ignore:
   - "*.tpl"
   - "*.j2"
-  # Installed collections / local runtime caches are never linted.
   - "collections/"
   - ".ansible/"
   - ".cache/"
-  # Ansible Vault files are not linted here: the real ones are encrypted blobs
-  # (local-only, gitignored) and the committed `vault.yml.example` schemas omit
-  # the `---` document start on purpose to match the generated vault layout.
   - "inventory/**/vault.yml"
   - "inventory/**/vault.yml.example"
-  # GitHub Actions workflows are not Ansible YAML; their `on:` key trips the
-  # YAML 1.1 truthy rule (a false positive). GitHub validates them.
   - ".github/"

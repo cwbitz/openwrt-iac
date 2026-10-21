@@ -1,10 +1,4 @@
 ---
-# openNDS captive-portal slice: points openNDS at a local (PHP) or remote FAS,
-# rebuilds the managed UCI options, deploys the local FAS assets and restarts
-# only when the rendered config changed. The `opennds` package (and, for a local
-# FAS, lighttpd + php8-cgi) is installed by the packages slice; the vault
-# credentials reach the device only through script environment variables.
-
 - name: Assert the captive-portal interface is an enabled VLAN
   ansible.builtin.assert:
     that:

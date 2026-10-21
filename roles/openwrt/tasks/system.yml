@@ -1,6 +1,4 @@
 ---
-# System slice: hostname, timezone, NTP sync, dropbear (key-based) and LuCI theme.
-
 - name: Warn when SSH password auth is disabled without an installed key
   ansible.builtin.debug:
     msg: >-
@@ -30,8 +28,6 @@
   changed_when: "'__CHANGED__' in openwrt_system.stdout"
   # noqa: command-instead-of-shell (script module is required; no target Python)
 
-# The dropbear restart is deferred to the end of the play (handler) so it cannot
-# kill the SSH session of a running task; only do it when its config changed.
 - name: Queue the dropbear restart when its config changed
   ansible.builtin.raw: "true"
   changed_when: "'DROPBEAR_CHANGED=1' in openwrt_system.stdout"

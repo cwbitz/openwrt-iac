@@ -1,7 +1,4 @@
 ---
-# DHCP/DNS slice: one dnsmasq instance per zone, per-zone DHCP servers, cross-zone
-# name resolution and AdGuard Home as the upstream resolver.
-
 - name: Configure DHCP and DNS (per-zone dnsmasq instances)
   ansible.builtin.script: dhcp.sh
   environment:

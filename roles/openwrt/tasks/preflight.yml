@@ -1,8 +1,4 @@
 ---
-# Detect the SSH link type, the switch mode (DSA / none) and the WAN/LAN port
-# topology. Fails early on unsupported devices (single-arm, legacy swconfig,
-# Wi-Fi session) so later slices never touch the network on a bad link.
-
 - name: "Preflight: detect link type, switch mode and port topology"
   ansible.builtin.script: preflight.sh
   environment:

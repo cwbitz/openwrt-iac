@@ -1,45 +1,17 @@
 ---
-# Secret bridge: the vault stores every sensitive value under a `vault_`-prefixed
-# key; the role exposes each one under a de-prefixed name so task files only ever
-# reference the de-prefixed placeholder (e.g. {{ pppoe_password }}). The vault
-# itself is loaded automatically by Ansible (group_vars host_vars) and refreshed
-# at runtime by the `secrets` slice after auto-generation.
-#
-# Per-host vaults (host_vars/<host>/vault.yml) override the group vault, so the
-# same de-prefixed names work for both.
+adguardhome_schema_version: 34
 
-# --- WAN PPPoE ---------------------------------------------------------------
 pppoe_password: "{{ vault_pppoe_password | default('', true) }}"
-
-# --- Wireless ----------------------------------------------------------------
 wifi_lan_key: "{{ vault_wifi_lan_key | default('', true) }}"
 wifi_kid_key: "{{ vault_wifi_kid_key | default('', true) }}"
 wifi_guest_key: "{{ vault_wifi_guest_key | default('', true) }}"
 wifi_iot_key: "{{ vault_wifi_iot_key | default('', true) }}"
-
-# --- openNDS captive portal --------------------------------------------------
-# Pre-shared FAS key (auto-generated) and the local FAS credential tables
-# (operator-set lists in the vault; plaintext passwords are hashed when the
-# role renders the PHP FAS).
 opennds_faskey: "{{ vault_opennds_faskey | default('', true) }}"
 opennds_accounts: "{{ vault_opennds_accounts | default([], true) }}"
 opennds_vouchers: "{{ vault_opennds_vouchers | default([], true) }}"
-
-# ==============================================================================
-# Role-internal constants (not operator-overridable; inventory cannot set these)
-# ==============================================================================
-
-# --- Internal path bases ------------------------------------------------------
-# Per-host vault, the single secret store for every device (auto-generated and
-# operator-set values alike). `inventory_dir` is the directory of the active
-# inventory (inventory/), the same base the shared helpers role uses — no
-# playbook-relative arithmetic.
 vault_file: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/vault.yml"
-# Where the role deploys the bundled maintenance scripts.
 openwrt_script_dir: /etc/scripts
 
-# --- Derived VLAN set ---------------------------------------------------------
-# lan + every VLAN whose enabled flag is true (order preserved).
 openwrt_vlans_active: >-
   {{ (
        (network_vlans | dict2items | selectattr('key', 'equalto', 'lan') | list)
@@ -48,13 +20,4 @@ openwrt_vlans_active: >-
           | selectattr('value.enabled') | list)
      ) | items2dict }}
 
-# --- Wireless -----------------------------------------------------------------
-# WPA3-transition encryption for every SSID.
 wifi_encryption: sae-mixed
-
-# --- AdGuard Home -------------------------------------------------------------
-# AGH config schema written into the injected file. It MUST be >= the schema the
-# installed AdGuard Home ships with (34 for 0.107.x); if it is missing/older AGH
-# runs its config migrator on every start, which corrupts `bootstrap_dns` and
-# crash-loops the service. Bump it when a newer AGH raises its schema.
-adguardhome_schema_version: 34

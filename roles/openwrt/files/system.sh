@@ -1,8 +1,4 @@
 #!/bin/sh
-# OpenWrt system configuration: hostname, timezone, NTP sync, dropbear and the
-# LuCI dark theme. Idempotent. Dropbear management is OPT-IN (OWRT_MANAGE_DROPBEAR)
-# because restarting the SSH server can drop the connection running this script;
-# when enabled, the service restart is deferred to a playbook handler.
 set -eu
 
 manage_dropbear="${OWRT_MANAGE_DROPBEAR:-true}"
@@ -15,17 +11,14 @@ sys_before="$( { uci export system; uci export luci; } 2>/dev/null | md5sum)"
 db_before=""
 [ "$manage_dropbear" = "true" ] && db_before="$(uci export dropbear 2>/dev/null | md5sum)"
 
-# --- Hostname + timezone ------------------------------------------------------
 uci -q get system.@system[0] >/dev/null 2>&1 || uci add system system
 uci set "system.@system[0].hostname=$OWRT_HOSTNAME"
 uci set "system.@system[0].zonename=$OWRT_TIMEZONE"
 uci set "system.@system[0].timezone=$OWRT_TIMEZONE_CODE"
 
-# --- LuCI theme --------------------------------------------------------------
 uci set luci.main=core
 uci set luci.main.mediaurlbase="${OWRT_LUCI_MEDIAURLBASE:-/luci-static/bootstrap-dark}"
 
-# --- dropbear (LAN interface; password auth optional) -------------------------
 if [ "$manage_dropbear" = "true" ]; then
     for section in $(uci show dropbear | cut -d= -f1 | cut -d. -f2); do
         uci -q delete "dropbear.$section"
@@ -67,7 +60,6 @@ if [ "$manage_dropbear" = "true" ]; then
     fi
 fi
 
-# --- Root authorized key (read per connection; no dropbear restart needed) ----
 if [ -n "${OWRT_ROOT_SSH_PUBKEY:-}" ]; then
     auth=/etc/dropbear/authorized_keys
     mkdir -p /etc/dropbear
@@ -79,11 +71,6 @@ if [ -n "${OWRT_ROOT_SSH_PUBKEY:-}" ]; then
     chmod 600 "$auth"
 fi
 
-# --- Register the router's own name in /etc/hosts -----------------------------
-# dnsmasq's add_local_fqdn does not reliably publish the router name for
-# per-instance dnsmasq configs, so manage a static /etc/hosts entry here
-# (marked `openwrt-iac`). With dnsmasq `expand-hosts`, this makes <hostname>
-# resolve as well as its zone FQDN (<hostname>.<zone>.<domain_suffix>).
 if [ -n "${OWRT_LAN_IP:-}" ]; then
     tmp_hosts="$(mktemp)"
     grep -v 'openwrt-iac' /etc/hosts > "$tmp_hosts" 2>/dev/null || true
@@ -95,7 +82,6 @@ if [ -n "${OWRT_LAN_IP:-}" ]; then
     rm -f "$tmp_hosts"
 fi
 
-# --- Synchronize system time (first reachable server) -------------------------
 if command -v ntpd >/dev/null 2>&1; then
     service sysntpd stop 2>/dev/null || true
     synced=0
