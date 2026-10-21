@@ -315,7 +315,7 @@ agent-check: ensure-keychain
 		exit 1; \
 	fi
 
-lint: vault-init
+lint: vault-init validate-knobs
 	@tmp=$$(mktemp --suffix=.yml); \
 	cp inventory/hosts.yml.example $$tmp; \
 	trap 'rm -f $$tmp' EXIT; \
@@ -351,14 +351,14 @@ hostkey-init: vault-init ## Refresh every managed host's SSH host key in known_h
 	done; \
 	echo "host keys refreshed in $$nh"
 
-dry-run: vault-init agent-fallback ## Dry-run (--check --diff; raw/script tasks are skipped; ANS_EXTRA=<extra -e vars>; REFRESH=1 refreshes host keys first)
+dry-run: vault-init validate-knobs agent-fallback ## Dry-run (--check --diff; raw/script tasks are skipped; ANS_EXTRA=<extra -e vars>; REFRESH=1 refreshes host keys first)
 	@test -f $(INV) || { echo "ERROR: $(INV) missing — copy inventory/hosts.yml.example to inventory/hosts.yml first."; exit 1; }
 	@if [ -n "$(REFRESH)" ]; then $(MAKE) --no-print-directory hostkey-init; fi
 	@echo "WARNING: raw/script tasks do not support check mode and are reported as skipped;" >&2
 	@echo "         this is a coarse preview, not a true diff." >&2
 	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/openwrt.yml $(ANS_LIMIT_ARG) $(ANS_EXTRA) --check --diff
 
-deploy: install vault-init agent-fallback ## Configure the OpenWrt device(s); ANS_LIMIT=<host> to target one; ANS_EXTRA=<extra -e vars>; REFRESH=1 refreshes host keys first
+deploy: install vault-init validate-knobs agent-fallback ## Configure the OpenWrt device(s); ANS_LIMIT=<host> to target one; ANS_EXTRA=<extra -e vars>; REFRESH=1 refreshes host keys first
 	@test -f $(INV) || { echo "ERROR: $(INV) missing — copy inventory/hosts.yml.example to inventory/hosts.yml first."; exit 1; }
 	@if [ -n "$(REFRESH)" ]; then $(MAKE) --no-print-directory hostkey-init; fi
 	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/openwrt.yml $(ANS_LIMIT_ARG) $(ANS_EXTRA)
@@ -369,3 +369,8 @@ print: vault-init ## Print resolved host vars (incl. decrypted vault)
 	test -n "$$host" || { echo "ERROR: HOST is required (inventory has no single host), e.g. HOST=openwrt-main"; exit 1; }; \
 	echo "Resolved host: $$host"; \
 	ansible-inventory -i $(INV) --host "$$host" --yaml
+
+.PHONY: validate-knobs
+validate-knobs: vault-init
+	@test -f $(INV) || { echo "validate-knobs: $(INV) missing, skipped"; exit 0; }
+	$(ANS_PLAY) -i $(INV) playbooks/validate_knobs.yml
