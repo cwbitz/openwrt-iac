@@ -29,22 +29,10 @@ import os
 import re
 import sys
 
-# --------------------------------------------------------------------------------
-# Exclusions (explicit and documented — keep them in sync with the project).
-# --------------------------------------------------------------------------------
-# Role-internal constants that live in defaults/: the fixed internal ports. They
-# are not per-device knobs (node_exporter's listen port, syslog port).
 INTERNAL = {"monitoring_listen_port", "monitoring_syslog_port"}
-# Control-node tooling, never an operator knob (the ansible-vault password path).
 TOOLING = {"helper_vault_password_file", "helper_ansible_vault_bin"}
-# Values derived at run time from another setting: not per-device knobs, so they
-# are absent from the example (setting one, even empty, defeats the derivation).
 DERIVED = {"firewall_iot_ha_dest_ip"}
-# Vault-bound inputs (the example references the vault variable while the role
-# default adds a `| default('', true)` guard) — none in defaults/ today.
-VAULT_BOUND: set[str] = set()
 
-# The operator template and the declaration sites it must mirror.
 EXAMPLE = "inventory/host_vars/example/main.yml"
 SCAN_GLOBS = ["roles/*/defaults/main.yml"]
 
@@ -169,8 +157,6 @@ def main(argv: list[str]) -> int:
             continue
         if key not in active:
             problems.append(f"{key}: missing from the example (default {default!r} in {source})")
-            continue
-        if key in VAULT_BOUND:
             continue
         if default is not None and active[key] != default:
             problems.append(
