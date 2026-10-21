@@ -1,9 +1,4 @@
 #!/bin/sh
-# openNDS captive-portal slice. Rebuilds the managed UCI options in
-# /etc/config/opennds, deploys the local PHP FAS assets (base64 payloads passed
-# through the environment) and points openNDS at a local or remote FAS. The
-# portal is restarted only when the rendered config or the FAS assets changed.
-# fwhook_enabled keeps the portal working across fw4 (nftables) restarts.
 set -eu
 
 [ "${OWRT_OPENNDS_ENABLED:-false}" = "true" ] || { echo "__OK__"; exit 0; }
@@ -61,7 +56,6 @@ write_if_changed() {
 section="$(uci show opennds 2>/dev/null | sed -n 's/^opennds\.\([^.]*\)=opennds$/\1/p' | head -n1)"
 [ -n "$section" ] || section="setup"
 
-# --- Local PHP FAS assets (lighttpd + php8-cgi) -------------------------------
 if [ "$mode" = "local" ]; then
     [ -n "$iface_ip" ] || { echo "ERROR: cannot determine ${iface} IPv4 address." >&2; exit 1; }
 
@@ -91,7 +85,6 @@ else
     fi
 fi
 
-# --- Managed UCI options ------------------------------------------------------
 before="$(uci export opennds 2>/dev/null | md5sum)"
 
 uci set "opennds.${section}.enabled=1"
@@ -100,7 +93,6 @@ uci set "opennds.${section}.gatewayinterface=${iface}"
 uci set "opennds.${section}.gatewayport=${gw_port}"
 uci set "opennds.${section}.gatewayname=${gw_name}"
 uci set "opennds.${section}.gatewayfqdn=${gw_fqdn}"
-# The dhcp slice owns /etc/config/dhcp and sets option 114 itself.
 uci set "opennds.${section}.dhcp_default_url_enable=0"
 uci set "opennds.${section}.fasport=${fasport}"
 uci set "opennds.${section}.faspath=${faspath}"
@@ -115,8 +107,6 @@ else
     uci -q delete "opennds.${section}.fasremoteip" || true
 fi
 
-# Autonomous walled garden for preauthenticated clients. The remote FAS FQDN and
-# 443 are added automatically so the login page itself is reachable.
 uci -q delete "opennds.${section}.walledgarden_fqdn_list" || true
 uci -q delete "opennds.${section}.walledgarden_port_list" || true
 walled_fqdns="${OWRT_OPENNDS_WALLED_FQDN:-}"
@@ -134,7 +124,6 @@ for p in $walled_ports; do
     uci add_list "opennds.${section}.walledgarden_port_list=${p}"
 done
 
-# Reserved session/quota/rate knobs (only written when the operator set them).
 for pair in \
     "sessiontimeout=${OWRT_OPENNDS_SESSION_TIMEOUT:-}" \
     "uploadrate=${OWRT_OPENNDS_UPLOADRATE:-}" \
@@ -160,7 +149,6 @@ else
     uci revert opennds 2>/dev/null || true
 fi
 
-# --- Enable / (re)start -------------------------------------------------------
 if [ "$mode" = "local" ] && [ -x /etc/init.d/lighttpd ]; then
     service lighttpd enable 2>/dev/null || true
 fi

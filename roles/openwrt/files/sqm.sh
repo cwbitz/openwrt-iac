@@ -1,8 +1,4 @@
 #!/bin/sh
-# OpenWrt SQM (cake/piece_of_cake) configuration. The shaping rate is derived
-# from the minimum of three speed tests per direction times a shaping factor.
-# The link-layer overhead is calculated from the physical link type and the ISP
-# VLAN tagging (or taken from an explicit override). Idempotent.
 set -eu
 
 [ "${OWRT_SQM_ENABLED:-true}" = "true" ] || { echo "__OK__"; exit 0; }
@@ -13,14 +9,12 @@ if [ -z "${OWRT_SQM_DL_TESTS:-}" ] || [ -z "${OWRT_SQM_UL_TESTS:-}" ]; then
     exit 0
 fi
 
-# --- Baselines (minimum of the provided tests) --------------------------------
 min_of() {
     printf '%s\n' "$@" | sort -n | head -n1
 }
 dl_baseline="$(min_of $OWRT_SQM_DL_TESTS)"
 ul_baseline="$(min_of $OWRT_SQM_UL_TESTS)"
 
-# --- Shaping factor (0.90 - 0.99) -> integer percent --------------------------
 factor="${OWRT_SQM_SHAPING_FACTOR:-0.95}"
 pct="${factor#0.}"
 [ "${#pct}" -eq 1 ] && pct=$(( pct * 10 ))
@@ -28,11 +22,9 @@ pct="${factor#0.}"
 dl_rate=$(( dl_baseline * 1000 * pct / 100 ))
 ul_rate=$(( ul_baseline * 1000 * pct / 100 ))
 
-# --- WAN interface (default route) -------------------------------------------
 wan_iface="$(ip route 2>/dev/null | awk '/^default/ {print $5; exit}' || true)"
 [ -n "$wan_iface" ] || { echo "ERROR: unable to detect the WAN interface." >&2; exit 1; }
 
-# --- Link-layer overhead ------------------------------------------------------
 if [ -n "${OWRT_SQM_OVERHEAD_OVERRIDE:-}" ]; then
     overhead="$OWRT_SQM_OVERHEAD_OVERRIDE"
 else
@@ -52,7 +44,6 @@ else
     overhead=$(( pppoe_overhead + extra + vlan ))
 fi
 
-# --- Apply (only commit when the queue configuration differs) ------------------
 before="$(uci export sqm 2>/dev/null | md5sum)"
 
 uci set sqm.wan=queue

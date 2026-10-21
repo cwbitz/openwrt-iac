@@ -1,25 +1,4 @@
 ---
-# ==============================================================================
-# Connection probe (playbooks/connectivity_probe.yml)
-# ==============================================================================
-# Probes EVERY host in the `openwrt` group and selects a working credential per
-# host, trying a `root` SSH-agent key first and then the `root` password. The chosen
-# connection vars are injected with add_host, so hosts.yml sets no connection
-# user. All slice tasks are idempotent, so a run from any reachable state
-# converges.
-#
-# This play is imported first by playbooks/openwrt.yml (so a normal run always
-# injects credentials). `make deploy` also runs this file standalone as the
-# credential gate: when it fails, the Keychain agent fallback is loaded and the
-# full playbook is retried.
-# ==============================================================================
-
-# Preflight on the control node: every managed host's connection address lives in
-# the gitignored inventory (the committed template carries the CHANGE_ME_HOST_IP
-# placeholder). It is validated here, as an implicit localhost play and before
-# any connection is attempted, so an unfilled entry fails with the command that
-# fixes it instead of an opaque SSH-resolution error. Tagged [always], so focused
-# runs check it too.
 - name: "Preflight: verify the managed hosts are configured"
   hosts: localhost
   connection: local
@@ -76,7 +55,6 @@
       changed_when: false
       failed_when: false
       no_log: true
-      # Always run so a `--tags <slice>` run still injects the connection vars.
       tags: [always]
       register: openwrt_probe
       # noqa: command-instead-of-shell (sshpass needs an inline SSHPASS env var)

@@ -1,8 +1,4 @@
 #!/bin/sh
-# OpenWrt preflight: verify the SSH session is over Ethernet, detect the switch
-# mode (DSA / none) and resolve the WAN/LAN port topology from /etc/board.json.
-# Runs with raw/script (no target Python). Emits key=value lines on stdout and
-# exits non-zero with a message on stderr when the device is unsupported.
 set -eu
 
 fail() {
@@ -10,7 +6,6 @@ fail() {
     exit 1
 }
 
-# --- 1. Refuse to run over Wi-Fi (a VLAN re-apply would drop the session) ------
 client_ip="$(echo "${SSH_CONNECTION:-}" | awk '{print $1}')"
 [ -n "$client_ip" ] || fail "SSH_CONNECTION is not set; run this role over SSH."
 
@@ -34,7 +29,6 @@ if [ -n "$client_mac" ] && command -v iw >/dev/null 2>&1; then
     done
 fi
 
-# --- 2. Detect the switch mode -----------------------------------------------
 sw_mode="none"
 if ls /sys/class/net/*/dsa >/dev/null 2>&1; then
     sw_mode="dsa"
@@ -42,7 +36,6 @@ elif [ -d /sys/class/net/switch0 ] || ls /sys/class/net/*/swconfig >/dev/null 2>
     sw_mode="swconfig"
 fi
 
-# --- 3. Enumerate physical Ethernet ports -------------------------------------
 eth_ports=""
 for path in /sys/class/net/*; do
     iface="${path##*/}"
@@ -65,7 +58,6 @@ port_count="$(printf '%s\n' $eth_ports | grep -c . || true)"
 [ "$port_count" -gt 1 ] || fail "single-arm routers (one ethernet port) are not supported."
 [ "$sw_mode" != "swconfig" ] || fail "legacy swconfig switch mode is not supported."
 
-# --- 4. Resolve WAN/LAN port topology -----------------------------------------
 board_json="/etc/board.json"
 wan_device="${OWRT_WAN_DEVICE:-}"
 lan_ports=""
@@ -98,9 +90,6 @@ fi
 [ -n "$wan_device" ] || fail "could not determine the WAN device from $board_json."
 [ -n "$trunk_port" ] || fail "could not determine the LAN trunk port from $board_json."
 
-# --- 5. Pure-AP mode: bridge the uplink into br-lan ---------------------------
-# In AP mode there is no routed WAN: the former WAN port becomes the trunk that
-# carries every VLAN to the main router, and all LAN ports join br-lan.
 mode="${OWRT_MODE:-router}"
 if [ "$mode" = "ap" ]; then
     filtered="$(echo "$lan_ports" | tr ' ' '\n' | grep -vx "$wan_device" | tr '\n' ' ')"
@@ -111,7 +100,6 @@ if [ "$mode" = "ap" ]; then
     wan_device=""
 fi
 
-# --- 6. Emit the resolved topology -------------------------------------------
 cat <<EOF
 mode=$mode
 switch_mode=$sw_mode

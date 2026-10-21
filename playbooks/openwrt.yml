@@ -1,10 +1,4 @@
 ---
-# Provision the OpenWrt device(s): network/VLANs (router or pure-AP mode),
-# system, packages, wireless, DHCP/DNS and firewall. Run it via `make deploy`.
-#
-# The connection probe is imported first so every host gets a working credential
-# injected with add_host. `make deploy` also runs the probe standalone as its
-# credential gate (falling back to the Keychain agent when it fails).
 - name: "Probe connectivity and select the connection credential (per host)"
   import_playbook: connectivity_probe.yml
 

@@ -1,19 +1,12 @@
 #!/bin/sh
-# OpenWrt network configuration: VLAN-aware br-lan bridge, 802.1Q VLANs,
-# PPPoE WAN + DHCPv6 WAN6, per-VLAN static IPv4/IPv6 and packet steering.
-# Converges by rebuilding the managed /etc/config/network sections and only
-# commits + restarts when the resulting configuration actually differs.
-# Runs with the script module (no target Python); parameters come from env.
 set -eu
 
 cfg=/etc/config/network
 fail() { echo "ERROR: $*" >&2; exit 1; }
 ipv6_enabled="${OWRT_IPV6_ENABLED:-true}"
 
-# --- Back up the original network config once ---------------------------------
 [ -f "$cfg.orig" ] || cp -p "$cfg" "$cfg.orig"
 
-# --- Packet steering budget ---------------------------------------------------
 cpu_cores="$(grep -c '^processor' /proc/cpuinfo 2>/dev/null || true)"
 [ -n "$cpu_cores" ] || cpu_cores=1
 mem_kb="$(awk '/^MemTotal:/{print $2}' /proc/meminfo 2>/dev/null || true)"
@@ -21,7 +14,6 @@ mem_kb="$(awk '/^MemTotal:/{print $2}' /proc/meminfo 2>/dev/null || true)"
 flow_per_core=$(( mem_kb * ${OWRT_STEERING_RAM_PERCENT:-1} / 100 ))
 steering_flows=$(( cpu_cores * flow_per_core ))
 
-# --- Snapshot, then rebuild the managed sections ------------------------------
 before="$(uci export network 2>/dev/null | md5sum)"
 
 for section in $(uci show network 2>/dev/null | cut -d'=' -f1 | cut -d. -f1,2 | sort -u); do
@@ -46,7 +38,6 @@ for port in $OWRT_LAN_PORTS; do
     uci add_list network.brlan.ports="$port"
 done
 
-# --- VLANs + per-VLAN interfaces ----------------------------------------------
 for rec in $OWRT_VLANS; do
     name="${rec%%:*}"
     rest="${rec#*:}"
@@ -81,7 +72,6 @@ for rec in $OWRT_VLANS; do
     fi
 done
 
-# --- Blackhole VLAN for unused access ports -----------------------------------
 if [ -n "${OWRT_BLACKHOLE_PORTS:-}" ]; then
     uci set network.blackhole666=bridge-vlan
     uci set network.blackhole666.device='br-lan'
@@ -92,7 +82,6 @@ if [ -n "${OWRT_BLACKHOLE_PORTS:-}" ]; then
     uci set network.blackhole666.local='0'
 fi
 
-# --- WAN (pppoe / dhcp / static / none) ---------------------------------------
 wan_proto="${OWRT_WAN_PROTO:-pppoe}"
 if [ "$wan_proto" != "none" ]; then
     uci set network.wan=interface
@@ -125,7 +114,6 @@ if [ "$wan_proto" != "none" ]; then
     esac
 fi
 
-# --- WAN6 (DHCPv6 + prefix delegation) ----------------------------------------
 if [ "$wan_proto" != "none" ] && [ "$ipv6_enabled" = "true" ]; then
     uci set network.wan6=interface
     uci set network.wan6.device='@wan'
@@ -137,7 +125,6 @@ if [ "$wan_proto" != "none" ] && [ "$ipv6_enabled" = "true" ]; then
     uci set network.wan6.peerdns='0'
 fi
 
-# --- Commit + restart only when the configuration changed ---------------------
 after="$(uci export network 2>/dev/null | md5sum)"
 if [ "$before" != "$after" ]; then
     uci commit network
@@ -148,7 +135,6 @@ else
     changed=0
 fi
 
-# --- Verify the uplink --------------------------------------------------------
 wait_iface() {
     iface="$1"
     tries="$2"
@@ -198,9 +184,6 @@ if [ "$changed" = "1" ] && [ "$wan_proto" != "none" ] && [ "$ipv6_enabled" = "tr
     fi
 fi
 
-# --- Kernel-level IPv6 toggle (tied to the global switch) ---------------------
-# When the global IPv6 switch is off, disable IPv6 in the kernel too; remove the
-# file when it is on.
 sysctl_conf=/etc/sysctl.d/99-disable-ipv6.conf
 if [ "$ipv6_enabled" = "true" ]; then
     if [ -f "$sysctl_conf" ]; then

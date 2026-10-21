@@ -1,8 +1,4 @@
 #!/bin/sh
-# OpenWrt DHCP/DNS configuration: one dnsmasq instance per network zone, a DHCP
-# server per zone (with router/DNS/domain options) and cross-zone name
-# resolution from the LAN zone. odhcpd handles stateful/stateless IPv6. Also
-# enables and starts AdGuard Home (the upstream resolver on 127.0.0.1).
 set -eu
 
 [ -f /etc/config/dhcp.orig ] || cp -p /etc/config/dhcp /etc/config/dhcp.orig
@@ -29,7 +25,6 @@ vlan_field() {
 
 before="$(uci export dhcp 2>/dev/null | md5sum)"
 
-# --- Rebuild the managed sections ---------------------------------------------
 for section in $(uci show dhcp 2>/dev/null | cut -d'=' -f1 | cut -d. -f1,2 | sort -u); do
     uci -q delete "$section" 2>/dev/null || true
 done
@@ -54,11 +49,6 @@ for iface in $OWRT_ENABLED_VLANS; do
     uci add_list "dhcp.${instance}.interface=${iface}"
     uci set "dhcp.${instance}.nonwildcard=1"
     uci add_list "dhcp.${instance}.listen_address=${ip_addr}"
-    # The lan instance is the resolver AdGuard Home reaches for local names and
-    # private PTR, so it must also listen on loopback (AGH forwards
-    # [/<suffix>/] and local_ptr_upstreams to 127.0.0.1:<dnsmasq_port>). The
-    # other zones keep loopback excluded to avoid several instances fighting
-    # over 127.0.0.1:<dnsmasq_port>.
     if [ "$iface" = "lan" ]; then
         uci add_list "dhcp.${instance}.listen_address=127.0.0.1"
     else
@@ -76,9 +66,6 @@ for iface in $OWRT_ENABLED_VLANS; do
     uci set "dhcp.${instance}.fqdn=1"
     uci set "dhcp.${instance}.localuse=0"
     uci set "dhcp.${instance}.local=/${domain}/"
-    # No upstream: AdGuard Home fronts clients on :53 and only queries this
-    # local-zone instance for local names/PTR. Pointing dnsmasq at AGH here
-    # would loop `.internal` queries (AGH forwards `*.<suffix>` straight back).
     uci set "dhcp.${instance}.noresolv=1"
     uci set "dhcp.${instance}.domainneeded=1"
     uci set "dhcp.${instance}.rapidcommit=0"
@@ -102,11 +89,6 @@ for iface in $OWRT_ENABLED_VLANS; do
     uci add_list "dhcp.${iface}.dhcp_option=15,${iface}.${suffix}"
     uci set "dhcp.${iface}.dhcpv6=disabled"
 
-    # RFC 8910 captive-portal identification (option 114) for the openNDS zone.
-    # openNDS would manage this itself through dhcp_option_force, but this slice
-    # owns /etc/config/dhcp, so the role sets it (openNDS dhcp_default_url_enable
-    # is disabled) to keep the two from fighting over the same option. The CPD
-    # FQDN is resolved explicitly because non-LAN instances set nohosts=1.
     if [ "$iface" = "${OWRT_OPENNDS_IFACE:-guest}" ] && [ "${OWRT_OPENNDS_ENABLED:-false}" = "true" ]; then
         uci add_list "dhcp.${iface}.dhcp_option_force=114,${OWRT_OPENNDS_CPD_URL:-http://status.client}"
         uci add_list "dhcp.${instance}.address=/${OWRT_OPENNDS_GATEWAY_FQDN:-status.client}/${ip_addr}"

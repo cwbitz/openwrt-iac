@@ -1,12 +1,4 @@
 ---
-# Dispatcher for the OpenWrt slices. Run subsets with `--tags`:
-#   --tags network | system | packages | wireless | dhcp | firewall | adguardhome | daede | opennds | monitoring
-# preflight and secrets are tagged `always` (they gate/support every slice).
-# Without --tags the whole role runs.
-#
-# Each slice has a per-host enable toggle (defaults/main.yml) so a single
-# inventory can hold a main router and a bypass router with different roles.
-
 - name: Preflight (link type, switch mode, port topology)
   ansible.builtin.import_tasks: preflight.yml
   tags: [always]

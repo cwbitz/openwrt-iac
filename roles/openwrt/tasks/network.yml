@@ -1,9 +1,4 @@
 ---
-# Network slice: VLAN-aware br-lan bridge, 802.1Q VLANs, parameterized WAN
-# (pppoe / dhcp / static / none) + optional DHCPv6 WAN6, per-VLAN static
-# IPv4/IPv6 and packet steering. Rebuilds the managed /etc/config/network
-# sections and only commits + restarts when the resulting configuration differs.
-
 - name: Assert the LAN VLAN is always enabled
   ansible.builtin.assert:
     that:
@@ -13,7 +8,6 @@
 - name: Configure the network (VLAN bridge, WAN, per-VLAN IPs)
   ansible.builtin.script: network.sh
   environment:
-    # AP mode has no routed WAN (the uplink is bridged into br-lan).
     OWRT_MODE: "{{ openwrt_preflight.mode }}"
     OWRT_WAN_PROTO: "{{ 'none' if openwrt_preflight.mode == 'ap' else network_wan_proto }}"
     OWRT_WAN_IPADDR: "{{ network_wan_ipaddr }}"

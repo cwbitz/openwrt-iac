@@ -1,20 +1,14 @@
 #!/bin/sh
-# OpenWrt firewall configuration: hardened defaults, per-zone policies, zone
-# forwarding matrix and the explicit rules (WAN/KID/GUEST/PROD/DEV/IOT).
-# Rebuilds the managed sections and only commits + restarts when they differ.
 set -eu
 
 [ -f /etc/config/firewall.orig ] || cp -p /etc/config/firewall /etc/config/firewall.orig
 
-# IPv6 filtering is disabled entirely when the global IPv6 switch is off.
 if [ "${OWRT_IPV6_ENABLED:-true}" = "true" ]; then
     ipv6_disable=0
 else
     ipv6_disable=1
 fi
 
-# --- Pure AP mode: permissive LAN-only firewall ------------------------------
-# An AP bridges at L2 (the main router enforces policy), so it needs no zones.
 if [ "${OWRT_MODE:-router}" = "ap" ]; then
     before="$(uci export firewall 2>/dev/null | md5sum)"
     for section in $(uci show firewall 2>/dev/null | cut -d'=' -f1 | cut -d. -f1,2 | sort -u); do
@@ -57,8 +51,6 @@ fwd() {
     uci set "firewall.fwd_$1_$2.dest=$2"
 }
 
-# True when a VLAN is enabled (see network_vlans[].enabled). Only enabled VLANs
-# get zones / forwardings / rules. `lan` is always enabled.
 vlan_enabled() {
     for v in $OWRT_ENABLED_VLANS; do
         [ "$v" = "$1" ] && return 0
@@ -71,7 +63,6 @@ for section in $(uci show firewall 2>/dev/null | cut -d'=' -f1 | cut -d. -f1,2 |
     uci -q delete "$section" 2>/dev/null || true
 done
 
-# --- Defaults -----------------------------------------------------------------
 uci set firewall.defaults=defaults
 uci set firewall.defaults.input='ACCEPT'
 uci set firewall.defaults.output='ACCEPT'
@@ -94,7 +85,6 @@ uci set firewall.defaults.any_reject_code='1'
 uci set firewall.defaults.auto_helper='0'
 uci set firewall.defaults.auto_includes='1'
 
-# --- Zones --------------------------------------------------------------------
 uci set firewall.wan=zone
 uci set firewall.wan.name='wan'
 uci add_list firewall.wan.network='wan'
@@ -130,10 +120,7 @@ for zone in guest iot; do
     uci set "firewall.$zone.log=0"
 done
 
-# --- Forwarding matrix --------------------------------------------------------
 for src in $OWRT_ENABLED_VLANS; do
-    # A captive-portal zone is authorised by openNDS (nftables fwmark), not by an
-    # fw4 forwarding; adding it here would let clients bypass the portal login.
     if [ "${OWRT_OPENNDS_ENABLED:-false}" = "true" ] && [ "$src" = "${OWRT_OPENNDS_IFACE:-guest}" ]; then
         continue
     fi
@@ -150,7 +137,6 @@ if vlan_enabled iot; then
     fwd iot lan
 fi
 
-# --- WAN rules ----------------------------------------------------------------
 rule wan_allow_icmp 'WAN-Allow-ICMP' wan '' icmp '' ACCEPT
 uci set firewall.wan_allow_icmp.icmp_type='echo-request'
 uci set firewall.wan_allow_icmp.family='ipv4'
@@ -188,7 +174,6 @@ done
 uci set firewall.wan_to_all_allow_icmpv6.limit='1000/sec'
 uci set firewall.wan_to_all_allow_icmpv6.family='ipv6'
 
-# --- KID rules ----------------------------------------------------------------
 if vlan_enabled kid; then
 rule kid_block_ssh 'KID-Block-SSH' kid '' tcp '22' REJECT
 uci set firewall.kid_block_ssh.enabled='1'
@@ -198,7 +183,6 @@ rule kid_deny_luci_https 'KID-Deny-LuCI-HTTPS' kid '' tcp '443' REJECT
 uci set firewall.kid_deny_luci_https.enabled='1'
 fi
 
-# --- GUEST rules --------------------------------------------------------------
 if vlan_enabled guest; then
 rule guest_allow_icmpv4 'GUEST-Allow-ICMPv4' guest '' icmp '' ACCEPT
 uci set firewall.guest_allow_icmpv4.family='ipv4'
@@ -206,8 +190,6 @@ uci set firewall.guest_allow_icmpv4.enabled='1'
 rule guest_allow_dhcp_server 'GUEST-Allow-DHCP-Server' guest '' udp '67-68' ACCEPT
 uci set firewall.guest_allow_dhcp_server.family='ipv4'
 uci set firewall.guest_allow_dhcp_server.enabled='1'
-# With the captive portal enabled, guest internet access is granted per client by
-# openNDS after login; these blanket allows would bypass that and are skipped.
 if [ "${OWRT_OPENNDS_ENABLED:-false}" != "true" ] || [ "${OWRT_OPENNDS_IFACE:-guest}" != "guest" ]; then
 rule guest_to_wan_allow_ntp 'GUEST-to-WAN-Allow-NTP' guest wan udp '123' ACCEPT
 rule guest_to_wan_allow_do53 'GUEST-to-WAN-Allow-Do53' guest wan 'udp,tcp' '53' ACCEPT
@@ -219,7 +201,6 @@ rule guest_to_wan_allow_https 'GUEST-to-WAN-Allow-HTTPS' guest wan tcp '443' ACC
 fi
 fi
 
-# --- PROD rules ---------------------------------------------------------------
 if vlan_enabled prod; then
 rule prod_block_ssh 'PROD-Block-SSH' prod '' tcp '22' REJECT
 uci set firewall.prod_block_ssh.enabled='1'
@@ -229,7 +210,6 @@ rule prod_deny_luci_https 'PROD-Deny-LuCI-HTTPS' prod '' tcp '443' REJECT
 uci set firewall.prod_deny_luci_https.enabled='1'
 fi
 
-# --- DEV rules ----------------------------------------------------------------
 if vlan_enabled dev; then
 rule dev_block_ssh 'DEV-Block-SSH' dev '' tcp '22' REJECT
 uci set firewall.dev_block_ssh.enabled='1'
@@ -239,7 +219,6 @@ rule dev_deny_luci_https 'DEV-Deny-LuCI-HTTPS' dev '' tcp '443' REJECT
 uci set firewall.dev_deny_luci_https.enabled='1'
 fi
 
-# --- IOT rules ----------------------------------------------------------------
 if vlan_enabled iot; then
 rule iot_allow_icmpv4 'IOT-Allow-ICMPv4' iot '' icmp '' ACCEPT
 uci set firewall.iot_allow_icmpv4.family='ipv4'
@@ -257,8 +236,6 @@ rule iot_to_wan_allow_http 'IOT-to-WAN-Allow-HTTP' iot wan tcp '80' ACCEPT
 rule iot_to_wan_allow_https 'IOT-to-WAN-Allow-HTTPS' iot wan tcp '443' ACCEPT
 
 rule iot_to_lan_allow_ha 'IOT-to-LAN-Allow-HA' iot lan tcp '8123' ACCEPT
-# Empty = no dest restriction (the operator left firewall_iot_ha_dest_ip unset);
-# only set the option when a target address is given.
 if [ -n "${OWRT_IOT_HA_DEST_IP:-}" ]; then
     uci set firewall.iot_to_lan_allow_ha.dest_ip="${OWRT_IOT_HA_DEST_IP}"
 fi
