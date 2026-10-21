@@ -184,7 +184,7 @@ host-init: vault-init ## Scaffold host_vars/<HOST> + the inventory entry (HOST d
 	if [ -e "$$dir/main.yml" ]; then \
 		echo "host-init: $$dir/main.yml exists, kept"; \
 	else \
-		python3 $(CURDIR)/scripts/render_clean_template.py inventory/host_vars/example/main.yml "$$dir/main.yml"; \
+		python3 $(CURDIR)/scripts/render_clean_template.py --strip-blank-lines inventory/host_vars/example/main.yml "$$dir/main.yml"; \
 		echo "host-init: wrote $$dir/main.yml (from example, comment-free)"; \
 	fi; \
 	if [ -e "$$dir/vault.yml" ]; then \
