@@ -313,6 +313,10 @@ agent-check: ensure-keychain
 		exit 1; \
 	fi
 
+.PHONY: test
+test: ## Run the unit tests for the control-node helpers
+	pytest -q tests
+
 lint: vault-init validate-knobs
 	@tmp=$$(mktemp --suffix=.yml); \
 	cp inventory/hosts.yml.example $$tmp; \
