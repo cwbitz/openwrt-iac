@@ -137,7 +137,7 @@ console access to the device. For test devices, keep `network_enabled`,
 Shared by the `*-iac` repos; keep this chain statically resolvable so
 `--syntax-check` stays clean:
 
-- **Control-node-only plays** (preflight, the SSH probe, `host_keys`,
+- **Control-node-only plays** (preflight, the SSH probe,
   `ssh_agent_load`) use `hosts: localhost` + `connection: local` — never
   `hosts: all` + `connection: local`.
 - **The action play that follows a probe** targets a host/group that resolves
@@ -156,6 +156,22 @@ Shared by the `*-iac` repos; keep this chain statically resolvable so
   identity proves it at deploy time via `ansible_become_password`. A
   half-provisioned account (login OK, sudoers not yet written) must never be
   chosen, or the bootstrap can no longer repair that host.
+
+## SSH host-key verification (Mandatory)
+
+`ansible.cfg` enables `host_key_checking` and passes
+`-o StrictHostKeyChecking=accept-new`: the first connection to a device trusts
+its key and records it in `~/.ssh/known_hosts`, while a key that changes
+afterwards fails the connection. NEVER set `host_key_checking = False` or
+`StrictHostKeyChecking=no` for the managed connection, and never export
+`ANSIBLE_HOST_KEY_CHECKING` from the Makefile.
+
+After a firmware reflash or any deliberate host-key change, run
+`make hostkey-init`. It resolves every inventory host/port from
+`ansible-inventory -i $(INV) --list`, removes the stale entry (`host` for port
+22, `[host]:port` otherwise) and appends the scanned key. It fails loudly for an
+empty inventory or a scan that returns no key. Do not edit the inventory
+automatically.
 
 ## Validation Commands
 

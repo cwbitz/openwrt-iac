@@ -29,7 +29,7 @@
   gather_facts: false
   become: false
   vars:
-    probe_ssh_opts: "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5"
+    probe_ssh_opts: "-o StrictHostKeyChecking=accept-new -o ConnectTimeout=5"
   tasks:
     - name: "Probe every OpenWrt host (root agent key, then root password)"
       ansible.builtin.shell: |

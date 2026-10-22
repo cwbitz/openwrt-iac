@@ -46,3 +46,23 @@ password; no `-i` key path is passed, so Ansible relies on `SSH_AUTH_SOCK`.
   `playbooks/ssh_agent_load.yml` — Keychain itself cannot bypass that check.
 - `keychain.pin` is bumped only by Renovate (version + digest together);
   `make verify-keychain-pin` (also run in CI) confirms the digest.
+
+## SSH host-key verification
+
+`ansible.cfg` sets `host_key_checking = True` and the SSH arguments include
+`-o StrictHostKeyChecking=accept-new`. The first connection to a device trusts
+and records its key in `~/.ssh/known_hosts`; a key that changes afterwards is
+rejected.
+
+After a firmware reflash or a deliberate host-key change, refresh the entry
+before deploying:
+
+```sh
+make hostkey-init
+```
+
+The target reads every host and its `ansible_port` from
+`ansible-inventory -i inventory/hosts.yml --list`, removes the stale entry
+(`host` on port 22, `[host]:port` otherwise) and appends a fresh
+`ssh-keyscan -T 5` result. It fails loudly when the inventory is empty or a scan
+returns no key. Keep host-key checking enabled for the managed connection.
