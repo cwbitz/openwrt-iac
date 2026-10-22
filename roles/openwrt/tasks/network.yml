@@ -102,6 +102,26 @@
           the change, recover it over the console and fix reachability first. No
           inventory file was edited automatically.
 
+- name: "[Network] Verify and record the new management host key"
+  ansible.builtin.command:
+    argv:
+      - python3
+      - "{{ playbook_dir }}/../scripts/known_hosts_guard.py"
+      - --known-hosts
+      - "{{ lookup('env', 'HOME') }}/.ssh/known_hosts"
+      - --old-host
+      - "{{ openwrt_management_address }}"
+      - --old-port
+      - "{{ openwrt_management_port }}"
+      - --new-host
+      - "{{ openwrt_lan_management_ip }}"
+      - --new-port
+      - "{{ openwrt_management_port }}"
+  delegate_to: localhost
+  become: false
+  changed_when: true
+  when: openwrt_management_ip_changed | bool
+
 - name: Switch the connection to the new LAN management address
   ansible.builtin.set_fact:
     ansible_host: "{{ openwrt_lan_management_ip }}"
