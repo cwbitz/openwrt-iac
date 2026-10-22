@@ -46,28 +46,14 @@ LAN ports are parked on `network_blackhole_vlan`. Packet steering is sized from
 
 ## Management address change
 
-`network.sh` may move the LAN management address during a run. The role reads the
-device's currently applied `network.lan.ipaddr` before the script and only
-switches when `ansible_host` is that same IPv4 literal and
-`network_vlans.lan.ipv4` (prefix stripped) is different. It then waits on the
-control node for the new address and `ansible_port` (default 22) to accept TCP,
-switches `ansible_host` for the rest of the run, resets the SSH connection and
-prints the change. The wait fails with an actionable message when the new address
-stays unreachable. The role never edits `inventory/hosts.yml`: update
-`ansible_host` there before the next run.
+The role applies `network_vlans.lan.ipv4` and does **not** follow the management
+address mid-play: it never rewrites `ansible_host`, never resets the connection
+and never edits `known_hosts`. A run that moves the LAN address away from
+`ansible_host` therefore ends with the `network.sh` step unreachable, and the
+play fails with one actionable message: set `ansible_host` to the new address in
+the gitignored `inventory/hosts.yml`, then re-run. The controller needs a route
+to the new subnet.
 
-`network_follow_management_ip` (default `true`) opts out of the switch for
-public, VPN or port-forwarded management, where `ansible_host` is deliberately
-not the LAN address. Automatic switching also requires an IPv4 literal in
-`ansible_host`; a hostname (or an IPv6 literal) leaves the connection untouched,
-so the remainder of that run still uses the old address — update the inventory
-yourself in that case. The controller must have a route to the new subnet. Check
-mode skips the switch, because the `script` task does not apply the new network
-configuration.
-
-Before the switch the old management address must already be trusted in
-`known_hosts` (`make hostkey-init`). The role scans the new address and refuses
-to switch unless its key matches the old address's key; on success it records the
-new address atomically. This prevents silently trusting a reused address that
-still has an old, different key. If the old entry is missing, run
-`make hostkey-init` while the old address is still reachable.
+`known_hosts` is keyed by host and port, so the new address needs its own entry
+even though the device key does not change: run `make hostkey-init` once the
+inventory carries the new address.

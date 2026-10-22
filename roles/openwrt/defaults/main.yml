@@ -2,7 +2,6 @@
 root_ssh_pubkey_file: ""
 root_ssh_privkey_file: ""
 network_enabled: true
-network_follow_management_ip: true
 system_enabled: true
 packages_enabled: true
 wireless_enabled: true
