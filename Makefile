@@ -332,6 +332,7 @@ lint: vault-init validate-knobs
 	fi
 	python3 scripts/audit_example_knobs.py
 	python3 scripts/check_host_keys.py
+	gitleaks dir . --config .gitleaks.toml --no-banner --redact
 
 .PHONY: hostkey-init
 hostkey-init: vault-init ## Trust/refresh every inventory host's SSH host key in known_hosts (FORCE=1 replaces a changed key)

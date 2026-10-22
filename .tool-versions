@@ -22,3 +22,6 @@ ansible-core 2.19.11
 # `make lint` still warns and skips them when they are absent.
 pipx:ansible-lint 26.6.0
 pipx:yamllint 1.38.0
+
+# Secret scanning in `make lint` and CI (pinned for local/CI parity).
+gitleaks 8.30.1
