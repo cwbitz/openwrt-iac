@@ -43,3 +43,30 @@ first and the first remaining port becomes the untagged `lan` access port; extra
 LAN ports are parked on `network_blackhole_vlan`. Packet steering is sized from
 `network_steering_ram_percent`; `network_dnsmasq_port` and
 `network_domain_suffix` feed the DHCP/DNS slice.
+
+## Management address change
+
+`network.sh` may move the LAN management address during a run. The role reads the
+device's currently applied `network.lan.ipaddr` before the script and only
+switches when `ansible_host` is that same IPv4 literal and
+`network_vlans.lan.ipv4` (prefix stripped) is different. It then waits on the
+control node for the new address and `ansible_port` (default 22) to accept TCP,
+switches `ansible_host` for the rest of the run, resets the SSH connection and
+prints the change. The wait fails with an actionable message when the new address
+stays unreachable. The role never edits `inventory/hosts.yml`: update
+`ansible_host` there before the next run.
+
+`network_follow_management_ip` (default `true`) opts out of the switch for
+public, VPN or port-forwarded management, where `ansible_host` is deliberately
+not the LAN address. Automatic switching also requires an IPv4 literal in
+`ansible_host`; a hostname (or an IPv6 literal) leaves the connection untouched,
+so the remainder of that run still uses the old address — update the inventory
+yourself in that case. The controller must have a route to the new subnet. Check
+mode skips the switch, because the `script` task does not apply the new network
+configuration.
+
+The new address must not already have a different key in `known_hosts` (for
+example, an address reused after replacing a router): remove that stale entry
+with `ssh-keygen -R <new-address>` or refresh it after updating the inventory.
+`make hostkey-init` scans the addresses currently in the inventory, so it cannot
+repair a not-yet-recorded address by itself.

@@ -10,6 +10,7 @@ operator_knob_schema:
   system_manage_dropbear: "system_manage_dropbear is not defined or system_manage_dropbear is boolean"
   system_password_auth: "system_password_auth is not defined or system_password_auth is boolean"
   network_enabled: "network_enabled is not defined or network_enabled is boolean"
+  network_follow_management_ip: "network_follow_management_ip is not defined or network_follow_management_ip is boolean"
   system_enabled: "system_enabled is not defined or system_enabled is boolean"
   packages_enabled: "packages_enabled is not defined or packages_enabled is boolean"
   wireless_enabled: "wireless_enabled is not defined or wireless_enabled is boolean"
