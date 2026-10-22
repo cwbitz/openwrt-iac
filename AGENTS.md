@@ -170,10 +170,12 @@ afterwards fails the connection. NEVER set `host_key_checking = False` or
 
 After a firmware reflash or any deliberate host-key change, run
 `make hostkey-init`. It resolves every inventory host/port from
-`ansible-inventory -i $(INV) --list`, removes the stale entry (`host` for port
-22, `[host]:port` otherwise) and appends the scanned key. It fails loudly for an
-empty inventory or a scan that returns no key. Do not edit the inventory
-automatically.
+`ansible-inventory -i $(INV) --list`, prints the scanned fingerprints, and
+replaces the entry (`host` for port 22, `[host]:port` otherwise). A key that
+differs from the trusted one is refused until `FORCE=1` is passed, so a changed
+device cannot be trusted silently. It fails loudly for an empty inventory or a
+scan that returns no key, and `make deploy`/`make dry-run` run it before
+connecting. Do not edit the inventory automatically.
 
 ## Validation Commands
 
