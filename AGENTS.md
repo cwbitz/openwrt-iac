@@ -34,10 +34,13 @@ version and `CHANGELOG.md` from them. Config lives in `release-please-config.jso
 
 1. Make the change — match the surrounding style and keep it minimal.
 2. Validate: the internal `make lint` (playbook syntax check + `ansible-lint` +
-   `yamllint` + `scripts/audit_example_knobs.py` + `scripts/check_host_keys.py`)
+   `yamllint` + `scripts/audit_example_knobs.py` + `scripts/check_host_keys.py` +
+   `scripts/check_repo_privacy.py` + the `gitleaks` tree scan)
    and `sh -n roles/openwrt/files/*.sh`. The audit keeps
    `host_vars/example/main.yml` a complete mirror of every knob; the host-key
-   check rejects disabled SSH host-key verification.
+   check rejects disabled SSH host-key verification; the privacy check rejects
+   tracked local-only trees, credential files and real addresses or host names
+   (allowlist in `.privacy-allowlist`).
 3. Stop and report the diff for review — do not commit.
 
 All source files, comments and markdown docs are **English**.
@@ -185,7 +188,8 @@ connecting. Do not edit the inventory automatically.
   inventory) + `ansible-lint` (production profile) + `yamllint` +
   `scripts/audit_example_knobs.py` (keeps `host_vars/example/main.yml` a complete
   mirror of every knob) + `scripts/check_host_keys.py` (rejects disabled SSH
-  host-key verification); run by CI; hidden from `make help`.
+  host-key verification) + `scripts/check_repo_privacy.py` and a `gitleaks` tree
+  scan (CI repeats it over the full history); run by CI; hidden from `make help`.
 - `sh -n roles/openwrt/files/*.sh` — shell syntax check.
 - `make dry-run` — `--check --diff` preview (coarse: `raw`/`script` tasks are
   skipped, since OpenWrt has no Python).
