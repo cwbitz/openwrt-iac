@@ -198,7 +198,10 @@ the manifest and `CHANGELOG.md` are owned by release-please.
 ## Dangerous slices
 
 `network`, `dhcp` and `firewall` rebuild the management path (VLANs/IP, DNS/DHCP,
-zones) and `system` can disable SSH password auth, so each can lock you out. An
-initial run is disruptive by design; for test devices keep `network_enabled`,
+zones) and `system` can disable SSH password auth, so each can lock you out.
+When `ansible_host` is an IPv4 literal, the `network` slice follows a changed LAN
+management IP for the rest of the run (and prints the new address); it never
+edits the inventory. An initial run is disruptive by design; for test devices
+keep `network_enabled`,
 `dhcp_enabled` and `firewall_enabled` off until you have physical or console
 access.
