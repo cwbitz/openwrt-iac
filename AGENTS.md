@@ -122,7 +122,8 @@ unless the operator **explicitly asks for them in the current conversation**:
 - `dhcp` — rebuilds dnsmasq/odhcpd (DNS + DHCP for the whole LAN).
 - `firewall` — rebuilds zones/forwarding/rules (can lock out SSH/LuCI).
 - `system` SSH hardening — disabling password auth without a working key
-  (`system_password_auth: false` with an empty `root_ssh_pubkey_file`).
+  (`system_password_auth: false` with an empty `root_ssh_pubkey_file`; the
+  role asserts and fails before applying it).
 
 Safe to run without extra approval: `packages`, `wireless` (no radios = no-op),
 and `system` while `system_password_auth: true`.

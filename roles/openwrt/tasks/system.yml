@@ -1,14 +1,16 @@
 ---
-- name: Warn when SSH password auth is disabled without an installed key
-  ansible.builtin.debug:
-    msg: >-
+- name: Fail when SSH password auth is disabled without an installed key
+  ansible.builtin.assert:
+    that:
+      - root_ssh_pubkey_file | length > 0
+    fail_msg: >-
       system_password_auth is false but root_ssh_pubkey_file is empty: the
-      device will reject password logins after this run. Make sure the
-      connecting key is already authorized, or set root_ssh_pubkey_file,
-      or set system_password_auth: true.
-  when:
-    - not (system_password_auth | bool)
-    - root_ssh_pubkey_file | length == 0
+      device would reject password logins after this run and no key would be
+      installed. Set root_ssh_pubkey_file (and system_password_auth: true on
+      the first run until the key is verified), or set system_password_auth:
+      true to keep password login.
+    quiet: true
+  when: not (system_password_auth | bool)
 
 - name: Configure the system (hostname, timezone, NTP, dropbear, root key, LuCI theme)
   ansible.builtin.script: system.sh
