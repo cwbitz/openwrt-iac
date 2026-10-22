@@ -173,7 +173,7 @@ agent-setup: ensure-keychain
 	} >> "$$rc"; \
 	echo "agent-setup: appended Keychain block to $$rc (run: source $$rc)"
 
-host-init: vault-init ## Scaffold host_vars/<HOST> + the inventory entry (HOST default openwrt-main, HOST_IP default CHANGE_ME_HOST_IP)
+host-init: vault-init ## Scaffold host_vars/<HOST> + the inventory entry (HOST default openwrt-main, HOST_IP default CHANGE_ME_HOST_IP), FORCE=1 replaces an existing entry
 	@host="$(HOST)"; host="$${host:-openwrt-main}"; ip="$(HOST_IP)"; ip="$${ip:-CHANGE_ME_HOST_IP}"; \
 	set -e; \
 	[ -e "$(INV)" ] || { python3 $(CURDIR)/scripts/render_clean_template.py inventory/hosts.yml.example "$(INV)"; echo "host-init: created $(INV) from example (comments stripped)"; }; \
@@ -192,7 +192,7 @@ host-init: vault-init ## Scaffold host_vars/<HOST> + the inventory entry (HOST d
 		ansible-vault encrypt "$$dir/vault.yml"; \
 		echo "host-init: wrote encrypted $$dir/vault.yml"; \
 	fi; \
-	python3 $(CURDIR)/scripts/ensure_inventory_host.py "$(INV)" "$$host" --ansible-host "$$ip"; \
+	python3 $(CURDIR)/scripts/ensure_inventory_host.py "$(INV)" "$$host" --ansible-host "$$ip" $(if $(FORCE),--force); \
 	echo "host-init: scaffolded $$dir (ansible_host: $$ip in $(INV))"; \
 	echo "host-init: next: make vault-edit VAULT_FILE=$$dir/vault.yml   verify: make print HOST=$$host"
 
