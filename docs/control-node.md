@@ -64,5 +64,8 @@ make hostkey-init
 The target reads every host and its `ansible_port` from
 `ansible-inventory -i inventory/hosts.yml --list`, removes the stale entry
 (`host` on port 22, `[host]:port` otherwise) and appends a fresh
-`ssh-keyscan -T 5` result. It fails loudly when the inventory is empty or a scan
-returns no key. Keep host-key checking enabled for the managed connection.
+`ssh-keyscan -T 5` result after printing its fingerprints. A key that differs
+from the trusted one is refused until `FORCE=1` is passed; verify the
+fingerprint before overriding it. It fails loudly when the inventory is empty or
+a scan returns no key, and `make deploy`/`make dry-run` run it before
+connecting. Keep host-key checking enabled for the managed connection.

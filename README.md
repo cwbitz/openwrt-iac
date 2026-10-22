@@ -127,8 +127,9 @@ See [docs/control-node.md](docs/control-node.md).
 
 SSH host keys are verified. The first connection to a device trusts its key and
 records it in `~/.ssh/known_hosts`; a key that changes afterwards is rejected.
-After a firmware reflash or any deliberate key change, run `make hostkey-init`
-to replace the stale entry before deploying again.
+`make deploy` and `make dry-run` refresh the trusted entry first, or run `make
+hostkey-init` alone; it prints the scanned fingerprints and refuses a changed
+key until `FORCE=1` is passed, so verify them before overriding.
 
 ## Firmware vs Ansible
 
@@ -147,7 +148,7 @@ Home, daede, openNDS and extra packages — is owned by this role. See
 | Target | Purpose |
 | --- | --- |
 | `make install` | Install the pinned toolchain, prerequisites and collections |
-| `make deploy` | Configure the device(s); `ANS_LIMIT=<host>`, `ANS_EXTRA=<vars>`, `REFRESH=1` |
+| `make deploy` | Configure the device(s); `ANS_LIMIT=<host>`, `ANS_EXTRA=<vars>` |
 | `make dry-run` | `--check --diff` preview (coarse: `raw`/`script` tasks are skipped) |
 | `make vault-init` | Generate the vault password (idempotent) |
 | `make vault-edit` / `make vault-view` | Edit / view a per-host vault (`HOST=` or `VAULT_FILE=`) |
