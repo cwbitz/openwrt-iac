@@ -125,6 +125,11 @@ root password. When the private key's permissions cannot be fixed (e.g. the WSL
 `make ssh-agent-load` loads each host's configured `root_ssh_privkey_file`.
 See [docs/control-node.md](docs/control-node.md).
 
+SSH host keys are verified. The first connection to a device trusts its key and
+records it in `~/.ssh/known_hosts`; a key that changes afterwards is rejected.
+After a firmware reflash or any deliberate key change, run `make hostkey-init`
+to replace the stale entry before deploying again.
+
 ## Firmware vs Ansible
 
 Bake into the image only a first-boot management IP/interface, the packages the
@@ -147,6 +152,7 @@ Home, daede, openNDS and extra packages — is owned by this role. See
 | `make vault-init` | Generate the vault password (idempotent) |
 | `make vault-edit` / `make vault-view` | Edit / view a per-host vault (`HOST=` or `VAULT_FILE=`) |
 | `make host-init` | Scaffold `host_vars/<HOST>` from `example/` and its inventory entry (`HOST_IP=`) |
+| `make hostkey-init` | Trust/refresh every inventory host's SSH host key in `~/.ssh/known_hosts` |
 | `make print` | Print the resolved host vars (vault decrypted); `HOST=` if not single-host |
 
 Validation is the internal `make lint` (playbook syntax check + `ansible-lint`
@@ -169,7 +175,7 @@ never touch a real device.
 │   ├── hosts.yml.example                       # device(s) (real hosts.yml is gitignored)
 │   └── host_vars/example/                      # the per-device template (every knob)
 ├── playbooks/openwrt.yml                       # imports the probe, then the role
-├── playbooks/{connectivity_probe,ssh_agent_load,host_keys}.yml
+├── playbooks/{connectivity_probe,ssh_agent_load}.yml
 ├── roles/
 │   ├── helpers/                                # shared vault/secret + control-node helpers
 │   └── openwrt/                                # the device role

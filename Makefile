@@ -33,7 +33,6 @@ KEYCHAIN_CACHE   ?= $(HOME)/.cache/openwrt-iac
 KEYCHAIN_ASSET   := $(KEYCHAIN_CACHE)/keychain-$(KEYCHAIN_VERSION).pyz
 KEYCHAIN_AGENT   := eval "$$($(KEYCHAIN_BIN) agent start --eval --quiet 2>/dev/null)"
 
-export ANSIBLE_HOST_KEY_CHECKING = False
 ANSIBLE_CONFIG ?= ansible.cfg
 export ANSIBLE_CONFIG
 
@@ -335,20 +334,29 @@ lint: vault-init validate-knobs
 	python3 scripts/audit_example_knobs.py
 
 .PHONY: hostkey-init
-hostkey-init: vault-init ## Refresh every managed host's SSH host key in known_hosts
+hostkey-init: vault-init ## Trust/refresh every inventory host's SSH host key in known_hosts
 	@set -e; \
-	nh="$(KNOWN_HOSTS)"; mkdir -p "$$(dirname "$$nh")"; tmp=$$(mktemp); \
-	$(ANS_PLAY) -i $(INV) playbooks/host_keys.yml -e host_keys_out="$$tmp" >/dev/null; \
-	mapfile -t lines < <(python3 -c "import json; [print(f\"{t['name']}\t{t['host']}\t{t['port']}\") for t in json.load(open('$$tmp'))]"); \
-	rm -f "$$tmp"; \
-	if [ "$${#lines[@]}" -eq 0 ]; then echo "ERROR: no hosts resolved from the inventory."; exit 1; fi; \
-	for line in "$${lines[@]}"; do \
-		name=$$(printf '%s' "$$line" | cut -f1); host=$$(printf '%s' "$$line" | cut -f2); port=$$(printf '%s' "$$line" | cut -f3); \
+	test -f $(INV) || { echo "ERROR: $(INV) missing — copy inventory/hosts.yml.example to inventory/hosts.yml first." >&2; exit 1; }; \
+	nh="$(KNOWN_HOSTS)"; mkdir -p "$$(dirname "$$nh")"; targets=$$(mktemp); tmp=$$(mktemp); failures=0; \
+	trap 'rm -f "$$targets" "$$tmp"' EXIT; \
+	if [ -f "$$nh" ]; then cp "$$nh" "$$tmp"; else : > "$$tmp"; fi; \
+	ansible-inventory -i $(INV) --list 2>/dev/null \
+		| python3 -c 'import json,sys; hv=json.load(sys.stdin).get("_meta", {}).get("hostvars", {}); [print("\t".join((n, str(v.get("ansible_host") or n), str(v.get("ansible_port") or 22)))) for n, v in sorted(hv.items())]' > "$$targets"; \
+	test -s "$$targets" || { echo "ERROR: no hosts resolved from $(INV)." >&2; exit 1; }; \
+	while IFS=$$'\t' read -r name host port; do \
+		[ -n "$$name" ] || continue; \
 		echo "host key: $$name ($$host:$$port)"; \
-		ssh-keygen -R "$$host" -f "$$nh" >/dev/null 2>&1 || true; \
-		if [ "$$port" != "22" ]; then ssh-keygen -R "[$$host]:$$port" -f "$$nh" >/dev/null 2>&1 || true; fi; \
-		ssh-keyscan -T 5 -p "$$port" -t rsa,ecdsa,ed25519 "$$host" >> "$$nh" 2>/dev/null || { echo "ERROR: ssh-keyscan failed for $$host:$$port"; exit 1; }; \
-	done; \
+		if ! keys="$$(ssh-keyscan -T 5 -p "$$port" "$$host" 2>/dev/null)" || [ -z "$$keys" ]; then \
+			echo "ERROR: ssh-keyscan returned no host key for $$host:$$port; entry left unchanged" >&2; failures=1; continue; \
+		fi; \
+		if [ "$$port" = "22" ]; then key="$$host"; else key="[$$host]:$$port"; fi; \
+		ssh-keygen -R "$$key" -f "$$tmp" >/dev/null 2>&1 || true; \
+		printf '%s\n' "$$keys" >> "$$tmp"; \
+	done < "$$targets"; \
+	chmod 600 "$$tmp"; \
+	mv "$$tmp" "$$nh"; \
+	rm -f "$$targets"; \
+	[ "$$failures" -eq 0 ] || { echo "some host keys were not refreshed; known_hosts updated for the rest" >&2; exit 1; }; \
 	echo "host keys refreshed in $$nh"
 
 dry-run: vault-init validate-knobs agent-fallback ## Dry-run (--check --diff; raw/script tasks are skipped; ANS_EXTRA=<extra -e vars>; REFRESH=1 refreshes host keys first)
