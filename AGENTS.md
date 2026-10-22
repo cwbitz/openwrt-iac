@@ -36,7 +36,8 @@ version and `CHANGELOG.md` from them. Config lives in `release-please-config.jso
 2. Validate: the internal `make lint` (playbook syntax check + `ansible-lint` +
    `yamllint` + `scripts/audit_example_knobs.py` + `scripts/check_host_keys.py` +
    `scripts/check_repo_privacy.py` + the `gitleaks` tree scan)
-   and `sh -n roles/openwrt/files/*.sh`. The audit keeps
+   and `sh -n roles/openwrt/files/*.sh`; `make test` runs the helper suite
+   (`tests/`). The audit keeps
    `host_vars/example/main.yml` a complete mirror of every knob; the host-key
    check rejects disabled SSH host-key verification; the privacy check rejects
    tracked local-only trees, credential files and real addresses or host names
@@ -190,6 +191,8 @@ connecting. Do not edit the inventory automatically.
   mirror of every knob) + `scripts/check_host_keys.py` (rejects disabled SSH
   host-key verification) + `scripts/check_repo_privacy.py` and a `gitleaks` tree
   scan (CI repeats it over the full history); run by CI; hidden from `make help`.
+  `make test` runs the helper unit suite (`tests/`, pytest); CI runs it as its own
+  step.
 - `sh -n roles/openwrt/files/*.sh` — shell syntax check.
 - `make dry-run` — `--check --diff` preview (coarse: `raw`/`script` tasks are
   skipped, since OpenWrt has no Python).

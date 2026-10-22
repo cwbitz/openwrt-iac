@@ -157,7 +157,8 @@ Home, daede, openNDS and extra packages — is owned by this role. See
 | `make print` | Print the resolved host vars (vault decrypted); `HOST=` if not single-host |
 
 Validation is the internal `make lint` (playbook syntax check + `ansible-lint`
-in the production profile + `yamllint`) and `sh -n roles/openwrt/files/*.sh`. CI
+in the production profile + `yamllint`), the helper unit suite (`make test`) and
+`sh -n roles/openwrt/files/*.sh`. CI
 (`.github/workflows/ci.yml`) installs the same `.tool-versions` with
 `jdx/mise-action` and runs the same checks plus `make verify-keychain-pin`,
 against the vault-free `ci/` inventory, so local and CI share one toolchain and

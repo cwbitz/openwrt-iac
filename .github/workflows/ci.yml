@@ -47,5 +47,8 @@ jobs:
       - name: Secret scan (gitleaks, full history)
         run: gitleaks git . --config .gitleaks.toml --no-banner --redact --log-opts="--all"
 
+      - name: Unit tests (pytest)
+        run: make test
+
       - name: Verify the pinned Keychain asset (SHA256)
         run: make verify-keychain-pin
