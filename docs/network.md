@@ -65,8 +65,9 @@ yourself in that case. The controller must have a route to the new subnet. Check
 mode skips the switch, because the `script` task does not apply the new network
 configuration.
 
-The new address must not already have a different key in `known_hosts` (for
-example, an address reused after replacing a router): remove that stale entry
-with `ssh-keygen -R <new-address>` or refresh it after updating the inventory.
-`make hostkey-init` scans the addresses currently in the inventory, so it cannot
-repair a not-yet-recorded address by itself.
+Before the switch the old management address must already be trusted in
+`known_hosts` (`make hostkey-init`). The role scans the new address and refuses
+to switch unless its key matches the old address's key; on success it records the
+new address atomically. This prevents silently trusting a reused address that
+still has an old, different key. If the old entry is missing, run
+`make hostkey-init` while the old address is still reachable.
