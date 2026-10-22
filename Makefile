@@ -17,7 +17,6 @@ HOST_IP ?=
 
 $(foreach v,HOST HOST_IP,$(if $(filter environment,$(origin $(v))),$(warning $(v) is inherited from the environment; pass $(v)=... explicitly if unintended)))
 
-REFRESH ?=
 KNOWN_HOSTS ?= $(HOME)/.ssh/known_hosts
 
 EFFECTIVE_HOST = $(if $(HOST),$(HOST),$(shell ansible-inventory -i $(INV) --list 2>/dev/null | python3 -c 'import json,sys; h=list(json.load(sys.stdin).get("_meta",{}).get("hostvars",{}) or {}); print(h[0] if len(h)==1 else "")'))
@@ -367,13 +366,13 @@ hostkey-init: vault-init ## Trust/refresh every inventory host's SSH host key in
 	[ "$$failures" -eq 0 ] || { echo "some host keys were not refreshed; known_hosts updated for the rest" >&2; exit 1; }; \
 	echo "host keys refreshed in $$nh"
 
-dry-run: vault-init hostkey-init validate-knobs agent-fallback ## Dry-run (--check --diff; raw/script tasks are skipped; ANS_EXTRA=<extra -e vars>; REFRESH=1 refreshes host keys first)
+dry-run: vault-init hostkey-init validate-knobs agent-fallback ## Dry-run (--check --diff; raw/script tasks are skipped; ANS_EXTRA=<extra -e vars>)
 	@test -f $(INV) || { echo "ERROR: $(INV) missing — copy inventory/hosts.yml.example to inventory/hosts.yml first."; exit 1; }
 	@echo "WARNING: raw/script tasks do not support check mode and are reported as skipped;" >&2
 	@echo "         this is a coarse preview, not a true diff." >&2
 	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/openwrt.yml $(ANS_LIMIT_ARG) $(ANS_EXTRA) --check --diff
 
-deploy: install vault-init hostkey-init validate-knobs agent-fallback ## Configure the OpenWrt device(s); ANS_LIMIT=<host> to target one; ANS_EXTRA=<extra -e vars>; REFRESH=1 refreshes host keys first
+deploy: install vault-init hostkey-init validate-knobs agent-fallback ## Configure the OpenWrt device(s); ANS_LIMIT=<host> to target one; ANS_EXTRA=<extra -e vars>
 	@test -f $(INV) || { echo "ERROR: $(INV) missing — copy inventory/hosts.yml.example to inventory/hosts.yml first."; exit 1; }
 	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/openwrt.yml $(ANS_LIMIT_ARG) $(ANS_EXTRA)
 
