@@ -45,9 +45,6 @@ dhcp_enabled: true
 firewall_enabled: true
 
 # --- Network ------------------------------------------------------------------
-# Follow a LAN management address change within the run (requires ansible_host to
-# be the current LAN IPv4); set false for public/VPN/port-forwarded management.
-network_follow_management_ip: true
 # router (routes/NATs, terminates the WAN) | ap (pure L2 access point).
 network_mode: router
 # VLAN table. `enabled` gates whether the slices configure the VLAN (lan is
