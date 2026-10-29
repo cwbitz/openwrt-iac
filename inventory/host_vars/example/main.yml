@@ -120,18 +120,10 @@ adguardhome_bootstrap_dns:
   - 223.5.5.5
 adguardhome_user_rules: []
 
-# --- daede (daede_enabled) ----------------------------------------------------
-# Not an apk feed package: its own slice installs it from the upstream one-liner.
-daede_enabled: false
-daede_core: daed
-daede_install_url: https://raw.githubusercontent.com/kenzok8/openwrt-daede/refs/heads/main/scripts/install.sh
-daede_reinstall: false
-
 # --- honk (honk_enabled) ------------------------------------------------------
 # eBPF transparent proxy from the signed daeuniverse apk feed (OpenWrt 25.12+,
 # Linux 6.12+). The package embeds the Doona web UI; nodes come from
-# vault_honk_subscription_url (managed when that key is set). Never enable
-# together with daede: both own the dae0/daens datapath.
+# vault_honk_subscription_url (managed when that key is set).
 honk_enabled: false
 # Interface whose IPv4 address serves the Doona UI/API (e.g. lan). Empty keeps
 # it loopback-only (127.0.0.1:9527, reach it through an SSH tunnel); a name binds

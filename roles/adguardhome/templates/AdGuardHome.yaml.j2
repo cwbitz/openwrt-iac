@@ -3,9 +3,8 @@
 #
 # AGH owns :53; dnsmasq listens on :{{ network_dnsmasq_port }} for the local
 # zones + PTR, and AGH forwards `*.{{ network_domain_suffix }}` and private
-# reverse lookups to 127.0.0.1:{{ network_dnsmasq_port }} (loopback, so dae's
-# eBPF tproxy never touches it). IPv6/AAAA, DHCP and ECS/encryption are off, and
-# DNSSEC is off because daed reassembles DNS (DNSSEC would SERVFAIL).
+# reverse lookups to 127.0.0.1:{{ network_dnsmasq_port }}. IPv6/AAAA, DHCP,
+# ECS, DNSSEC and encryption are off.
 #
 # schema_version MUST be present and >= the installed AGH's config schema (34 for
 # 0.107.x): when missing/older, AGH runs its migrator on every start, which

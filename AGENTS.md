@@ -51,7 +51,7 @@ All source files, comments and markdown docs are **English**.
 This project manages EXACTLY ONE layer: the **OpenWrt device(s)** listed in
 `inventory/hosts.yml` under the `openwrt` group. It configures the network/VLANs
 (router or pure-AP mode), system, packages, wireless, DHCP/DNS, firewall and the
-opt-in services (AdGuard Home, daede, openNDS). The repo root IS the Ansible
+opt-in services (AdGuard Home, honk, openNDS). The repo root IS the Ansible
 project root (there is no nested `ansible/` directory); paths here are relative
 to the repo root.
 
@@ -286,7 +286,7 @@ Topic guides under `docs/`; the mandatory rules above win on conflict.
   Wi-Fi keys.
 - [docs/firewall.md](docs/firewall.md) — zones, forwarding matrix and the
   per-zone rule blocks.
-- [docs/services.md](docs/services.md) — AdGuard Home, daede and openNDS; the
+- [docs/services.md](docs/services.md) — AdGuard Home, honk and openNDS; the
   package-vs-service toggle rule.
 - [docs/firmware.md](docs/firmware.md) — what the image bakes vs what Ansible
   owns.

@@ -46,8 +46,7 @@ not a reason to skip.
 - [ ] Monitoring listens only on the declared interface and port; a probe from
       outside that interface fails.
 - [ ] With `honk_enabled`: the apk feed and `honk`/`luci-app-honk` install, the
-      service starts, a second run reports `changed=0`, and enabling `daede`
-      alongside it fails the run with the conflict message.
+      service starts and a second run reports `changed=0`.
 - [ ] With `honk_ui_listen_interface: <iface>`: Doona answers on that
       interface's IPv4 with the vault token and refuses an unauthenticated API
       call; clearing it returns to loopback.

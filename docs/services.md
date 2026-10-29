@@ -7,11 +7,10 @@ installs the package and injects/commits its config.
 
 `openwrt_extra_packages` is ONLY for packages installed via `apk` and used
 verbatim; it installs them and does **NOT** configure them. Every package
-installed by any other means (e.g. the upstream `daede` installer script) or that
-needs automated configuration after an `apk` install MUST be a service with a
-`<service>_enabled` toggle whose matching slice installs it and, when it has
-managed configuration, injects/commits that config. Never list such a package in
-`openwrt_extra_packages`.
+installed by any other means or that needs automated configuration after an
+`apk` install MUST be a service with a `<service>_enabled` toggle whose matching
+slice installs it and, when it has managed configuration, injects/commits that
+config. Never list such a package in `openwrt_extra_packages`.
 
 ## No package-variant assumptions (MANDATORY)
 
@@ -28,15 +27,6 @@ Installs AdGuard Home and injects `templates/AdGuardHome.yaml.j2`, putting AGH o
 dhcp slice must hand `:53` to AGH and expose dnsmasq on that port).
 `adguardhome_schema_version` (role constant in `roles/adguardhome/vars/main.yml`)
 MUST be >= the schema the installed AGH ships, or it crash-loops on startup.
-
-## daede (`daede_enabled`)
-
-Installs the `dae`/`daed` eBPF proxy + `luci-app-daede` via the upstream
-one-liner (`roles/daede/files/daede.sh`). It is NOT served by the apk feeds, so
-it has its own toggle and never belongs in `openwrt_extra_packages`.
-`daede_core` selects the backend (`dae | daed | both`); `daede_reinstall: true`
-upgrades an existing install. The script is idempotent (skips once the requested
-core binary exists) and prints `__CHANGED__` / `__OK__`.
 
 ## honk (`honk_enabled`)
 
@@ -124,10 +114,8 @@ The listener is plain HTTP: a non-loopback bind is only for a trusted LAN (the
 token travels in clear text). Terminate TLS at a reverse proxy before exposing it
 beyond that, and read the token with `make vault-view HOST=<host>`.
 
-honk and dae (the `daede` slice) create the same `dae0`/`daens` datapath and
-refuse to run together, so the slice asserts that `daede_enabled` is false and
-fails with an actionable message if `dae`/`daed` is still running. Upgrades
-arrive through the feed (`apk upgrade honk`); the LuCI page is `Services → honk`.
+Upgrades arrive through the feed (`apk upgrade honk`); the LuCI page is
+`Services → honk`.
 
 honk is still alpha and attaches TC/cgroup hooks to the forwarding path on its
 first start, so keep console or LuCI access available while enabling it on a

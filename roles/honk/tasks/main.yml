@@ -1,14 +1,4 @@
 ---
-- name: Assert honk and daede are not enabled together
-  ansible.builtin.assert:
-    that:
-      - not (daede_enabled | default(false) | bool)
-    fail_msg: >-
-      honk_enabled and daede_enabled are both true on {{ inventory_hostname }}.
-      honk and dae create the same dae0/daens datapath and refuse to run at the
-      same time; disable daede (or honk) in inventory/host_vars/{{ inventory_hostname }}/main.yml.
-    quiet: true
-
 - name: Install honk + the embedded Doona UI from the signed daeuniverse apk feed
   ansible.builtin.script: honk.sh
   environment:
