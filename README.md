@@ -4,7 +4,7 @@
 
 Infrastructure-as-Code for one or more OpenWrt devices (a main router, a bypass
 router and/or a pure AP) managed from a single inventory. Ansible converges each
-device to declarative config; stock OpenWrt ships no Python, so the role talks to
+device to declarative config; stock OpenWrt ships no Python, so the roles talk to
 the device with `ansible.builtin.script` / `ansible.builtin.raw` only.
 
 One inventory, every OpenWrt device converged
@@ -24,8 +24,8 @@ Each concern is a slice with its own enable toggle and `--tags` value:
 - **system** — hostname, timezone, NTP sync, key-only dropbear, LuCI theme.
 - **packages** — apk mirror, AdGuard Home, openNDS, Attended Sysupgrade, SQM
   (cake) and an arbitrary extra-package list (`openwrt_extra_packages`). The
-  dnsmasq/wpad variant is the operator's ImageBuilder choice (the role probes
-  capabilities instead of requiring one).
+  dnsmasq/wpad variant is the operator's ImageBuilder choice (the wireless
+  role probes capabilities instead of requiring one).
 - **wireless** — regulatory domain, per-band txpower, multi-SSID APs with client
   isolation and optional 802.11r/k/v roaming.
 - **dhcp** — per-zone dnsmasq, per-zone DHCP and cross-zone name resolution.
@@ -108,8 +108,9 @@ per-host).
 
 Every device keeps its secrets in its own encrypted vault
 (`host_vars/<host>/vault.yml`); there is no shared group vault. Keys are
-`vault_`-prefixed, and the role exposes de-prefixed names to task files through
-the single bridge in `roles/openwrt/vars/main.yml`. The shared `roles/helpers`
+`vault_`-prefixed, and each consuming role exposes de-prefixed names to its task
+files through its own `roles/<name>/vars/main.yml` bridge (e.g. `wifi_*_key` in
+`roles/wireless`, `pppoe_password` in `roles/network`). The shared `roles/helpers`
 role generates missing secrets with `openssl` on the control node and never
 rotates existing values. The vault password lives outside the repo at
 `~/.config/projects/openwrt-iac/ansible_vault_password` (created by
@@ -138,7 +139,7 @@ operator chose and LuCI. The management credential is not baked:
 `vault_root_password` (set once via LuCI/console) and/or
 `root_ssh_pubkey_file` are installed by the `system` slice. Everything else
 — PPPoE, VLANs, hostname/timezone, IPv6, firewall, wireless, DHCP/DNS, AdGuard
-Home, daede, openNDS and extra packages — is owned by this role. See
+Home, daede, openNDS and extra packages — is owned by the slice roles. See
 [docs/firmware.md](docs/firmware.md).
 
 ## Validation & Make targets
@@ -158,7 +159,7 @@ Home, daede, openNDS and extra packages — is owned by this role. See
 
 Validation is the internal `make lint` (playbook syntax check + `ansible-lint`
 in the production profile + `yamllint`), the helper unit suite (`make test`) and
-`sh -n roles/openwrt/files/*.sh`. CI
+`sh -n roles/*/files/*.sh`. CI
 (`.github/workflows/ci.yml`) installs the same `.tool-versions` with
 `jdx/mise-action` and runs the same checks plus `make verify-keychain-pin`,
 against the vault-free `ci/` inventory, so local and CI share one toolchain and
@@ -176,15 +177,25 @@ never touch a real device.
 ├── inventory/
 │   ├── hosts.yml.example                       # device(s) (real hosts.yml is gitignored)
 │   └── host_vars/example/                      # the per-device template (every knob)
-├── playbooks/openwrt.yml                       # imports the probe, then the role
+├── playbooks/openwrt.yml                       # imports the probe, then the slice roles
 ├── playbooks/{connectivity_probe,ssh_agent_load}.yml
 ├── roles/
 │   ├── helpers/                                # shared vault/secret + control-node helpers
-│   └── openwrt/                                # the device role
+│   ├── secrets/                                # per-host vault provisioning
+│   ├── network/                                # slice: preflight, VLAN bridge, WAN, IPv4/IPv6
+│   ├── system/                                 # slice: hostname, timezone, SSH, LuCI
+│   ├── packages/                               # slice: apk mirror, packages, SQM
+│   ├── wireless/                               # slice: radios, SSIDs, roaming
+│   ├── dhcp/                                   # slice: per-zone dnsmasq
+│   ├── firewall/                               # slice: zones, forwarding, rules
+│   ├── adguardhome/                            # slice: AdGuard Home
+│   ├── daede/                                  # slice: dae/daed
+│   ├── opennds/                                # slice: captive portal
+│   └── monitoring/                             # slice: node-exporter-lua
 │       ├── defaults/main.yml                   # operator-knob fallbacks
-│       ├── vars/main.yml                       # secret bridge + role constants
-│       ├── tasks/*.yml                         # one file per slice
-│       ├── templates/                          # AdGuardHome.yaml, openNDS FAS
+│       ├── vars/main.yml                       # secret bridge + role constants (where needed)
+│       ├── tasks/main.yml                      # the slice's tasks
+│       ├── templates/                          # rendered config (where needed)
 │       └── files/*.sh                          # target-side scripts (run via `script`)
 └── scripts/                                    # ssh-agent runner + host scaffolding
 ```
@@ -205,6 +216,7 @@ zones) and `system` can disable SSH password auth, so each can lock you out.
 The `network` slice applies `network_vlans.lan.ipv4` and does **not** follow a
 changed LAN management IP: the run fails with an actionable message, you set
 `ansible_host` in the gitignored `inventory/hosts.yml` and re-run (`make
-hostkey-init` then trusts the new address). The role never edits the inventory. An initial run is disruptive by design; for test devices
+hostkey-init` then trusts the new address). The roles never edit the
+inventory. An initial run is disruptive by design; for test devices
 keep `network_enabled`, `dhcp_enabled` and `firewall_enabled` off until you have
 physical or console access.

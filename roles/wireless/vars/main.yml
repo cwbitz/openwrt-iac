@@ -1,0 +1,9 @@
+---
+wifi_lan_key: "{{ vault_wifi_lan_key | default('', true) }}"
+wifi_kid_key: "{{ vault_wifi_kid_key | default('', true) }}"
+wifi_guest_key: "{{ vault_wifi_guest_key | default('', true) }}"
+wifi_iot_key: "{{ vault_wifi_iot_key | default('', true) }}"
+
+openwrt_script_dir: /etc/scripts
+
+wifi_encryption: sae-mixed

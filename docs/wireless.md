@@ -1,6 +1,6 @@
 # Wireless
 
-Owned by the `wireless` slice (`roles/openwrt/files/wireless.sh`). Radios get the
+Owned by the `wireless` role (`roles/wireless/files/wireless.sh`). Radios get the
 regulatory domain (`wifi_country`), per-band txpower
 (`wifi_txpower_2g`/`5g`/`6g`) and cell density; each enabled VLAN becomes a
 multi-SSID AP (`<wifi_ssid_basename><index>`) with WPA3-transition (`sae-mixed`)

@@ -37,7 +37,7 @@ jobs:
 
       - name: Shell script syntax check
         run: |
-          for f in roles/openwrt/files/*.sh; do
+          for f in roles/*/files/*.sh; do
             sh -n "$f"
           done
 

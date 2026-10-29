@@ -1,0 +1,5 @@
+---
+daede_enabled: false
+daede_core: daed
+daede_install_url: https://raw.githubusercontent.com/kenzok8/openwrt-daede/refs/heads/main/scripts/install.sh
+daede_reinstall: false

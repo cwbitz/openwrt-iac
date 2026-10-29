@@ -11,7 +11,8 @@ The management credential is user-provided (`vault_root_password` and/or the
 root SSH public-key path `root_ssh_pubkey_file` in
 `host_vars/<host>/main.yml`), not baked. Everything else — PPPoE, VLANs,
 hostname/timezone, IPv6, firewall, wireless, DHCP/DNS, AdGuard Home, daede,
-openNDS and extra packages — is owned by this role and exposed as variables.
+openNDS and extra packages — is owned by the slice roles and exposed as
+variables.
 Baked values are static and survive `sysupgrade` with "keep configuration";
 ASU/`owut` upgrades preserve `/etc/config` and the overlay. Do NOT add per-device
 service configuration back into the image.
