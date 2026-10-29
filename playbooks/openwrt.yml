@@ -22,9 +22,50 @@
 - name: "Probe connectivity and select the connection credential (per host)"
   import_playbook: connectivity_probe.yml
 
-- name: "OpenWrt device (network + system + packages + wireless + dhcp + firewall)"
+- name: "OpenWrt device (secrets + network + system + packages + wireless + dhcp + firewall + services)"
   hosts: openwrt
   gather_facts: false
   become: false
   roles:
-    - role: openwrt
+    - role: secrets
+      tags: [always]
+
+    - role: network
+      tags: [network]
+      when: network_enabled | default(true) | bool
+
+    - role: system
+      tags: [system]
+      when: system_enabled | default(true) | bool
+
+    - role: packages
+      tags: [packages]
+      when: packages_enabled | default(true) | bool
+
+    - role: wireless
+      tags: [wireless]
+      when: wireless_enabled | default(true) | bool
+
+    - role: dhcp
+      tags: [dhcp]
+      when: dhcp_enabled | default(true) | bool
+
+    - role: firewall
+      tags: [firewall]
+      when: firewall_enabled | default(true) | bool
+
+    - role: adguardhome
+      tags: [adguardhome]
+      when: adguardhome_enabled | default(false) | bool
+
+    - role: daede
+      tags: [daede]
+      when: daede_enabled | default(false) | bool
+
+    - role: opennds
+      tags: [opennds]
+      when: opennds_enabled | default(false) | bool
+
+    - role: monitoring
+      tags: [monitoring]
+      when: monitoring_enabled | default(true) | bool

@@ -1,6 +1,6 @@
 # Network & VLANs
 
-Owned by the `network` slice (`roles/openwrt/files/network.sh`); see
+Owned by the `network` role (`roles/network/files/network.sh`); see
 [architecture.md](architecture.md) for the convergence contract. `network` is a
 [dangerous slice](../AGENTS.md): it rebuilds the management IP.
 

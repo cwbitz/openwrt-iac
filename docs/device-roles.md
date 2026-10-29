@@ -28,11 +28,12 @@ only in the values shown. Ready template: `inventory/host_vars/example/`
 
 ## Slice toggles
 
-Every slice has a per-host enable toggle, gating its `import_tasks` in
-`roles/openwrt/tasks/main.yml` with `when: <slice>_enabled | default(true) | bool`:
-`network_enabled`, `system_enabled`, `packages_enabled`, `wireless_enabled`,
-`dhcp_enabled`, `firewall_enabled` (core) and `adguardhome_enabled`,
-`daede_enabled`, `opennds_enabled` (services, default off). See
+Every slice is its own role and has a per-host enable toggle, applied as the
+`when: <slice>_enabled | default(...) | bool` of its role entry in
+`playbooks/openwrt.yml`: `network_enabled`, `system_enabled`,
+`packages_enabled`, `wireless_enabled`, `dhcp_enabled`, `firewall_enabled`
+(core) and `adguardhome_enabled`, `daede_enabled`,
+`opennds_enabled`, `monitoring_enabled` (services). See
 [services.md](services.md).
 
 ## Per-device secrets

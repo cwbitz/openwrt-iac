@@ -1,18 +1,52 @@
 # Architecture: role layout, slices & convergence
 
-One role (`roles/openwrt`) plus a small playbook set. `playbooks/openwrt.yml`
-imports `playbooks/connectivity_probe.yml` (which selects the per-host
-credential) and then applies the role to `hosts: openwrt`. `tasks/main.yml`
-dispatches per-concern task files via static `import_tasks` + tags:
+One role per slice under `roles/`, plus a small playbook set.
+`playbooks/openwrt.yml` imports `playbooks/connectivity_probe.yml` (which selects
+the per-host credential) and then applies the roles, in order, to `hosts:
+openwrt`:
 
-- `preflight` (tag `always`) — link type, switch mode and WAN/LAN port topology.
-- `secrets` (tag `always`) — provisions the per-host vault through the shared
-  `roles/helpers` role.
-- `network` / `system` / `packages` / `wireless` / `dhcp` / `firewall` /
-  `adguardhome` / `daede` / `opennds` / `monitoring` — one slice each.
+| Role | Tag | Toggle | Owns |
+| --- | --- | --- | --- |
+| `secrets` | `always` | — | provisions the per-host vault through `roles/helpers` |
+| `network` | `network` | `network_enabled` | link/switch preflight, VLAN bridge, WAN, IPv4/IPv6 |
+| `system` | `system` | `system_enabled` | hostname, timezone, NTP, dropbear, root key, LuCI theme |
+| `packages` | `packages` | `packages_enabled` | apk mirror, AdGuard Home/extra packages, SQM shaping |
+| `wireless` | `wireless` | `wireless_enabled` | radios, regulatory domain, SSIDs, roaming |
+| `dhcp` | `dhcp` | `dhcp_enabled` | per-zone dnsmasq instances |
+| `firewall` | `firewall` | `firewall_enabled` | zones, forwarding, per-zone rules |
+| `adguardhome` | `adguardhome` | `adguardhome_enabled` | `AdGuardHome.yaml` + service restart |
+| `daede` | `daede` | `daede_enabled` | dae/daed + LuCI app (upstream installer) |
+| `opennds` | `opennds` | `opennds_enabled` | captive portal, local/remote FAS |
+| `monitoring` | `monitoring` | `monitoring_enabled` | prometheus-node-exporter-lua |
 
-Adding a slice = add one `tasks/<name>.yml` (+ optional `files/<name>.sh`) and one
-`import_tasks` line in `main.yml`.
+The enable toggle is the `when:` of the role entry in `playbooks/openwrt.yml`, so
+disabling a slice skips every task it owns; the `network` role's topology
+preflight carries the tag `always` and therefore still runs when other tags are
+selected.
+
+Roles are listed statically in the play, so every role's `defaults/` and `vars/`
+load before the first task and the knob namespace stays flat: a role may consume
+a knob another role declares (e.g. `dhcp`, `firewall`, `wireless` and `opennds`
+read `network_vlans`), while exactly one role declares each default. Each role
+follows the same layout:
+
+- `defaults/main.yml` — the operator-knob fallbacks (mirrored by
+  `inventory/host_vars/example/main.yml`, audited by
+  `scripts/audit_example_knobs.py`).
+- `vars/main.yml` — secret bridges (`vault_*` → de-prefixed name) and
+  role-internal constants.
+- `tasks/main.yml` — the slice's tasks; extra task files are `import_tasks`-ed
+  from it (`network` preflight).
+- `files/*.sh` — the target-side script, transferred and run via
+  `ansible.builtin.script`.
+- `templates/` and `handlers/` — only where the slice renders config or needs a
+  handler.
+
+Adding a slice = create `roles/<name>/` with `defaults/main.yml` and
+`tasks/main.yml` (plus `files/`, `templates/`, `vars/` as needed), add its knobs
+to `inventory/host_vars/example/main.yml` and `inventory/knob_schema.yml`, and
+add one role entry (`role`, `tags`, `when: <name>_enabled`) to
+`playbooks/openwrt.yml`.
 
 ## Convergence contract
 

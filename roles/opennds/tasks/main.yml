@@ -10,8 +10,8 @@
 
 - name: Render the local FAS front-end and credential table
   ansible.builtin.set_fact:
-    opennds_fas_b64: "{{ lookup('template', role_path + '/templates/opennds/fas-aes.php.j2') | b64encode }}"
-    opennds_creds_b64: "{{ lookup('template', role_path + '/templates/opennds/credentials.json.j2') | b64encode }}"
+    opennds_fas_b64: "{{ lookup('template', role_path + '/templates/fas-aes.php.j2') | b64encode }}"
+    opennds_creds_b64: "{{ lookup('template', role_path + '/templates/credentials.json.j2') | b64encode }}"
   no_log: true
 
 - name: Configure openNDS (local/remote FAS, walled garden, session/quota knobs)

@@ -36,7 +36,7 @@ version and `CHANGELOG.md` from them. Config lives in `release-please-config.jso
 2. Validate: the internal `make lint` (playbook syntax check + `ansible-lint` +
    `yamllint` + `scripts/audit_example_knobs.py` + `scripts/check_host_keys.py` +
    `scripts/check_repo_privacy.py` + the `gitleaks` tree scan)
-   and `sh -n roles/openwrt/files/*.sh`; `make test` runs the helper suite
+   and `sh -n roles/*/files/*.sh`; `make test` runs the helper suite
    (`tests/`). The audit keeps
    `host_vars/example/main.yml` a complete mirror of every knob; the host-key
    check rejects disabled SSH host-key verification; the privacy check rejects
@@ -88,13 +88,16 @@ Consequences to respect when editing:
 
 - Operator knobs live in `inventory/host_vars/<host>/main.yml` (template
   `inventory/host_vars/example/main.yml`; every device keeps the FULL set, so a
-  host file is self-describing). `roles/openwrt/defaults/main.yml` mirrors the
-  template as fallbacks so the role still runs when a knob is absent.
-- Secret bridge variables and role-internal constants (path bases, the derived
-  VLAN set, `wifi_encryption`, `adguardhome_schema_version`) live in
-  `roles/openwrt/vars/main.yml`. Vault keys are `vault_`-prefixed; task files
-  reference only the **de-prefixed** name (e.g. `{{ pppoe_password }}`), and this
-  bridge is the single place that mentions the prefix.
+  host file is self-describing). Each slice role's `defaults/main.yml` mirrors
+  its own knobs as fallbacks so the role still runs when a knob is absent.
+- Secret bridge variables and role-internal constants live in the consuming
+  role's `vars/main.yml`: `pppoe_password` + the derived `openwrt_vlans_active`
+  in `roles/network`, the Wi-Fi keys + `wifi_encryption` + `openwrt_script_dir`
+  in `roles/wireless`, `opennds_faskey`/`opennds_accounts`/`opennds_vouchers` in
+  `roles/opennds`, `adguardhome_schema_version` in `roles/adguardhome`. Vault keys
+  are `vault_`-prefixed; task files reference only the **de-prefixed** name (e.g.
+  `{{ pppoe_password }}`), and that role's bridge is the single place its task
+  files mention the prefix.
 - Every device keeps its secrets in its own encrypted vault at
   `inventory/host_vars/<host>/vault.yml` (no shared group vault). The shared
   `roles/helpers` role generates missing secrets with `openssl` on the control
@@ -193,7 +196,7 @@ connecting. Do not edit the inventory automatically.
   scan (CI repeats it over the full history); run by CI; hidden from `make help`.
   `make test` runs the helper unit suite (`tests/`, pytest); CI runs it as its own
   step.
-- `sh -n roles/openwrt/files/*.sh` — shell syntax check.
+- `sh -n roles/*/files/*.sh` — shell syntax check.
 - `make dry-run` — `--check --diff` preview (coarse: `raw`/`script` tasks are
   skipped, since OpenWrt has no Python).
 - `make deploy` — configure the device(s); `ANS_LIMIT=<host>` targets one. It is

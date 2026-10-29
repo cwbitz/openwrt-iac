@@ -1,0 +1,16 @@
+---
+root_ssh_pubkey_file: ""
+root_ssh_privkey_file: ""
+
+system_enabled: true
+hostname: OpenWrt
+timezone: Asia/Shanghai
+timezone_code: CST-8
+
+ntp_servers:
+  - ntp.aliyun.com
+  - time1.cloud.tencent.com
+
+luci_mediaurlbase: /luci-static/bootstrap-dark
+system_manage_dropbear: true
+system_password_auth: false

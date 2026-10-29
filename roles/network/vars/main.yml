@@ -1,0 +1,10 @@
+---
+pppoe_password: "{{ vault_pppoe_password | default('', true) }}"
+
+openwrt_vlans_active: >-
+  {{ (
+       (network_vlans | dict2items | selectattr('key', 'equalto', 'lan') | list)
+       + (network_vlans | dict2items | rejectattr('key', 'equalto', 'lan')
+          | selectattr('value.enabled', 'defined')
+          | selectattr('value.enabled') | list)
+     ) | items2dict }}

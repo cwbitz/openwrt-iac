@@ -1,0 +1,7 @@
+---
+- name: Preflight (link type, switch mode, port topology)
+  ansible.builtin.import_tasks: preflight.yml
+  tags: [always]
+
+- name: Configure the network (VLAN bridge, WAN, IPv4/IPv6, per-VLAN IPs)
+  ansible.builtin.import_tasks: apply.yml

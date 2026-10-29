@@ -26,13 +26,13 @@ Installs AdGuard Home and injects `templates/AdGuardHome.yaml.j2`, putting AGH o
 `:53` and pointing local-domain lookups at the per-zone dnsmasq instances
 (`127.0.0.1:<network_dnsmasq_port>`). Enable it together with `dhcp_enabled` (the
 dhcp slice must hand `:53` to AGH and expose dnsmasq on that port).
-`adguardhome_schema_version` (role constant in `roles/openwrt/vars/main.yml`)
+`adguardhome_schema_version` (role constant in `roles/adguardhome/vars/main.yml`)
 MUST be >= the schema the installed AGH ships, or it crash-loops on startup.
 
 ## daede (`daede_enabled`)
 
 Installs the `dae`/`daed` eBPF proxy + `luci-app-daede` via the upstream
-one-liner (`roles/openwrt/files/daede.sh`). It is NOT served by the apk feeds, so
+one-liner (`roles/daede/files/daede.sh`). It is NOT served by the apk feeds, so
 it has its own toggle and never belongs in `openwrt_extra_packages`.
 `daede_core` selects the backend (`dae | daed | both`); `daede_reinstall: true`
 upgrades an existing install. The script is idempotent (skips once the requested

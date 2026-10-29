@@ -1,0 +1,4 @@
+---
+opennds_faskey: "{{ vault_opennds_faskey | default('', true) }}"
+opennds_accounts: "{{ vault_opennds_accounts | default([], true) }}"
+opennds_vouchers: "{{ vault_opennds_vouchers | default([], true) }}"
