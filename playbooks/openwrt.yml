@@ -62,6 +62,10 @@
       tags: [daede]
       when: daede_enabled | default(false) | bool
 
+    - role: honk
+      tags: [honk]
+      when: honk_enabled | default(false) | bool
+
     - role: opennds
       tags: [opennds]
       when: opennds_enabled | default(false) | bool
