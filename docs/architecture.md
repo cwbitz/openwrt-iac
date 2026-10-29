@@ -16,6 +16,7 @@ openwrt`:
 | `firewall` | `firewall` | `firewall_enabled` | zones, forwarding, per-zone rules |
 | `adguardhome` | `adguardhome` | `adguardhome_enabled` | `AdGuardHome.yaml` + service restart |
 | `daede` | `daede` | `daede_enabled` | dae/daed + LuCI app (upstream installer) |
+| `honk` | `honk` | `honk_enabled` | honk, Doona UI, managed node configuration |
 | `opennds` | `opennds` | `opennds_enabled` | captive portal, local/remote FAS |
 | `monitoring` | `monitoring` | `monitoring_enabled` | prometheus-node-exporter-lua |
 
@@ -36,7 +37,7 @@ follows the same layout:
 - `vars/main.yml` — secret bridges (`vault_*` → de-prefixed name) and
   role-internal constants.
 - `tasks/main.yml` — the slice's tasks; extra task files are `import_tasks`-ed
-  from it (`network` preflight).
+  from it (`network` preflight, `honk` config/settings).
 - `files/*.sh` — the target-side script, transferred and run via
   `ansible.builtin.script`.
 - `templates/` and `handlers/` — only where the slice renders config or needs a

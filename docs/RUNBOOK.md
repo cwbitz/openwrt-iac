@@ -45,6 +45,16 @@ not a reason to skip.
       (`apk`/`opkg` path).
 - [ ] Monitoring listens only on the declared interface and port; a probe from
       outside that interface fails.
+- [ ] With `honk_enabled`: the apk feed and `honk`/`luci-app-honk` install, the
+      service starts, a second run reports `changed=0`, and enabling `daede`
+      alongside it fails the run with the conflict message.
+- [ ] With `honk_ui_listen_interface: <iface>`: Doona answers on that
+      interface's IPv4 with the vault token and refuses an unauthenticated API
+      call; clearing it returns to loopback.
+- [ ] With `vault_honk_subscription_url`: a candidate config that cannot load
+      (dead subscription URL, empty HK fallback group) fails the mock validation
+      and leaves the running service untouched; a config that loads but breaks
+      traffic is rolled back with the previous file restored and honk disabled.
 - [ ] With SSH hardening enabled: password login is refused, keyed login works,
       and a broken key setup keeps the previous config.
 - [ ] The vault is `0600` and encrypted; `make vault-view`/`vault-edit` work and a

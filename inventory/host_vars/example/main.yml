@@ -127,6 +127,31 @@ daede_core: daed
 daede_install_url: https://raw.githubusercontent.com/kenzok8/openwrt-daede/refs/heads/main/scripts/install.sh
 daede_reinstall: false
 
+# --- honk (honk_enabled) ------------------------------------------------------
+# eBPF transparent proxy from the signed daeuniverse apk feed (OpenWrt 25.12+,
+# Linux 6.12+). The package embeds the Doona web UI; nodes come from
+# vault_honk_subscription_url (managed when that key is set). Never enable
+# together with daede: both own the dae0/daens datapath.
+honk_enabled: false
+# Interface whose IPv4 address serves the Doona UI/API (e.g. lan). Empty keeps
+# it loopback-only (127.0.0.1:9527, reach it through an SSH tunnel); a name binds
+# it to that interface's address with a generated bearer token from the vault.
+honk_ui_listen_interface: ""
+# Let Doona edit the configuration, nodes, node sources and geodata (it needs
+# the bearer token, so only effective with honk_ui_listen_interface set).
+honk_ui_config_write: true
+# Keep recording flows without an open dashboard (runtime pin, re-applied on
+# every run; honk falls back to on-demand recording after a reboot).
+honk_ui_record_flows: true
+# Where the geosite/geoip assets are downloaded from when the v2ray packages
+# ship none (one `geosite.dat` / `geoip.dat` per directory).
+honk_geodata_base_url: https://gh-proxy.com/https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/release
+# Domains the router itself answers (dnsmasq DHCP names, local `address=`
+# overrides). honk forwards them to honk_local_dns_server so LAN DNS keeps
+# working while public names use the clean upstreams.
+honk_local_dns_suffixes: []
+honk_local_dns_server: udp://127.0.0.1:53
+
 # --- openNDS captive portal (opennds_enabled) ---------------------------------
 opennds_enabled: false
 opennds_interface: guest

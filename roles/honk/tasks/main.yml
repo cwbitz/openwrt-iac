@@ -1,0 +1,73 @@
+---
+- name: Assert honk and daede are not enabled together
+  ansible.builtin.assert:
+    that:
+      - not (daede_enabled | default(false) | bool)
+    fail_msg: >-
+      honk_enabled and daede_enabled are both true on {{ inventory_hostname }}.
+      honk and dae create the same dae0/daens datapath and refuse to run at the
+      same time; disable daede (or honk) in inventory/host_vars/{{ inventory_hostname }}/main.yml.
+    quiet: true
+
+- name: Install honk + the embedded Doona UI from the signed daeuniverse apk feed
+  ansible.builtin.script: honk.sh
+  environment:
+    OWRT_HONK_ENABLED: "{{ honk_enabled | bool | lower }}"
+    OWRT_HONK_GEODATA_BASE: "{{ honk_geodata_base_url | default('', true) }}"
+  register: openwrt_honk
+  changed_when: "'__CHANGED__' in openwrt_honk.stdout"
+  # noqa: command-instead-of-shell (script module is required; no target Python)
+
+- name: Write the managed subscription fragment (contains the provider URL)
+  block:
+    - name: Write the managed subscription fragment
+      ansible.builtin.script: honk-subscription.sh
+      environment:
+        OWRT_HONK_SUBSCRIPTION_URL: "{{ honk_subscription_url | default('', true) }}"
+      register: openwrt_honk_subscription
+      changed_when: "'__CHANGED__' in openwrt_honk_subscription.stdout"
+      no_log: "{{ (honk_subscription_url | default('', true) | length > 0) | bool }}"
+  rescue:
+    - name: Read the reported subscription error (task output is masked)
+      ansible.builtin.raw: cat /tmp/.honk-subscription.err 2>/dev/null || true
+      register: openwrt_honk_subscription_error
+      changed_when: false
+      failed_when: false
+
+    - name: Fail with the reported subscription error
+      ansible.builtin.fail:
+        msg: >-
+          {{ openwrt_honk_subscription_error.stdout | default('', true) | trim
+             or 'writing the honk subscription fragment failed.' }}
+
+- name: Expose the Doona UI on the selected interface
+  block:
+    - name: Apply the Doona UI exposure
+      ansible.builtin.script: honk-ui.sh
+      environment:
+        OWRT_HONK_UI_IFACE: "{{ honk_ui_listen_interface | default('', true) }}"
+        OWRT_HONK_UI_SECRET: "{{ honk_ui_secret | default('', true) }}"
+        OWRT_HONK_UI_CONFIG_WRITE: "{{ honk_ui_config_write | default(true) | bool | lower }}"
+      register: openwrt_honk_ui
+      changed_when: "'__CHANGED__' in openwrt_honk_ui.stdout"
+      no_log: "{{ (honk_ui_listen_interface | default('', true) | length > 0) | bool }}"
+  rescue:
+    - name: Read the reported Doona UI exposure error (task output is masked)
+      ansible.builtin.raw: cat /tmp/.honk-ui.err 2>/dev/null || true
+      register: openwrt_honk_ui_error
+      changed_when: false
+      failed_when: false
+
+    - name: Fail with the reported Doona UI exposure error
+      ansible.builtin.fail:
+        msg: >-
+          {{ openwrt_honk_ui_error.stdout | default('', true) | trim
+             or 'honk UI exposure failed; run `logread -e honk` on the device.' }}
+
+- name: Manage the honk node configuration
+  ansible.builtin.import_tasks: config.yml
+  tags: [honk_config]
+  when: honk_subscription_url | default('', true) | length > 0
+
+- name: Keep honk flow recording on when requested
+  ansible.builtin.import_tasks: settings.yml
