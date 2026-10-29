@@ -31,10 +31,9 @@ Each concern is a slice with its own enable toggle and `--tags` value:
 - **dhcp** — per-zone dnsmasq, per-zone DHCP and cross-zone name resolution.
 - **firewall** — hardened defaults, per-zone policies, a forwarding matrix and
   explicit WAN/KID/GUEST/PROD/DEV/IOT rules (permissive LAN-only in AP mode).
-- **adguardhome / daede / honk / opennds** — opt-in services, each installing its
+- **adguardhome / honk / opennds** — opt-in services, each installing its
   package and injecting/committing its config. `honk` installs honk (with the
-  embedded Doona UI) from the signed daeuniverse apk feed; it needs OpenWrt 25.12+
-  and conflicts with `daede`.
+  embedded Doona UI) from the signed daeuniverse apk feed; it needs OpenWrt 25.12+.
 - **monitoring** — `prometheus-node-exporter-lua` (the collector the OpenWrt feed
   ships; a Go node_exporter is not packaged) with its single listen address pinned
   to the LAN interface via UCI, for the central Prometheus. Supports both `apk`
@@ -141,7 +140,7 @@ operator chose and LuCI. The management credential is not baked:
 `vault_root_password` (set once via LuCI/console) and/or
 `root_ssh_pubkey_file` are installed by the `system` slice. Everything else
 — PPPoE, VLANs, hostname/timezone, IPv6, firewall, wireless, DHCP/DNS, AdGuard
-Home, daede, honk, openNDS and extra packages — is owned by the slice roles. See
+Home, honk, openNDS and extra packages — is owned by the slice roles. See
 [docs/firmware.md](docs/firmware.md).
 
 ## Validation & Make targets
@@ -191,7 +190,6 @@ never touch a real device.
 │   ├── dhcp/                                   # slice: per-zone dnsmasq
 │   ├── firewall/                               # slice: zones, forwarding, rules
 │   ├── adguardhome/                            # slice: AdGuard Home
-│   ├── daede/                                  # slice: dae/daed
 │   ├── honk/                                   # slice: honk + Doona UI
 │   ├── opennds/                                # slice: captive portal
 │   └── monitoring/                             # slice: node-exporter-lua

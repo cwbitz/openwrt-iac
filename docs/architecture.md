@@ -15,7 +15,6 @@ openwrt`:
 | `dhcp` | `dhcp` | `dhcp_enabled` | per-zone dnsmasq instances |
 | `firewall` | `firewall` | `firewall_enabled` | zones, forwarding, per-zone rules |
 | `adguardhome` | `adguardhome` | `adguardhome_enabled` | `AdGuardHome.yaml` + service restart |
-| `daede` | `daede` | `daede_enabled` | dae/daed + LuCI app (upstream installer) |
 | `honk` | `honk` | `honk_enabled` | honk, Doona UI, managed node configuration |
 | `opennds` | `opennds` | `opennds_enabled` | captive portal, local/remote FAS |
 | `monitoring` | `monitoring` | `monitoring_enabled` | prometheus-node-exporter-lua |

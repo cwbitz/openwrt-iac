@@ -58,10 +58,6 @@
       tags: [adguardhome]
       when: adguardhome_enabled | default(false) | bool
 
-    - role: daede
-      tags: [daede]
-      when: daede_enabled | default(false) | bool
-
     - role: honk
       tags: [honk]
       when: honk_enabled | default(false) | bool

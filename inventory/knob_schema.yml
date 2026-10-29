@@ -94,12 +94,6 @@ operator_knob_schema:
   adguardhome_user_rules: >-
     adguardhome_user_rules is not defined or ((adguardhome_user_rules is sequence) and
     not (adguardhome_user_rules is string) and not (adguardhome_user_rules is mapping))
-  daede_enabled: "daede_enabled is not defined or daede_enabled is boolean"
-  daede_core: "daede_core is not defined or daede_core is string"
-  daede_install_url: >-
-    (daede_install_url | default('', true) | string | trim) == '' or
-    (daede_install_url | string) is match('^https?://[^\s]+$')
-  daede_reinstall: "daede_reinstall is not defined or daede_reinstall is boolean"
   honk_enabled: "honk_enabled is not defined or honk_enabled is boolean"
   honk_ui_listen_interface: >-
     (honk_ui_listen_interface | default('', true) | string | trim) == '' or
