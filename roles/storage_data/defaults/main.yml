@@ -1,0 +1,6 @@
+---
+storage_data_enabled: false
+storage_data_mountpoint: "/data"
+storage_data_fstype: "ext4"
+storage_data_label: "data"
+storage_data_min_free_mb: 256

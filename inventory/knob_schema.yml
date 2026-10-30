@@ -1,5 +1,20 @@
 ---
 operator_knob_schema:
+  storage_resize_enabled: "storage_resize_enabled is not defined or storage_resize_enabled is boolean"
+  storage_resize_min_free_mb: >-
+    storage_resize_min_free_mb is not defined or ((storage_resize_min_free_mb is number) and
+    not (storage_resize_min_free_mb is boolean) and ((storage_resize_min_free_mb | int) >= 0))
+  storage_data_enabled: "storage_data_enabled is not defined or storage_data_enabled is boolean"
+  storage_data_mountpoint: >-
+    storage_data_mountpoint is not defined or ((storage_data_mountpoint is string) and
+    (storage_data_mountpoint | length > 0) and (storage_data_mountpoint is match('^/[^ ]*$')))
+  storage_data_fstype: "storage_data_fstype is not defined or (storage_data_fstype | string) in [\"ext4\", \"f2fs\"]"
+  storage_data_label: >-
+    storage_data_label is not defined or ((storage_data_label is string) and
+    (storage_data_label | length > 0) and (storage_data_label is match('^[A-Za-z0-9_.-]+$')))
+  storage_data_min_free_mb: >-
+    storage_data_min_free_mb is not defined or ((storage_data_min_free_mb is number) and
+    not (storage_data_min_free_mb is boolean) and ((storage_data_min_free_mb | int) >= 0))
   root_ssh_pubkey_file: "root_ssh_pubkey_file is not defined or root_ssh_pubkey_file is string"
   root_ssh_privkey_file: "root_ssh_privkey_file is not defined or root_ssh_privkey_file is string"
   hostname: "hostname is not defined or hostname is string"
