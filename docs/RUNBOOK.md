@@ -70,6 +70,9 @@ not a reason to skip.
       partition mounted at `/data`, is present in `/etc/config/fstab`, survives
       a reboot, and a second run reports `changed=0`; a disk without free space
       is skipped with a clear message.
+- [ ] With `adguardhome_work_dir` under `/data`: AGH's UCI `work_dir` points at
+      `/data/adguardhome`, query log/statistics live there, survive a reboot, and
+      the role skips while `/data` is not mounted.
 - [ ] With SSH hardening enabled: password login is refused, keyed login works,
       and a broken key setup keeps the previous config.
 - [ ] The vault is `0600` and encrypted; `make vault-view`/`vault-edit` work and a

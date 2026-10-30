@@ -29,3 +29,15 @@
         msg: >-
           {{ adguardhome_seed_error.stdout | default('', true) | trim
              or 'seeding /etc/adguardhome/adguardhome.yaml failed.' }}
+
+- name: Point AdGuard Home at the configured data directory
+  ansible.builtin.script: set-workdir.sh
+  environment:
+    OWRT_AGH_WORK_DIR: "{{ adguardhome_work_dir }}"
+  register: openwrt_adguardhome_workdir
+  changed_when: "'__CHANGED__' in openwrt_adguardhome_workdir.stdout"
+  # noqa: command-instead-of-shell (script module is required; no target Python)
+
+- name: Report the AdGuard Home data directory outcome
+  ansible.builtin.debug:
+    msg: "{{ openwrt_adguardhome_workdir.stdout_lines | default([]) }}"
