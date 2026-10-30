@@ -1,2 +1,3 @@
 ---
 adguardhome_enabled: false
+adguardhome_work_dir: "/var/lib/adguardhome"

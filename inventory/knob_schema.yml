@@ -94,6 +94,9 @@ operator_knob_schema:
   sqm_isp_vlan: "sqm_isp_vlan is not defined or (sqm_isp_vlan | string) in [\"single\", \"multi\"]"
   sqm_overhead_override: "sqm_overhead_override is not defined or sqm_overhead_override is string or sqm_overhead_override is number"
   adguardhome_enabled: "adguardhome_enabled is not defined or adguardhome_enabled is boolean"
+  adguardhome_work_dir: >-
+    adguardhome_work_dir is not defined or ((adguardhome_work_dir is string) and
+    (adguardhome_work_dir | length > 0) and (adguardhome_work_dir is match('^/[^ ]*$')))
   honk_enabled: "honk_enabled is not defined or honk_enabled is boolean"
   honk_geodata_base_url: >-
     (honk_geodata_base_url | default('', true) | string | trim) == '' or

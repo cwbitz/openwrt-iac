@@ -131,6 +131,9 @@ storage_data_min_free_mb: 256
 # inventory/host_vars/example/AdGuardHome.yaml). The rest of the configuration
 # is operator-owned.
 adguardhome_enabled: false
+# Persistent AdGuard Home data directory (query log, statistics, filters).
+# On a host with a /data partition, point this at /data/adguardhome.
+adguardhome_work_dir: "/var/lib/adguardhome"
 
 # --- honk (honk_enabled) ------------------------------------------------------
 # eBPF transparent proxy from the signed daeuniverse apk feed (OpenWrt 25.12+,
