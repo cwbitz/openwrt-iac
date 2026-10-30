@@ -85,10 +85,12 @@ fi
 apk update >/dev/null \
     || fail "apk update failed; check $repo_file and whether $DISTRIB_RELEASE/$DISTRIB_TARGET ($DISTRIB_ARCH) is published at $feed_base/en/"
 
+installed_now=0
 if ! pkg_installed honk || ! pkg_installed luci-app-honk; then
     apk add honk@daeuniverse luci-app-honk@daeuniverse >/dev/null \
         || fail "installing honk failed; $DISTRIB_RELEASE/$DISTRIB_TARGET ($DISTRIB_ARCH) may have no package in the daeuniverse feed. See $feed_base/en/"
     changed=1
+    installed_now=1
 fi
 
 for name in geoip geosite; do
@@ -121,8 +123,10 @@ done
 [ -f /etc/config/honk ] || fail "the honk package installed no /etc/config/honk."
 [ -x /etc/init.d/honk ] || fail "the honk package installed no /etc/init.d/honk."
 
-if ! command -v openssl >/dev/null 2>&1; then
-    pkg_installed openssl-util || { apk add openssl-util >/dev/null || fail "could not install openssl-util (needed to stage the configuration)."; changed=1; }
+# Record the package's own default configuration, so the seed step can tell it
+# apart from a file the operator or the Doona UI has written.
+if [ "$installed_now" = "1" ] && [ -f /etc/honk/config.dae ]; then
+    md5sum /etc/honk/config.dae | cut -d' ' -f1 > /etc/honk/.config.dae.pkg
 fi
 
 if [ "$changed" = "1" ]; then

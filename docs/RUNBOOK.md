@@ -45,15 +45,24 @@ not a reason to skip.
       (`apk`/`opkg` path).
 - [ ] Monitoring listens only on the declared interface and port; a probe from
       outside that interface fails.
-- [ ] With `honk_enabled`: the apk feed and `honk`/`luci-app-honk` install, the
-      service starts and a second run reports `changed=0`.
-- [ ] With `honk_ui_listen_interface: <iface>`: Doona answers on that
-      interface's IPv4 with the vault token and refuses an unauthenticated API
-      call; clearing it returns to loopback.
-- [ ] With `vault_honk_subscription_url`: a candidate config that cannot load
-      (dead subscription URL, empty HK fallback group) fails the mock validation
-      and leaves the running service untouched; a config that loads but breaks
-      traffic is rolled back with the previous file restored and honk disabled.
+- [ ] With `honk_enabled`: the apk feed and `honk`/`luci-app-honk` install and a
+      second run reports `changed=0`.
+- [ ] A per-host `inventory/host_vars/<host>/config.dae` is seeded on a device
+      without one (or one that still carries the package default); a re-run
+      after a Doona edit leaves the device file untouched.
+- [ ] A domain routed to a proxy group resolves through that group's DoH
+      upstream (`dns.routing.request` mirrors `routing`); a direct/CN domain
+      resolves through AliDNS.
+- [ ] With `nfqueue_enable: true`: stopping honk (`/etc/init.d/honk stop`)
+      removes `inet honk_nfqueue` within ~10 seconds (the `honk-nfqueue-guard`
+      procd service) and LAN UDP resumes; a SIGKILLed but wedged honk is
+      cleaned up within ~30 seconds; starting honk recreates the table.
+- [ ] The operator-owned `config.dae` starts honk, the Doona UI answers on its
+      `native_api.listen` address with the configured token (and refuses an
+      unauthenticated API call), and LAN clients resolve a local zone listed in
+      its DNS routing block.
+- [ ] Restoring the local backup of `config.dae` plus `/etc/config/honk` brings
+      an upgraded/reset device back to the same service state.
 - [ ] With `storage_resize_enabled`: an ARM overlay device is skipped; on an x86
       ext4 image the role only works where the kernel supports online ext4
       resize (it does not on the 25.12 kernel, see below).

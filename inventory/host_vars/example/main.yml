@@ -125,41 +125,24 @@ storage_data_fstype: "ext4"
 storage_data_label: "data"
 storage_data_min_free_mb: 256
 
-
 # --- AdGuard Home (adguardhome_enabled) ---------------------------------------
+# The role only seeds /etc/adguardhome/adguardhome.yaml from
+# inventory/host_vars/<host>/AdGuardHome.yaml, once (template:
+# inventory/host_vars/example/AdGuardHome.yaml). The rest of the configuration
+# is operator-owned.
 adguardhome_enabled: false
-adguardhome_http_port: 8080
-adguardhome_language: zh-cn
-adguardhome_upstream_dns:
-  - 223.5.5.5
-  - 119.29.29.29
-adguardhome_bootstrap_dns:
-  - 223.5.5.5
-adguardhome_user_rules: []
 
 # --- honk (honk_enabled) ------------------------------------------------------
 # eBPF transparent proxy from the signed daeuniverse apk feed (OpenWrt 25.12+,
-# Linux 6.12+). The package embeds the Doona web UI; nodes come from
-# vault_honk_subscription_url (managed when that key is set).
+# Linux 6.12+). The role installs the package and the geo data only:
+# /etc/honk/config.dae is operator-owned. Put this host's copy in
+# inventory/host_vars/<host>/config.dae (template: example/config.dae) and the
+# role seeds it once; it never overwrites the device file afterwards, so the
+# Doona UI can keep editing it. Turn the service on in LuCI.
 honk_enabled: false
-# Interface whose IPv4 address serves the Doona UI/API (e.g. lan). Empty keeps
-# it loopback-only (127.0.0.1:9527, reach it through an SSH tunnel); a name binds
-# it to that interface's address with a generated bearer token from the vault.
-honk_ui_listen_interface: ""
-# Let Doona edit the configuration, nodes, node sources and geodata (it needs
-# the bearer token, so only effective with honk_ui_listen_interface set).
-honk_ui_config_write: true
-# Keep recording flows without an open dashboard (runtime pin, re-applied on
-# every run; honk falls back to on-demand recording after a reboot).
-honk_ui_record_flows: true
 # Where the geosite/geoip assets are downloaded from when the v2ray packages
 # ship none (one `geosite.dat` / `geoip.dat` per directory).
 honk_geodata_base_url: https://gh-proxy.com/https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/release
-# Domains the router itself answers (dnsmasq DHCP names, local `address=`
-# overrides). honk forwards them to honk_local_dns_server so LAN DNS keeps
-# working while public names use the clean upstreams.
-honk_local_dns_suffixes: []
-honk_local_dns_server: udp://127.0.0.1:53
 
 # --- openNDS captive portal (opennds_enabled) ---------------------------------
 opennds_enabled: false

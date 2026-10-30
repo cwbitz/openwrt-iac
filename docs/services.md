@@ -21,12 +21,14 @@ degrades with an explicit warning instead of hard-failing.
 
 ## AdGuard Home (`adguardhome_enabled`)
 
-Installs AdGuard Home and injects `templates/AdGuardHome.yaml.j2`, putting AGH on
-`:53` and pointing local-domain lookups at the per-zone dnsmasq instances
-(`127.0.0.1:<network_dnsmasq_port>`). Enable it together with `dhcp_enabled` (the
-dhcp slice must hand `:53` to AGH and expose dnsmasq on that port).
-`adguardhome_schema_version` (role constant in `roles/adguardhome/vars/main.yml`)
-MUST be >= the schema the installed AGH ships, or it crash-loops on startup.
+Installs AdGuard Home and **seeds** `/etc/adguardhome/adguardhome.yaml` from
+`inventory/host_vars/<host>/AdGuardHome.yaml` once (template:
+`inventory/host_vars/example/AdGuardHome.yaml`). A file the device already has
+is never overwritten, so the UI owns it afterwards: upstreams, private PTR
+resolver, filters, rewrites and the admin account all live in that file. The
+seeded YAML's `schema_version` MUST be >= the schema the installed AGH ships, or
+it crash-loops on startup. Enable it together with `dhcp_enabled` (the dhcp
+slice moves dnsmasq off `:53`).
 
 ## honk (`honk_enabled`)
 
@@ -52,70 +54,108 @@ against `/usr/share/xray`, and downloads both files from
 `native-ui` feature, so the pinned Doona dashboard is embedded in the binary and
 served by honk itself; no separate Doona package or service exists.
 
-### Managed configuration
+### Operator-owned configuration
 
-With `vault_honk_subscription_url` set, the slice owns three files:
+While the deployment uses the kenzok package (until the official apk ships
+`dns.bind`), the temporary adaptations and the switch checklist live in
+[honk-kenzok-memo.md](honk-kenzok-memo.md); delete that memo after the switch.
 
-- `/etc/honk/config.dae` from `templates/honk.dae.j2` — groups, DNS, routing and
-  the `global` section. Replace it through the role, never by hand.
-- `/etc/honk/managed.d/subscription.dae` (mode `0600`) — the `subscription {}`
-  block with the provider URL from the vault.
-- `/etc/honk/managed.d/ui.dae` (mode `0600`) — the `native_api` listener.
+The slice never renders `/etc/honk/config.dae`: the file belongs to the
+operator, because installations differ and because the Doona UI edits it in
+place (`native_api.config_write`). Put the complete per-host configuration in
+`inventory/host_vars/<host>/config.dae` (template:
+`inventory/host_vars/example/config.dae`, placeholders for the Doona listener
+and the subscription URL; the Doona admin account is created on the first UI
+visit and stored under `global.data_dir`); the role **seeds** it into
+`/etc/honk/config.dae` only when the device has no configuration yet, or still
+carries the package's own default. A file the device owns is never overwritten,
+so a deploy after a Doona edit leaves it alone; delete it on the device to
+re-seed from the inventory copy.
 
-honk merges included files after the main file, so the two fragments override
-the template's defaults. Every run renders both a real and a validation variant
-and, before touching the running service, boots the validation variant in
-**mock mode** (`honk-core --mock-ebpf`, no eBPF, no data plane) and requires that
-it reaches `running`, logs no error, loads at least one node and resolves the
-`HK` fallback group. Only then is the live config replaced, the service
-restarted and connectivity probed (`running`, WAN ping, LAN DNS, CN HTTPS,
-proxied HTTPS); any failure stops honk and restores the previous config with
-`honk.config.enabled=0`.
+Merging the fragments into that single file is supported: `include` is plain
+file composition, so the `subscription {}` and `experimental { native_api {} }`
+sections can live in `config.dae` itself (the seeded file does exactly that).
 
-Without `vault_honk_subscription_url` the slice only installs the software and
-leaves `/etc/honk/config.dae` alone (install-only hosts, e.g. a secondary
-router). `honk_config_enabled` does not exist: the URL is the switch.
+LuCI's **Configuration** tab edits the main file and every file it pulls in with
+`include` — one tab per file, each saved to its own file — so a `.dae` file that
+is not included gets no tab. The tab labels are the paths relative to
+`/etc/honk` (`config.dae`, `managed.d/ui.dae`, ...). Saving while the service is
+on reloads it.
 
-### Doona knobs
+### DNS egress
 
-`honk_ui_listen_interface` selects where the UI/API listens:
+A transparent proxy can resolve a domain from one region and carry its traffic
+from another. A DoH resolver never sees the client, so its answer follows the
+resolver's own POP: an upstream bound to a group (`googledns_us:
+'https://8.8.8.8/dns-query' -> US`) resolves from that group's region. To keep
+GeoDNS/CDN answers consistent with the traffic exit, `dns.routing.request`
+mirrors `routing`: every group rule gets a `qname(...) -> googledns_<group>`
+line, direct domains resolve through AliDNS, and the two lists are kept in sync
+by hand. The cost is the duplication; a group with no live node also fails its
+domains' resolution (fail closed), which matches the traffic behaviour.
 
-- empty (default) — the loopback listener `127.0.0.1:9527` with anonymous
-  loopback access; reach it through an SSH tunnel
-  (`ssh -L 9527:127.0.0.1:9527 root@<router>`);
-- an interface name (e.g. `lan`) — the slice resolves that interface's IPv4
-  (from `network.<name>.ipaddr`, else from its device) and binds `<ip>:9527`
-  with a generated bearer token (`vault_honk_ui_secret`, created by the
-  `secrets` slice while `honk_enabled` and the interface are both set).
+### AdGuard Home as the first resolver
 
-`honk_ui_config_write` (default true) lets Doona edit the configuration, nodes,
-node sources and geodata. It needs the bearer token, so it is only written when
-an interface is selected; with the loopback default the fragment leaves it off.
+By default the example intercepts port 53, so honk answers the LAN directly. To
+keep the router's AdGuard Home as the first resolver (its ad-blocking and query
+log see every client), let private destinations stay native:
 
-`honk_ui_record_flows` (default true) pins runtime flow recording to `on`
-instead of Doona's on-demand default, so connections are recorded without an
-open dashboard. The pin is runtime state: the slice re-applies it on every run,
-but honk falls back to on-demand recording after a restart outside Ansible.
+```
+dip(geoip:private) -> direct(must)
+```
 
-### Local DNS zones
+`must` is what keeps :53 away from honk's DNS module. honk then gets a loopback
+listener (`dns { bind: '127.0.0.1:5353' }`) and AGH uses it as the
+upstream for non-local names (`adguardhome_upstream_dns: [127.0.0.1:5353]`),
+while `*.<domain_suffix>` keeps going to dnsmasq on
+`network_dnsmasq_port`. Any local zone that still reaches honk (e.g. `lan` when
+AGH has no explicit server for it) must point at dnsmasq, not AGH, or the query
+loops AGH -> honk -> AGH; AGH depends on honk for external resolution (honk down
+= no external DNS).
 
-The managed DNS section sends CN names to AliDNS and non-CN names to Google or
-Cloudflare over the HK group. Names the router itself answers - dnsmasq DHCP
-hosts (`*.lan`) and local `address=` overrides - would otherwise turn into
-NODATA, because public DNS has no such record. `honk_local_dns_suffixes`
-(e.g. `[lan, de5.net]`) forwards those zones to `honk_local_dns_server`
-(default `udp://127.0.0.1:53`, the router's dnsmasq) with `-> direct`; without
-that suffix the upstream would follow the traffic rules and be routed through
-the proxy. The operator declares the list per host, so a local override keeps
-working for every LAN client, including one that queries an external resolver
-(honk answers it from the same local upstream).
+`native_api.listen` is plain HTTP: bind it to loopback (reach it through an SSH
+tunnel) or keep it on a trusted LAN with `password_auth: true` (first visit
+creates the admin) or a `secret` token, and terminate TLS at a reverse proxy
+before exposing it beyond that.
 
-The listener is plain HTTP: a non-loopback bind is only for a trusted LAN (the
-token travels in clear text). Terminate TLS at a reverse proxy before exposing it
-beyond that, and read the token with `make vault-view HOST=<host>`.
+### DNS for local zones
+
+The shipped configuration sends CN names to AliDNS and non-CN names to Google or
+Cloudflare over the HK group, and routing keeps port 53 out of `direct` so LAN
+clients are answered by honk. Names the router itself answers (dnsmasq DHCP
+hosts, local `address=` overrides) are not in public DNS, so they need an
+explicit route back to the local resolver (`udp://127.0.0.1:53` — AdGuard Home
+when `adguardhome_enabled`, else dnsmasq):
+
+```
+        local: 'udp://127.0.0.1:53' -> direct
+        ...
+        qname(suffix: internal, suffix: lan) -> local
+```
+
+There is no "all local domains" form: suffix matching needs every zone spelled
+out, so add one `suffix:` per zone the router answers. With the file owned by
+the operator this is an edit to the per-host file, not a variable; the
+template ships `internal` and `lan` and expects your extra zones to be added
+there.
 
 Upgrades arrive through the feed (`apk upgrade honk`); the LuCI page is
 `Services → honk`.
+
+### NFQUEUE cleanup
+
+`global.nfqueue_enable` (honk's own default is `true`) holds ambiguous
+forwarded LAN UDP in NFQUEUE — honk owns the `inet honk_nfqueue` table (queue
+320). The table is reclaimed when honk starts, but a stopped or crashed honk
+leaves it behind and queued LAN UDP is dropped while no listener exists. While
+`honk_enabled`, the role also installs `honk-nfqueue-guard`: a procd service
+that watches the `honk-core` process, procd's service state and the kernel's
+NFQUEUE listener list. It deletes the table once honk is gone (both signals
+down for two 5-second polls, ~10 seconds) or once a live honk has not consumed
+queue 320 for 30 seconds (a wedged process). Stopping honk therefore costs at
+most ~10 seconds of those packets, and neither a crash nor a stuck process
+leaves the table blackholing LAN UDP. The guard is harmless when
+`nfqueue_enable` is `false` (the table never exists).
 
 honk is still alpha and attaches TC/cgroup hooks to the forwarding path on its
 first start, so keep console or LuCI access available while enabling it on a

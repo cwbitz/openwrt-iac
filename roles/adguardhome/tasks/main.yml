@@ -1,40 +1,31 @@
 ---
-- name: Render the AdGuard Home config
-  ansible.builtin.set_fact:
-    adguardhome_cfg_b64: "{{ lookup('template', role_path + '/templates/AdGuardHome.yaml.j2') | b64encode }}"
+- name: Check for a per-host AdGuard Home configuration
+  ansible.builtin.stat:
+    path: "{{ adguardhome_config_source }}"
+  register: adguardhome_config_stat
+  delegate_to: localhost
+  become: false
+  check_mode: false
 
-- name: Reset the staged config buffer
-  ansible.builtin.raw: ": > /tmp/.adguardhome.yaml.b64"
-  changed_when: false
+- name: Seed the per-host AdGuard Home configuration on the first install
+  when: adguardhome_config_stat.stat.exists | default(false)
+  block:
+    - name: Seed /etc/adguardhome/adguardhome.yaml (never overwrites a device-owned file)
+      ansible.builtin.script: seed-config.sh
+      environment:
+        OWRT_AGH_CONFIG_B64: "{{ lookup('file', adguardhome_config_source) | b64encode }}"
+      register: openwrt_adguardhome
+      changed_when: "'__CHANGED__' in openwrt_adguardhome.stdout"
+      no_log: true
+  rescue:
+    - name: Read the reported seed error (task output is masked)
+      ansible.builtin.raw: cat /tmp/.adguardhome-seed.err 2>/dev/null || true
+      register: adguardhome_seed_error
+      changed_when: false
+      failed_when: false
 
-- name: Upload the AdGuard Home config (base64 chunks)
-  ansible.builtin.raw: "printf '%s' '{{ adguardhome_cfg_b64[item : item + 2000] }}' >> /tmp/.adguardhome.yaml.b64"
-  loop: "{{ range(0, adguardhome_cfg_b64 | length, 2000) | list }}"
-  changed_when: false
-
-- name: Install the AdGuard Home config and restart the service
-  ansible.builtin.raw: |
-    set -eu
-    dest=/etc/adguardhome/adguardhome.yaml
-    stamp=/etc/adguardhome/.adguardhome.yaml.applied
-    mkdir -p /etc/adguardhome
-    tmp="$(mktemp)"
-    openssl base64 -d -A < /tmp/.adguardhome.yaml.b64 > "$tmp"
-    rm -f /tmp/.adguardhome.yaml.b64
-    # AdGuard Home rewrites/normalises $dest on startup, so comparing the render
-    # against $dest would always differ and restart the service on every run.
-    # Compare against the last-applied render (stamp) instead.
-    if [ -f "$dest" ] && [ -f "$stamp" ] \
-       && [ "$(md5sum < "$tmp" | cut -d' ' -f1)" = "$(md5sum < "$stamp" | cut -d' ' -f1)" ]; then
-      echo "__OK__"
-    else
-      cp "$tmp" "$dest"
-      chmod 0600 "$dest"
-      cp "$tmp" "$stamp"
-      chmod 0600 "$stamp"
-      service adguardhome restart
-      echo "__CHANGED__"
-    fi
-    rm -f "$tmp"
-  register: openwrt_adguardhome
-  changed_when: "'__CHANGED__' in openwrt_adguardhome.stdout"
+    - name: Fail with the reported seed error
+      ansible.builtin.fail:
+        msg: >-
+          {{ adguardhome_seed_error.stdout | default('', true) | trim
+             or 'seeding /etc/adguardhome/adguardhome.yaml failed.' }}
