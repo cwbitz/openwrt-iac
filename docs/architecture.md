@@ -16,8 +16,8 @@ openwrt`:
 | `wireless` | `wireless` | `wireless_enabled` | radios, regulatory domain, SSIDs, roaming |
 | `dhcp` | `dhcp` | `dhcp_enabled` | per-zone dnsmasq instances |
 | `firewall` | `firewall` | `firewall_enabled` | zones, forwarding, per-zone rules |
-| `adguardhome` | `adguardhome` | `adguardhome_enabled` | `AdGuardHome.yaml` + service restart |
-| `honk` | `honk` | `honk_enabled` | honk, Doona UI, managed node configuration |
+| `adguardhome` | `adguardhome` | `adguardhome_enabled` | seeds the per-host `AdGuardHome.yaml` once |
+| `honk` | `honk` | `honk_enabled` | honk install + geo data; seeds the per-host config.dae once |
 | `opennds` | `opennds` | `opennds_enabled` | captive portal, local/remote FAS |
 | `monitoring` | `monitoring` | `monitoring_enabled` | prometheus-node-exporter-lua |
 
@@ -38,7 +38,7 @@ follows the same layout:
 - `vars/main.yml` — secret bridges (`vault_*` → de-prefixed name) and
   role-internal constants.
 - `tasks/main.yml` — the slice's tasks; extra task files are `import_tasks`-ed
-  from it (`network` preflight, `honk` config/settings).
+  from it (`network` preflight).
 - `files/*.sh` — the target-side script, transferred and run via
   `ansible.builtin.script`.
 - `templates/` and `handlers/` — only where the slice renders config or needs a

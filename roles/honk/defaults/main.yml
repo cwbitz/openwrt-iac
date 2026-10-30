@@ -1,8 +1,3 @@
 ---
 honk_enabled: false
-honk_ui_listen_interface: ""
-honk_ui_config_write: true
-honk_ui_record_flows: true
 honk_geodata_base_url: https://gh-proxy.com/https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/release
-honk_local_dns_suffixes: []
-honk_local_dns_server: udp://127.0.0.1:53

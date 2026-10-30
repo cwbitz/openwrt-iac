@@ -1,3 +1,2 @@
 ---
-honk_ui_secret: "{{ vault_honk_ui_secret | default('', true) }}"
-honk_subscription_url: "{{ vault_honk_subscription_url | default('', true) }}"
+honk_config_source: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/config.dae"

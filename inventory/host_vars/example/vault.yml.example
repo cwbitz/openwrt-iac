@@ -34,12 +34,6 @@ vault_pppoe_password: ""
 #   vault_opennds_accounts: []
 #   vault_opennds_vouchers: []
 
-# --- honk (used only while honk_enabled) --------------------------------------
-# Provider subscription URL (a credential). When set, the role manages
-# /etc/honk/config.dae and its fragments; when empty the role only installs the
-# software and leaves the device configuration alone.
-#   vault_honk_subscription_url: ""
-
 # ==============================================================================
 # Secrets written by the role (fill-if-empty; never rotated)
 # ==============================================================================
@@ -47,6 +41,4 @@ vault_pppoe_password: ""
 #                                VLAN is enabled
 #   vault_opennds_faskey         local FAS pre-shared key, generated when
 #                                opennds_enabled
-#   vault_honk_ui_secret         Doona bearer token, generated when honk is
-#                                enabled and honk_ui_listen_interface is set
 # ==============================================================================

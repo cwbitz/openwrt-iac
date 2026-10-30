@@ -20,6 +20,7 @@ rules:
 ignore:
   - "*.tpl"
   - "*.j2"
+  - "*.dae"
   - "collections/"
   - ".ansible/"
   - ".cache/"

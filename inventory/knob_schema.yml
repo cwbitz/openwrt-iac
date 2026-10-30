@@ -94,37 +94,10 @@ operator_knob_schema:
   sqm_isp_vlan: "sqm_isp_vlan is not defined or (sqm_isp_vlan | string) in [\"single\", \"multi\"]"
   sqm_overhead_override: "sqm_overhead_override is not defined or sqm_overhead_override is string or sqm_overhead_override is number"
   adguardhome_enabled: "adguardhome_enabled is not defined or adguardhome_enabled is boolean"
-  adguardhome_http_port: >-
-    (adguardhome_http_port | default('', true) | string | trim) == '' or
-    (((adguardhome_http_port | string) is match('^[0-9]+(-[0-9]+)?$')) and
-    ((adguardhome_http_port | string | regex_replace('-[0-9]+$', '') | int) >= 1) and
-    ((adguardhome_http_port | string | regex_replace('^[0-9]+-', '') | int) <= 65535))
-  adguardhome_language: "adguardhome_language is not defined or adguardhome_language is string"
-  adguardhome_upstream_dns: >-
-    adguardhome_upstream_dns is not defined or ((adguardhome_upstream_dns is sequence) and
-    not (adguardhome_upstream_dns is string) and not (adguardhome_upstream_dns is mapping))
-  adguardhome_bootstrap_dns: >-
-    adguardhome_bootstrap_dns is not defined or ((adguardhome_bootstrap_dns is sequence) and
-    not (adguardhome_bootstrap_dns is string) and not (adguardhome_bootstrap_dns is mapping))
-  adguardhome_user_rules: >-
-    adguardhome_user_rules is not defined or ((adguardhome_user_rules is sequence) and
-    not (adguardhome_user_rules is string) and not (adguardhome_user_rules is mapping))
   honk_enabled: "honk_enabled is not defined or honk_enabled is boolean"
-  honk_ui_listen_interface: >-
-    (honk_ui_listen_interface | default('', true) | string | trim) == '' or
-    (honk_ui_listen_interface | string) is match('^[A-Za-z0-9_]+$')
-  honk_ui_config_write: "honk_ui_config_write is not defined or honk_ui_config_write is boolean"
-  honk_ui_record_flows: "honk_ui_record_flows is not defined or honk_ui_record_flows is boolean"
   honk_geodata_base_url: >-
     (honk_geodata_base_url | default('', true) | string | trim) == '' or
     (honk_geodata_base_url | string) is match('^https?://[^\s]+$')
-  honk_local_dns_suffixes: >-
-    honk_local_dns_suffixes is not defined or ((honk_local_dns_suffixes is sequence) and
-    not (honk_local_dns_suffixes is string) and not (honk_local_dns_suffixes is mapping) and
-    ((honk_local_dns_suffixes | map('string') | reject('match', '^[A-Za-z0-9.-]+$') | list | length) == 0))
-  honk_local_dns_server: >-
-    (honk_local_dns_server | default('', true) | string | trim) == '' or
-    (honk_local_dns_server | string) is match('^(udp|tcp)(\+udp)?://[^\s]+$')
   opennds_enabled: "opennds_enabled is not defined or opennds_enabled is boolean"
   opennds_interface: "opennds_interface is not defined or opennds_interface is string"
   opennds_gateway_name: "opennds_gateway_name is not defined or opennds_gateway_name is string"

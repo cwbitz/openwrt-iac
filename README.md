@@ -31,9 +31,12 @@ Each concern is a slice with its own enable toggle and `--tags` value:
 - **dhcp** — per-zone dnsmasq, per-zone DHCP and cross-zone name resolution.
 - **firewall** — hardened defaults, per-zone policies, a forwarding matrix and
   explicit WAN/KID/GUEST/PROD/DEV/IOT rules (permissive LAN-only in AP mode).
-- **adguardhome / honk / opennds** — opt-in services, each installing its
-  package and injecting/committing its config. `honk` installs honk (with the
-  embedded Doona UI) from the signed daeuniverse apk feed; it needs OpenWrt 25.12+.
+- **adguardhome / honk / opennds** — opt-in services. `adguardhome` and `honk`
+  install their package and seed a per-host configuration once —
+  `inventory/host_vars/<host>/AdGuardHome.yaml` and `.../config.dae` — leaving
+  the device file to the operator afterwards; `opennds` injects/commits its
+  config. `honk` (with the embedded Doona UI) comes from the signed daeuniverse
+  apk feed and needs OpenWrt 25.12+ and Linux 6.12+.
 - **monitoring** — `prometheus-node-exporter-lua` (the collector the OpenWrt feed
   ships; a Go node_exporter is not packaged) with its single listen address pinned
   to the LAN interface via UCI, for the central Prometheus. Supports both `apk`
@@ -190,7 +193,7 @@ never touch a real device.
 │   ├── dhcp/                                   # slice: per-zone dnsmasq
 │   ├── firewall/                               # slice: zones, forwarding, rules
 │   ├── adguardhome/                            # slice: AdGuard Home
-│   ├── honk/                                   # slice: honk + Doona UI
+│   ├── honk/                                   # slice: honk install + geo data
 │   ├── opennds/                                # slice: captive portal
 │   └── monitoring/                             # slice: node-exporter-lua
 │       ├── defaults/main.yml                   # operator-knob fallbacks

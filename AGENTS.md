@@ -94,11 +94,10 @@ Consequences to respect when editing:
   role's `vars/main.yml`: `pppoe_password` + the derived `openwrt_vlans_active`
   in `roles/network`, the Wi-Fi keys + `wifi_encryption` + `openwrt_script_dir`
   in `roles/wireless`, `opennds_faskey`/`opennds_accounts`/`opennds_vouchers` in
-  `roles/opennds`, `honk_ui_secret`/`honk_subscription_url` in `roles/honk`,
-  `adguardhome_schema_version` in `roles/adguardhome`. Vault keys are
-  `vault_`-prefixed; task files reference only the **de-prefixed** name (e.g.
-  `{{ pppoe_password }}`), and that role's bridge is the single place its task
-  files mention the prefix.
+  `roles/opennds`, `adguardhome_schema_version` in `roles/adguardhome`. Vault
+  keys are `vault_`-prefixed; task files reference only the **de-prefixed** name
+  (e.g. `{{ pppoe_password }}`), and that role's bridge is the single place its
+  task files mention the prefix.
 - Every device keeps its secrets in its own encrypted vault at
   `inventory/host_vars/<host>/vault.yml` (no shared group vault). The shared
   `roles/helpers` role generates missing secrets with `openssl` on the control
