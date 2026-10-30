@@ -1,0 +1,15 @@
+---
+- name: Create and mount the data partition
+  ansible.builtin.script: storage-data.sh
+  environment:
+    OWRT_STORAGE_DATA_MOUNTPOINT: "{{ storage_data_mountpoint }}"
+    OWRT_STORAGE_DATA_FSTYPE: "{{ storage_data_fstype }}"
+    OWRT_STORAGE_DATA_LABEL: "{{ storage_data_label }}"
+    OWRT_STORAGE_DATA_MIN_FREE_MB: "{{ storage_data_min_free_mb }}"
+  register: storage_data
+  changed_when: "'__CHANGED__' in storage_data.stdout"
+  # noqa: command-instead-of-shell (script module is required; no target Python)
+
+- name: Report the storage data outcome
+  ansible.builtin.debug:
+    msg: "{{ storage_data.stdout_lines | default([]) }}"

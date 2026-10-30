@@ -54,12 +54,32 @@ not a reason to skip.
       (dead subscription URL, empty HK fallback group) fails the mock validation
       and leaves the running service untouched; a config that loads but breaks
       traffic is rolled back with the previous file restored and honk disabled.
+- [ ] With `storage_resize_enabled`: an ARM overlay device is skipped; on an x86
+      ext4 image the role only works where the kernel supports online ext4
+      resize (it does not on the 25.12 kernel, see below).
+- [ ] With `storage_data_enabled`: free space after the rootfs becomes a new
+      partition mounted at `/data`, is present in `/etc/config/fstab`, survives
+      a reboot, and a second run reports `changed=0`; a disk without free space
+      is skipped with a clear message.
 - [ ] With SSH hardening enabled: password login is refused, keyed login works,
       and a broken key setup keeps the previous config.
 - [ ] The vault is `0600` and encrypted; `make vault-view`/`vault-edit` work and a
       no-op edit stays sorted; `-vvv` shows no secret value.
 - [ ] `make lint` and `make test` are green; `git ls-files` shows only `example/`
       under `inventory/host_vars`.
+
+### Storage resize
+
+The role currently targets the x86 ext4 root; ARM overlay devices are skipped.
+Online ext4 growth is not supported by the OpenWrt 25.12 kernel on these x86
+images: after `parted resizepart`, `resize2fs` fails with
+`reserve_backup_gdb: reserved block N not at offset N-1` (reproduced on a
+disposable VM with the default 104 MiB image, a 1 GiB image, and a stock
+`mke2fs` filesystem). Offline `e2fsck -f` + `resize2fs` on an unmounted root
+works. `storage_resize_enabled` is therefore opt-in and disabled by default; use
+a larger fixed `rootfs_partsize` that fits the build host, or an offline resize
+path (initramfs/rescue) if the rootfs must fill the disk. A future overlay or
+data-partition target can extend the same role.
 
 ### Recovery and contracts
 
