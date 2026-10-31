@@ -1,5 +1,0 @@
----
-data_partition_enabled: false
-data_partition_mountpoint: "/data"
-data_partition_fstype: "ext4"
-data_partition_label: "data"
