@@ -1,13 +1,5 @@
 ---
 operator_knob_schema:
-  data_partition_enabled: "data_partition_enabled is not defined or data_partition_enabled is boolean"
-  data_partition_mountpoint: >-
-    data_partition_mountpoint is not defined or ((data_partition_mountpoint is string) and
-    (data_partition_mountpoint | length > 0) and (data_partition_mountpoint is match('^/[^ ]*$')))
-  data_partition_fstype: "data_partition_fstype is not defined or (data_partition_fstype | string) in [\"ext4\", \"f2fs\"]"
-  data_partition_label: >-
-    data_partition_label is not defined or ((data_partition_label is string) and
-    (data_partition_label | length > 0) and (data_partition_label is match('^[A-Za-z0-9_.-]+$')))
   root_ssh_pubkey_file: "root_ssh_pubkey_file is not defined or root_ssh_pubkey_file is string"
   root_ssh_privkey_file: "root_ssh_privkey_file is not defined or root_ssh_privkey_file is string"
   hostname: "hostname is not defined or hostname is string"

@@ -109,15 +109,6 @@ openwrt_package_mirror: https://mirrors.ustc.edu.cn/openwrt
 openwrt_extra_packages: []
 install_attendedsysupgrade: true
 
-# --- Storage data partition (guest-side, online) -----------------------------
-# Create a partition in the free space after the rootfs and mount it here.
-# The rootfs must leave free space (PVE: grow the LV offline first; ARM overlay
-# devices have no free space and should keep this off).
-data_partition_enabled: false
-data_partition_mountpoint: "/data"
-data_partition_fstype: "ext4"
-data_partition_label: "data"
-
 # --- AdGuard Home (adguardhome_enabled) ---------------------------------------
 # The role only seeds /etc/adguardhome/adguardhome.yaml from
 # inventory/host_vars/<host>/AdGuardHome.yaml, once (template:
