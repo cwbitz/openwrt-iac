@@ -30,11 +30,6 @@ seeded YAML's `schema_version` MUST be >= the schema the installed AGH ships, or
 it crash-loops on startup. Enable it together with `dhcp_enabled` (the dhcp
 slice moves dnsmasq off `:53`).
 
-`adguardhome_work_dir` sets the AGH UCI `work_dir` (query log, statistics and
-filter data). On a host with a `/data` partition set it to
-`/data/adguardhome` so the 90-day query log and statistics survive a reboot
-(`/var` is tmpfs on OpenWrt); the role skips the change while `/data` is not
-mounted.
 
 ## honk (`honk_enabled`)
 
