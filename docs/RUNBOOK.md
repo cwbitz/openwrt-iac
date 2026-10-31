@@ -63,7 +63,7 @@ not a reason to skip.
       its DNS routing block.
 - [ ] Restoring the local backup of `config.dae` plus `/etc/config/honk` brings
       an upgraded/reset device back to the same service state.
-- [ ] With `storage_data_enabled`: free space after the rootfs becomes a new
+- [ ] With `data_partition_enabled`: free space after the rootfs becomes a new
       partition mounted at `/data`, is present in `/etc/config/fstab`, survives
       a reboot, and a second run reports `changed=0`; a disk without free space
       is skipped with a clear message.

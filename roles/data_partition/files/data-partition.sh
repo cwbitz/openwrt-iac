@@ -1,13 +1,12 @@
 #!/bin/sh
 set -eu
 
-MOUNTPOINT=${OWRT_STORAGE_DATA_MOUNTPOINT:-/data}
-FSTYPE=${OWRT_STORAGE_DATA_FSTYPE:-ext4}
-LABEL=${OWRT_STORAGE_DATA_LABEL:-data}
-MIN_FREE_MB=${OWRT_STORAGE_DATA_MIN_FREE_MB:-256}
+MOUNTPOINT=${OWRT_DATA_PARTITION_MOUNTPOINT:-/data}
+FSTYPE=${OWRT_DATA_PARTITION_FSTYPE:-ext4}
+LABEL=${OWRT_DATA_PARTITION_LABEL:-data}
 
 if [ "$(id -u)" != "0" ]; then
-    echo "ERROR: storage-data must run as root"
+    echo "ERROR: data-partition must run as root"
     exit 1
 fi
 
@@ -89,11 +88,12 @@ for p in /sys/class/block/"$disk"*; do
     fi
 done
 
-free_mb=$(((disk_sectors - last_end) / 2048))
-if [ "$free_mb" -lt "$MIN_FREE_MB" ]; then
-    echo "SKIP: only ${free_mb} MiB free on /dev/$disk (< ${MIN_FREE_MB} MiB)"
+free_sectors=$((disk_sectors - last_end))
+if [ "$free_sectors" -le 0 ]; then
+    echo "SKIP: no free space on /dev/$disk"
     exit 0
 fi
+free_mb=$((free_sectors / 2048))
 
 parted_bin=$(command -v parted || true)
 if [ -z "$parted_bin" ]; then

@@ -42,9 +42,9 @@
       tags: [packages]
       when: packages_enabled | default(true) | bool
 
-    - role: storage_data
-      tags: [storage_data]
-      when: storage_data_enabled | default(false) | bool
+    - role: data_partition
+      tags: [data_partition]
+      when: data_partition_enabled | default(false) | bool
 
     - role: wireless
       tags: [wireless]
