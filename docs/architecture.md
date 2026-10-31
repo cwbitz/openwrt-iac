@@ -11,7 +11,6 @@ openwrt`:
 | `network` | `network` | `network_enabled` | link/switch preflight, VLAN bridge, WAN, IPv4/IPv6 |
 | `system` | `system` | `system_enabled` | hostname, timezone, NTP, dropbear, root key, LuCI theme |
 | `packages` | `packages` | `packages_enabled` | apk mirror, AdGuard Home/extra packages, SQM shaping |
-| `storage_resize` | `storage_resize` | `storage_resize_enabled` | opt-in storage growth (currently x86 ext4 root; online resize unsupported on the 25.12 kernel) |
 | `storage_data` | `storage_data` | `storage_data_enabled` | creates a data partition in the free space and mounts it at `/data` |
 | `wireless` | `wireless` | `wireless_enabled` | radios, regulatory domain, SSIDs, roaming |
 | `dhcp` | `dhcp` | `dhcp_enabled` | per-zone dnsmasq instances |

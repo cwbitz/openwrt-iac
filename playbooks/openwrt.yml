@@ -42,10 +42,6 @@
       tags: [packages]
       when: packages_enabled | default(true) | bool
 
-    - role: storage_resize
-      tags: [storage_resize]
-      when: storage_resize_enabled | default(false) | bool
-
     - role: storage_data
       tags: [storage_data]
       when: storage_data_enabled | default(false) | bool

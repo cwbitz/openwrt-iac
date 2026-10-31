@@ -1,9 +1,5 @@
 ---
 operator_knob_schema:
-  storage_resize_enabled: "storage_resize_enabled is not defined or storage_resize_enabled is boolean"
-  storage_resize_min_free_mb: >-
-    storage_resize_min_free_mb is not defined or ((storage_resize_min_free_mb is number) and
-    not (storage_resize_min_free_mb is boolean) and ((storage_resize_min_free_mb | int) >= 0))
   storage_data_enabled: "storage_data_enabled is not defined or storage_data_enabled is boolean"
   storage_data_mountpoint: >-
     storage_data_mountpoint is not defined or ((storage_data_mountpoint is string) and
