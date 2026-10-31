@@ -31,8 +31,8 @@ only in the values shown. Ready template: `inventory/host_vars/example/`
 Every slice is its own role and has a per-host enable toggle, applied as the
 `when: <slice>_enabled | default(...) | bool` of its role entry in
 `playbooks/openwrt.yml`: `network_enabled`, `system_enabled`,
-`packages_enabled`, `storage_resize_enabled`, `storage_data_enabled`,
-`wireless_enabled`, `dhcp_enabled`, `firewall_enabled` (core) and
+`packages_enabled`, `storage_data_enabled`, `wireless_enabled`, `dhcp_enabled`,
+`firewall_enabled` (core) and
 `adguardhome_enabled`, `honk_enabled`, `opennds_enabled`,
 `monitoring_enabled` (services). See [services.md](services.md).
 

@@ -109,12 +109,6 @@ openwrt_package_mirror: https://mirrors.ustc.edu.cn/openwrt
 openwrt_extra_packages: []
 install_attendedsysupgrade: true
 
-# --- Storage resize (currently x86 ext4 root) --------------------------------
-# Grow the root partition to the disk when at least this much space is free.
-# ARM overlay devices are skipped; future targets can add overlay/data handling.
-storage_resize_enabled: false
-storage_resize_min_free_mb: 64
-
 # --- Storage data partition (guest-side, online) -----------------------------
 # Create a partition in the free space after the rootfs and mount it here.
 # The rootfs must leave free space (PVE: grow the LV offline first; ARM overlay
