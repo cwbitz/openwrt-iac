@@ -1,0 +1,100 @@
+config odhcpd 'odhcpd'
+	option maindhcp '0'
+	option leasefile '/tmp/hosts/odhcpd'
+	option leasetrigger '/usr/sbin/odhcpd-update'
+	option piodir '/tmp/odhcpd-piodir'
+	option enable_tz '1'
+	option loglevel '4'
+
+{% for iface, vlan in openwrt_vlans_active.items() %}
+config dnsmasq 'dnsmasq_{{ iface }}'
+	list interface '{{ iface }}'
+	option nonwildcard '1'
+	list listen_address '{{ vlan.ipv4 }}'
+{% if iface == 'lan' %}
+	list listen_address '127.0.0.1'
+{% else %}
+	list notinterface 'loopback'
+{% endif %}
+	option port '{{ network_dnsmasq_port }}'
+	option authoritative '1'
+	option leasefile '/tmp/dhcp.leases.{{ iface }}'
+	option dhcpleasemax '512'
+	option readethers '0'
+	option domain '{{ iface }}.{{ network_domain_suffix }}'
+	option expandhosts '1'
+	option add_local_domain '1'
+	option cachelocal '1'
+	option fqdn '1'
+	option localuse '0'
+	option local '/{{ iface }}.{{ network_domain_suffix }}/'
+	option noresolv '1'
+	option domainneeded '1'
+	option rapidcommit '0'
+	option boguspriv '1'
+	option localise_queries '1'
+	option rebind_protection '1'
+	option filter_a '0'
+	option cachesize '1000'
+	option nonegcache '0'
+	option ednspacket_max '1232'
+	option enable_tftp '0'
+{% if iface == opennds_interface and opennds_enabled | bool %}
+	list address '/{{ opennds_gateway_fqdn }}/{{ vlan.ipv4 }}'
+{% endif %}
+{% if iface == 'lan' %}
+	option localservice '1'
+	option add_local_fqdn '1'
+	option nohosts '0'
+	option filterwin2k '0'
+	option filter_aaaa '0'
+{% for other, ovlan in openwrt_vlans_active.items() if other != 'lan' %}
+	list server '/{{ other }}.{{ network_domain_suffix }}/{{ ovlan.ipv4 }}#{{ network_dnsmasq_port }}'
+{% endfor %}
+{% else %}
+	option localservice '0'
+	option add_local_fqdn '0'
+	option nohosts '1'
+	option filterwin2k '1'
+	option filter_aaaa '1'
+{% endif %}
+	option rebind_localhost '{{ 1 if iface == 'dev' else 0 }}'
+
+config dhcp '{{ iface }}'
+	option interface '{{ iface }}'
+	option networkid '{{ iface }}'
+	option instance 'dnsmasq_{{ iface }}'
+	option leasetime '12h'
+	option dhcpv4 'server'
+	list dhcp_option '3,{{ vlan.ipv4 }}'
+	list dhcp_option '6,{{ vlan.ipv4 }}'
+	list dhcp_option '15,{{ iface }}.{{ network_domain_suffix }}'
+	option dhcpv6 'disabled'
+{% if iface == opennds_interface and opennds_enabled | bool %}
+	list dhcp_option_force '114,http://{{ opennds_gateway_fqdn }}'
+{% endif %}
+{% if iface == 'iot' %}
+	option start '2'
+	option limit '254'
+{% else %}
+	option start '100'
+	option limit '150'
+{% endif %}
+{% if network_ipv6_enabled | bool and vlan.ipv6 | default(true) | bool %}
+	option ra 'server'
+	option ra_slaac '1'
+	option ra_dns '0'
+	option ra_flags 'none'
+	option ra_default '0'
+	option ra_hoplimit '0'
+	option ra_lifetime '1800'
+	option ra_offlink '0'
+	option ra_preference 'high'
+	option ra_reachabletime '0'
+	option ra_retranstime '0'
+	option ra_useleasetime '0'
+{% else %}
+	option ra 'disabled'
+{% endif %}
+
+{% endfor %}
