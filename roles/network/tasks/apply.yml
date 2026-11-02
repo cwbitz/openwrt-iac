@@ -5,45 +5,239 @@
       - network_vlans.lan.enabled | default(true) | bool
     fail_msg: "network_vlans.lan.enabled must stay true (the LAN VLAN cannot be disabled)."
 
-- name: Configure the network (VLAN bridge, WAN, per-VLAN IPs)
-  ansible.builtin.script: network.sh
-  environment:
-    OWRT_MODE: "{{ openwrt_preflight.mode }}"
-    OWRT_WAN_PROTO: "{{ 'none' if openwrt_preflight.mode == 'ap' else network_wan_proto }}"
-    OWRT_WAN_IPADDR: "{{ network_wan_ipaddr }}"
-    OWRT_WAN_NETMASK: "{{ network_wan_netmask }}"
-    OWRT_WAN_GATEWAY: "{{ network_wan_gateway }}"
-    OWRT_WAN_DNS: "{{ network_wan_dns | join(' ') }}"
-    OWRT_IPV6_ENABLED: "{{ network_ipv6_enabled | bool | lower }}"
-    OWRT_WAN_DEVICE: "{{ openwrt_preflight.wan_device }}"
-    OWRT_LAN_PORTS: "{{ openwrt_preflight.lan_ports }}"
-    OWRT_TRUNK_PORT: "{{ openwrt_preflight.trunk_port }}"
-    OWRT_LAN_ACCESS_PORT: "{{ openwrt_preflight.lan_access_port | default('') }}"
-    OWRT_BLACKHOLE_PORTS: "{{ openwrt_preflight.blackhole_ports | default('') }}"
-    OWRT_VLANS: >-
-      {% for name, vlan in openwrt_vlans_active.items() -%}
-      {{ name }}:{{ vlan.id }}:{{ vlan.ipv4 }}:{{ 1 if (vlan.ipv6 | default(true)) else 0 }}{{ ' ' if not loop.last }}
-      {%- endfor %}
-    OWRT_NETMASK: "{{ network_netmask }}"
-    OWRT_BLACKHOLE_VLAN: "{{ network_blackhole_vlan }}"
-    OWRT_WAN6_PREFIX_LENGTH: "{{ network_wan6_prefix_length }}"
-    OWRT_STEERING_RAM_PERCENT: "{{ network_steering_ram_percent }}"
-    OWRT_PPPOE_USERNAME: "{{ pppoe_username }}"
-    OWRT_PPPOE_PASSWORD: "{{ pppoe_password }}"
-    OWRT_REQUIRE_WAN: "{{ network_require_wan | bool | lower }}"
-    OWRT_REQUIRE_IPV6: "{{ network_require_ipv6 | bool | lower }}"
-  register: openwrt_network
-  changed_when: "'__CHANGED__' in (openwrt_network.stdout | default(''))"
-  ignore_unreachable: true
-  no_log: true
-  # noqa: command-instead-of-shell (script module is required; no target Python)
+- name: Select the WAN protocol for the detected mode
+  ansible.builtin.set_fact:
+    openwrt_network_wan_proto: "{{ 'none' if openwrt_preflight.mode == 'ap' else network_wan_proto }}"
 
+- name: Check the network config backup
+  ansible.builtin.stat:
+    path: /etc/config/network.orig
+  register: openwrt_network_orig
+
+- name: Keep the original network config once
+  ansible.builtin.command:
+    argv: [cp, -p, /etc/config/network, /etc/config/network.orig]
+  when: not openwrt_network_orig.stat.exists
+  changed_when: true
+
+- name: Count the available CPUs
+  ansible.builtin.command:
+    argv: [grep, -c, "^processor", /proc/cpuinfo]
+  register: openwrt_network_cpu
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Read the total memory
+  ansible.builtin.command:
+    argv: [awk, "/^MemTotal:/{print $2}", /proc/meminfo]
+  register: openwrt_network_mem
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Compute the packet-steering flow table size
+  ansible.builtin.set_fact:
+    openwrt_network_steering_flows: >-
+      {{ (([1, openwrt_network_cpu.stdout | default('1') | int] | max)
+          * (([131072, openwrt_network_mem.stdout | default('131072') | int] | max)
+             * (network_steering_ram_percent | int) // 100)) | int }}
+
+- name: Render the network configuration
+  ansible.builtin.template:
+    src: network.j2
+    dest: /etc/config/network
+    owner: root
+    group: root
+    mode: "0600"
+  register: openwrt_network_config
+  no_log: true
+
+- name: Restart the network with the new configuration
+  ansible.builtin.command:
+    argv: [/etc/init.d/network, restart]
+  when:
+    - openwrt_network_config.changed
+    - not (ansible_check_mode | default(false))
+  register: openwrt_network_restart
+  changed_when: true
+  failed_when: false
+  ignore_unreachable: true
+  # noqa: no-handler
 
 - name: Fail with an actionable message when the network slice left the host unreachable
   ansible.builtin.fail:
     msg: >-
-      network.sh did not complete: {{ openwrt_network.msg | default('the host became unreachable') }}.
-      If the LAN management address changed, set ansible_host to the new address in
-      the gitignored inventory/hosts.yml (this role never edits it), then re-run;
-      otherwise fix reachability (power, link, route) and re-run.
-  when: openwrt_network.unreachable | default(false)
+      The network slice did not complete: the host became unreachable.
+      If the LAN management address changed, set ansible_host to the new
+      address in the gitignored inventory/hosts.yml (this role never edits it),
+      then re-run; otherwise fix reachability (power, link, route) and re-run.
+  when:
+    - not (ansible_check_mode | default(false))
+    - openwrt_network_restart.unreachable | default(false)
+
+- name: Fail when the network restart failed
+  ansible.builtin.fail:
+    msg: >-
+      /etc/init.d/network restart failed (rc={{ openwrt_network_restart.rc | default('unknown') }});
+      check 'logread' on the device.
+  when:
+    - not (ansible_check_mode | default(false))
+    - openwrt_network_config.changed
+    - openwrt_network_restart.rc | default(0) != 0
+    - not (openwrt_network_restart.unreachable | default(false))
+
+- name: Wait for the WAN interface
+  ansible.builtin.command:
+    argv: [ubus, call, network.interface.wan, status]
+  register: openwrt_network_wan
+  until: >-
+    (openwrt_network_wan.stdout | default('{}', true) | from_json).get('up', false) | bool
+  retries: 30
+  delay: 1
+  changed_when: false
+  failed_when: false
+  when:
+    - not (ansible_check_mode | default(false))
+    - openwrt_network_config.changed
+    - openwrt_network_wan_proto != 'none'
+
+- name: Report the WAN address
+  ansible.builtin.debug:
+    msg: >-
+      WAN ({{ openwrt_network_wan_proto }}) is up (IPv4
+      {{ ((openwrt_network_wan.stdout | default('{}', true) | from_json).get('ipv4-address', [{}]) | first | default({})).get('address', 'none') }}).
+  when:
+    - not (ansible_check_mode | default(false))
+    - openwrt_network_config.changed
+    - openwrt_network_wan_proto != 'none'
+    - (openwrt_network_wan.stdout | default('{}', true) | from_json).get('up', false) | bool
+
+- name: Fail when the WAN did not come up
+  ansible.builtin.fail:
+    msg: "WAN ({{ openwrt_network_wan_proto }}) did not come up within 30s."
+  when:
+    - not (ansible_check_mode | default(false))
+    - openwrt_network_config.changed
+    - openwrt_network_wan_proto != 'none'
+    - network_require_wan | bool
+    - not ((openwrt_network_wan.stdout | default('{}', true) | from_json).get('up', false) | bool)
+
+- name: Warn when the WAN did not come up but is not required
+  ansible.builtin.debug:
+    msg: "WARNING: WAN ({{ openwrt_network_wan_proto }}) did not come up within 30s."
+  when:
+    - not (ansible_check_mode | default(false))
+    - openwrt_network_config.changed
+    - openwrt_network_wan_proto != 'none'
+    - not (network_require_wan | bool)
+    - not ((openwrt_network_wan.stdout | default('{}', true) | from_json).get('up', false) | bool)
+
+- name: Wait for the WAN6 interface
+  ansible.builtin.command:
+    argv: [ubus, call, network.interface.wan6, status]
+  register: openwrt_network_wan6
+  until: >-
+    (openwrt_network_wan6.stdout | default('{}', true) | from_json).get('up', false) | bool
+  retries: 20
+  delay: 1
+  changed_when: false
+  failed_when: false
+  when:
+    - not (ansible_check_mode | default(false))
+    - openwrt_network_config.changed
+    - openwrt_network_wan_proto != 'none'
+    - network_ipv6_enabled | bool
+
+- name: Read the delegated IPv6 prefix
+  ansible.builtin.set_fact:
+    openwrt_network_prefix_mask: >-
+      {{ (openwrt_network_wan6.stdout | default('{}', true) | from_json).get('ipv6-prefix', [{}])[0].get('mask', 0) | int }}
+    openwrt_network_prefix_address: >-
+      {{ (openwrt_network_wan6.stdout | default('{}', true) | from_json).get('ipv6-prefix', [{}])[0].get('address', 'unknown') }}
+  when:
+    - not (ansible_check_mode | default(false))
+    - openwrt_network_config.changed
+    - openwrt_network_wan_proto != 'none'
+    - network_ipv6_enabled | bool
+
+- name: Fail when the delegated IPv6 prefix is too long for per-VLAN subnets
+  ansible.builtin.fail:
+    msg: >-
+      WAN6 delegated IPv6 prefix /{{ openwrt_network_prefix_mask }} is longer
+      than /{{ network_wan6_prefix_length }}; cannot allocate per-VLAN subnets.
+  when:
+    - not (ansible_check_mode | default(false))
+    - openwrt_network_config.changed
+    - openwrt_network_wan_proto != 'none'
+    - network_ipv6_enabled | bool
+    - (openwrt_network_wan6.stdout | default('{}', true) | from_json).get('up', false) | bool
+    - openwrt_network_prefix_mask | default(0) > (network_wan6_prefix_length | int)
+    - network_require_ipv6 | bool
+
+- name: Warn when the delegated IPv6 prefix is too long but IPv6 is not required
+  ansible.builtin.debug:
+    msg: >-
+      WARNING: WAN6 delegated IPv6 prefix /{{ openwrt_network_prefix_mask }} is
+      longer than /{{ network_wan6_prefix_length }}; cannot allocate per-VLAN subnets.
+  when:
+    - not (ansible_check_mode | default(false))
+    - openwrt_network_config.changed
+    - openwrt_network_wan_proto != 'none'
+    - network_ipv6_enabled | bool
+    - (openwrt_network_wan6.stdout | default('{}', true) | from_json).get('up', false) | bool
+    - openwrt_network_prefix_mask | default(0) > (network_wan6_prefix_length | int)
+    - not (network_require_ipv6 | bool)
+
+- name: Fail when WAN6 did not come up
+  ansible.builtin.fail:
+    msg: "WAN6 did not receive an IPv6 address/prefix within 20s."
+  when:
+    - not (ansible_check_mode | default(false))
+    - openwrt_network_config.changed
+    - openwrt_network_wan_proto != 'none'
+    - network_ipv6_enabled | bool
+    - network_require_ipv6 | bool
+    - not ((openwrt_network_wan6.stdout | default('{}', true) | from_json).get('up', false) | bool)
+
+- name: Report the delegated IPv6 prefix
+  ansible.builtin.debug:
+    msg: >-
+      WAN6 prefix delegation available
+      ({{ openwrt_network_prefix_address | default('unknown') }}/{{ openwrt_network_prefix_mask | default('none') }}).
+  when:
+    - not (ansible_check_mode | default(false))
+    - openwrt_network_config.changed
+    - openwrt_network_wan_proto != 'none'
+    - network_ipv6_enabled | bool
+    - (openwrt_network_wan6.stdout | default('{}', true) | from_json).get('up', false) | bool
+    - openwrt_network_prefix_mask | default(0) <= (network_wan6_prefix_length | int)
+
+- name: Remove the IPv6-disable sysctl when IPv6 is enabled
+  ansible.builtin.file:
+    path: /etc/sysctl.d/99-disable-ipv6.conf
+    state: absent
+  when: network_ipv6_enabled | bool
+
+- name: Write the IPv6-disable sysctl when IPv6 is disabled
+  ansible.builtin.copy:
+    content: |
+      net.ipv6.conf.all.disable_ipv6=1
+      net.ipv6.conf.default.disable_ipv6=1
+      net.ipv6.conf.lo.disable_ipv6=1
+    dest: /etc/sysctl.d/99-disable-ipv6.conf
+    owner: root
+    group: root
+    mode: "0644"
+  register: openwrt_network_sysctl
+  when: not (network_ipv6_enabled | bool)
+
+- name: Apply the IPv6-disable sysctl
+  ansible.builtin.command:
+    argv: [sysctl, -p, /etc/sysctl.d/99-disable-ipv6.conf]
+  changed_when: false
+  failed_when: false
+  when:
+    - not (ansible_check_mode | default(false))
+    - not (network_ipv6_enabled | bool)
+    - openwrt_network_sysctl.changed
