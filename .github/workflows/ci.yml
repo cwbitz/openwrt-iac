@@ -41,6 +41,9 @@ jobs:
             sh -n "$f"
           done
 
+      - name: Python helper syntax check
+        run: python3 -m py_compile library/*.py roles/*/files/*.py
+
       - name: Playbook syntax check + ansible-lint + yamllint
         run: make lint
 
