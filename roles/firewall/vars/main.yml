@@ -1,0 +1,147 @@
+---
+firewall_rules_base:
+  - { sid: wan_allow_icmp, name: WAN-Allow-ICMP, src: wan, dest: "", proto: [icmp], dport: "", target: ACCEPT, family: ipv4, icmp_type: [echo-request] }
+  - sid: wan_allow_icmpv6_control
+    name: WAN-Allow-ICMPv6-Control
+    src: wan
+    dest: ""
+    proto: [ipv6-icmp]
+    dport: ""
+    target: ACCEPT
+    family: ipv6
+    limit: "1000/sec"
+    icmp_type:
+      - echo-request
+      - echo-reply
+      - destination-unreachable
+      - packet-too-big
+      - time-exceeded
+      - bad-header
+      - unknown-header-type
+      - router-solicitation
+      - router-advertisement
+      - neighbour-solicitation
+      - neighbour-advertisement
+  - sid: wan_allow_icmpv6_mld
+    name: WAN-Allow-ICMPv6-MLD
+    src: wan
+    dest: ""
+    proto: [ipv6-icmp]
+    dport: ""
+    target: ACCEPT
+    family: ipv6
+    src_ip: "fe80::/10"
+    icmp_type: ["130/0", "131/0", "132/0", "143/0"]
+  - sid: wan_allow_igmp
+    name: WAN-Allow-IGMP
+    src: wan
+    dest: ""
+    proto: [igmp]
+    dport: ""
+    target: ACCEPT
+    family: ipv4
+  - sid: wan_allow_dhcp_client
+    name: WAN-Allow-DHCP-Client
+    src: wan
+    dest: ""
+    proto: [udp]
+    dport: "68"
+    target: ACCEPT
+    family: ipv4
+  - sid: wan_allow_dhcpv6_client
+    name: WAN-Allow-DHCPv6-Client
+    src: wan
+    dest: ""
+    proto: [udp]
+    dport: "546"
+    target: ACCEPT
+    family: ipv6
+  - sid: wan_to_all_allow_icmpv6
+    name: WAN-to-ALL-Allow-ICMPv6
+    src: wan
+    dest: "*"
+    proto: [ipv6-icmp]
+    dport: ""
+    target: ACCEPT
+    family: ipv6
+    limit: "1000/sec"
+    icmp_type:
+      - echo-request
+      - echo-reply
+      - destination-unreachable
+      - packet-too-big
+      - time-exceeded
+      - bad-header
+      - unknown-header-type
+
+firewall_rules_kid:
+  - { sid: kid_block_ssh, name: KID-Block-SSH, src: kid, dest: "", proto: [tcp], dport: "22", target: REJECT, enabled: "1" }
+  - { sid: kid_deny_luci_http, name: KID-Deny-LuCI-HTTP, src: kid, dest: "", proto: [tcp], dport: "80", target: REJECT, enabled: "1" }
+  - { sid: kid_deny_luci_https, name: KID-Deny-LuCI-HTTPS, src: kid, dest: "", proto: [tcp], dport: "443", target: REJECT, enabled: "1" }
+
+firewall_rules_guest_base:
+  - { sid: guest_allow_icmpv4, name: GUEST-Allow-ICMPv4, src: guest, dest: "", proto: [icmp], dport: "", target: ACCEPT, family: ipv4, enabled: "1" }
+  - sid: guest_allow_dhcp_server
+    name: GUEST-Allow-DHCP-Server
+    src: guest
+    dest: ""
+    proto: [udp]
+    dport: "67-68"
+    target: ACCEPT
+    family: ipv4
+    enabled: "1"
+
+firewall_rules_guest_open:
+  - { sid: guest_to_wan_allow_ntp, name: GUEST-to-WAN-Allow-NTP, src: guest, dest: wan, proto: [udp], dport: "123", target: ACCEPT }
+  - { sid: guest_to_wan_allow_do53, name: GUEST-to-WAN-Allow-Do53, src: guest, dest: wan, proto: [udp, tcp], dport: "53", target: ACCEPT }
+  - { sid: guest_to_wan_allow_doh, name: GUEST-to-WAN-Allow-DoH, src: guest, dest: wan, proto: [tcp], dport: "443", target: ACCEPT }
+  - { sid: guest_to_wan_allow_dot, name: GUEST-to-WAN-Allow-DoT, src: guest, dest: wan, proto: [tcp], dport: "853", target: ACCEPT }
+  - { sid: guest_to_wan_allow_doq, name: GUEST-to-WAN-Allow-DoQ, src: guest, dest: wan, proto: [udp], dport: "784", target: ACCEPT }
+  - { sid: guest_to_wan_allow_http, name: GUEST-to-WAN-Allow-HTTP, src: guest, dest: wan, proto: [tcp], dport: "80", target: ACCEPT }
+  - { sid: guest_to_wan_allow_https, name: GUEST-to-WAN-Allow-HTTPS, src: guest, dest: wan, proto: [tcp], dport: "443", target: ACCEPT }
+
+firewall_rules_prod:
+  - { sid: prod_block_ssh, name: PROD-Block-SSH, src: prod, dest: "", proto: [tcp], dport: "22", target: REJECT, enabled: "1" }
+  - { sid: prod_deny_luci_http, name: PROD-Deny-LuCI-HTTP, src: prod, dest: "", proto: [tcp], dport: "80", target: REJECT, enabled: "1" }
+  - { sid: prod_deny_luci_https, name: PROD-Deny-LuCI-HTTPS, src: prod, dest: "", proto: [tcp], dport: "443", target: REJECT, enabled: "1" }
+
+firewall_rules_dev:
+  - { sid: dev_block_ssh, name: DEV-Block-SSH, src: dev, dest: "", proto: [tcp], dport: "22", target: REJECT, enabled: "1" }
+  - { sid: dev_deny_luci_http, name: DEV-Deny-LuCI-HTTP, src: dev, dest: "", proto: [tcp], dport: "80", target: REJECT, enabled: "1" }
+  - { sid: dev_deny_luci_https, name: DEV-Deny-LuCI-HTTPS, src: dev, dest: "", proto: [tcp], dport: "443", target: REJECT, enabled: "1" }
+
+firewall_rules_iot:
+  - { sid: iot_allow_icmpv4, name: IOT-Allow-ICMPv4, src: iot, dest: "", proto: [icmp], dport: "", target: ACCEPT, family: ipv4, enabled: "1" }
+  - { sid: iot_allow_dhcp_server, name: IOT-Allow-DHCP-Server, src: iot, dest: "", proto: [udp], dport: "67-68", target: ACCEPT, family: ipv4, enabled: "1" }
+  - { sid: iot_to_wan_allow_ntp, name: IOT-to-WAN-Allow-NTP, src: iot, dest: wan, proto: [udp], dport: "123", target: ACCEPT }
+  - { sid: iot_to_wan_allow_do53, name: IOT-to-WAN-Allow-Do53, src: iot, dest: wan, proto: [udp, tcp], dport: "53", target: ACCEPT }
+  - { sid: iot_to_wan_allow_doh, name: IOT-to-WAN-Allow-DoH, src: iot, dest: wan, proto: [tcp], dport: "443", target: ACCEPT }
+  - { sid: iot_to_wan_allow_dot, name: IOT-to-WAN-Allow-DoT, src: iot, dest: wan, proto: [tcp], dport: "853", target: ACCEPT }
+  - { sid: iot_to_wan_allow_doq, name: IOT-to-WAN-Allow-DoQ, src: iot, dest: wan, proto: [udp], dport: "784", target: ACCEPT }
+  - { sid: iot_to_wan_allow_http, name: IOT-to-WAN-Allow-HTTP, src: iot, dest: wan, proto: [tcp], dport: "80", target: ACCEPT }
+  - { sid: iot_to_wan_allow_https, name: IOT-to-WAN-Allow-HTTPS, src: iot, dest: wan, proto: [tcp], dport: "443", target: ACCEPT }
+  - sid: iot_to_lan_allow_ha
+    name: IOT-to-LAN-Allow-HA
+    src: iot
+    dest: lan
+    proto: [tcp]
+    dport: "8123"
+    target: ACCEPT
+    dest_ip: "{{ firewall_iot_ha_dest_ip }}"
+    enabled: "1"
+  - { sid: iot_to_lan_allow_mdns, name: IOT-to-LAN-Allow-mDNS, src: iot, dest: lan, proto: [udp], dport: "5353", target: ACCEPT, enabled: "1" }
+  - { sid: iot_to_lan_allow_ssdp, name: IOT-to-LAN-Allow-SSDP, src: iot, dest: lan, proto: [udp], dport: "1900", target: ACCEPT, enabled: "1" }
+  - { sid: iot_to_lan_allow_mqtt, name: IOT-to-LAN-Allow-MQTT, src: iot, dest: lan, proto: [tcp], dport: "1883", target: ACCEPT, enabled: "1" }
+  - { sid: iot_to_lan_allow_mqtt_tls, name: IOT-to-LAN-Allow-MQTT-TLS, src: iot, dest: lan, proto: [tcp], dport: "8883", target: ACCEPT, enabled: "1" }
+  - { sid: iot_to_lan_allow_coap, name: IOT-to-LAN-Allow-CoAP, src: iot, dest: lan, proto: [udp], dport: "5683", target: ACCEPT, enabled: "1" }
+  - { sid: iot_to_lan_allow_coap_dtls, name: IOT-to-LAN-Allow-CoAP-DTLS, src: iot, dest: lan, proto: [udp], dport: "5684", target: ACCEPT, enabled: "1" }
+  - sid: iot_to_lan_allow_homekit
+    name: IOT-to-LAN-Allow-HomeKit
+    src: iot
+    dest: lan
+    proto: [tcp, udp]
+    dport: "51826-51827"
+    target: ACCEPT
+    enabled: "1"
+  - { sid: iot_to_lan_allow_zigbee_1, name: IOT-to-LAN-Allow-Zigbee-1, src: iot, dest: lan, proto: [udp], dport: "19788", target: ACCEPT, enabled: "1" }
+  - { sid: iot_to_lan_allow_zigbee_2, name: IOT-to-LAN-Allow-Zigbee-2, src: iot, dest: lan, proto: [udp], dport: "48899", target: ACCEPT, enabled: "1" }

@@ -1,13 +1,61 @@
 ---
-- name: Configure the firewall (zones, forwarding, rules)
-  ansible.builtin.script: firewall.sh
-  environment:
-    OWRT_MODE: "{{ (openwrt_preflight | default({})).mode | default(network_mode) }}"
-    OWRT_IPV6_ENABLED: "{{ network_ipv6_enabled | bool | lower }}"
-    OWRT_ENABLED_VLANS: "{{ openwrt_vlans_active.keys() | join(' ') }}"
-    OWRT_IOT_HA_DEST_IP: "{{ firewall_iot_ha_dest_ip }}"
-    OWRT_OPENNDS_ENABLED: "{{ opennds_enabled | bool | lower }}"
-    OWRT_OPENNDS_IFACE: "{{ opennds_interface }}"
-  register: openwrt_firewall
-  changed_when: "'__CHANGED__' in openwrt_firewall.stdout"
-  # noqa: command-instead-of-shell (script module is required; no target Python)
+- name: Select the firewall rules for the enabled VLANs
+  ansible.builtin.set_fact:
+    firewall_rules: >-
+      {{ firewall_rules_base
+         + (firewall_rules_kid if 'kid' in openwrt_vlans_active else [])
+         + (firewall_rules_guest_base if 'guest' in openwrt_vlans_active else [])
+         + (firewall_rules_guest_open
+            if ('guest' in openwrt_vlans_active
+                and not (opennds_enabled | bool and opennds_interface == 'guest')) else [])
+         + (firewall_rules_prod if 'prod' in openwrt_vlans_active else [])
+         + (firewall_rules_dev if 'dev' in openwrt_vlans_active else [])
+         + (firewall_rules_iot if 'iot' in openwrt_vlans_active else []) }}
+
+- name: Check the firewall config backup
+  ansible.builtin.stat:
+    path: /etc/config/firewall.orig
+  register: openwrt_firewall_orig
+
+- name: Keep the original firewall config once
+  ansible.builtin.command:
+    argv: [cp, -p, /etc/config/firewall, /etc/config/firewall.orig]
+  when: not openwrt_firewall_orig.stat.exists
+  changed_when: true
+
+- name: Render the firewall configuration
+  ansible.builtin.template:
+    src: firewall.j2
+    dest: /etc/config/firewall
+    owner: root
+    group: root
+    mode: "0600"
+  register: openwrt_firewall_config
+
+- name: Restart the firewall with the new configuration
+  ansible.builtin.command:
+    argv: [/etc/init.d/firewall, restart]
+  when: openwrt_firewall_config.changed
+  register: openwrt_firewall_restart
+  changed_when: true
+  failed_when: false
+  ignore_unreachable: true
+  # noqa: no-handler
+
+- name: Fail with an actionable message when the firewall slice left the host unreachable
+  ansible.builtin.fail:
+    msg: >-
+      The firewall slice did not complete: the host became unreachable.
+      Restore access with the device console, then fix the firewall rules
+      (or set firewall_enabled: false) before re-running.
+  when: openwrt_firewall_restart.unreachable | default(false)
+
+- name: Fail when the firewall restart failed
+  ansible.builtin.fail:
+    msg: >-
+      /etc/init.d/firewall restart failed (rc={{ openwrt_firewall_restart.rc | default('unknown') }});
+      check 'logread' on the device.
+  when:
+    - openwrt_firewall_config.changed
+    - openwrt_firewall_restart.rc | default(0) != 0
+    - not (openwrt_firewall_restart.unreachable | default(false))
