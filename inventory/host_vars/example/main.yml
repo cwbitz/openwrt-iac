@@ -111,8 +111,8 @@ install_attendedsysupgrade: true
 
 # --- AdGuard Home (adguardhome_enabled) ---------------------------------------
 # The role only seeds /etc/adguardhome/adguardhome.yaml from
-# inventory/host_vars/<host>/.config/AdGuardHome.yaml, once (template:
-# inventory/host_vars/example/.config/AdGuardHome.yaml). The rest of the configuration
+# inventory/host_vars/<host>/.config/adguardhome/AdGuardHome.yaml, once (template:
+# inventory/host_vars/example/.config/adguardhome/AdGuardHome.yaml). The rest of the configuration
 # is operator-owned.
 adguardhome_enabled: false
 
@@ -120,7 +120,7 @@ adguardhome_enabled: false
 # eBPF transparent proxy from the signed daeuniverse apk feed (OpenWrt 25.12+,
 # Linux 6.12+). The role installs the package and the geo data only:
 # /etc/honk/config.dae is operator-owned. Put this host's copy in
-# inventory/host_vars/<host>/.config/config.dae (template: example/.config/config.dae) and the
+# inventory/host_vars/<host>/.config/honk/config.dae (template: example/.config/honk/config.dae) and the
 # role seeds it once; it never overwrites the device file afterwards, so the
 # Doona UI can keep editing it. Turn the service on in LuCI.
 honk_enabled: false
