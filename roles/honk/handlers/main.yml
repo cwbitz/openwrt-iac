@@ -1,0 +1,12 @@
+---
+- name: Reload honk
+  ansible.builtin.command:
+    argv: [/etc/init.d/honk, reload]
+  changed_when: false
+  failed_when: false
+
+- name: Restart nfqueue guard
+  ansible.builtin.command:
+    argv: [/etc/init.d/honk-nfqueue-guard, restart]
+  changed_when: false
+  failed_when: false

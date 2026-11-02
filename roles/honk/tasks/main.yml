@@ -1,14 +1,211 @@
 ---
-- name: Install honk + the embedded Doona UI from the signed daeuniverse apk feed
-  ansible.builtin.script: honk.sh
-  environment:
-    OWRT_HONK_ENABLED: "{{ honk_enabled | bool | lower }}"
-    OWRT_HONK_GEODATA_BASE: "{{ honk_geodata_base_url | default('', true) }}"
-  register: openwrt_honk
-  changed_when: "'__CHANGED__' in openwrt_honk.stdout"
-  # noqa: command-instead-of-shell (script module is required; no target Python)
+- name: Read the OpenWrt release metadata
+  ansible.builtin.slurp:
+    src: /etc/openwrt_release
+  register: honk_release_raw
 
-- name: Check for a per-host honk configuration
+- name: Read the running kernel version
+  ansible.builtin.command:
+    argv: [uname, -r]
+  register: honk_kernel
+  changed_when: false
+
+- name: Derive the feed coordinates
+  ansible.builtin.set_fact:
+    honk_release: >-
+      {{ honk_release_raw.content | b64decode
+         | regex_search("DISTRIB_RELEASE='([^']+)'", '\1') | first }}
+    honk_arch: >-
+      {{ honk_release_raw.content | b64decode
+         | regex_search("DISTRIB_ARCH='([^']+)'", '\1') | first }}
+    honk_target: >-
+      {{ honk_release_raw.content | b64decode
+         | regex_search("DISTRIB_TARGET='([^']+)'", '\1') | first }}
+    honk_feed_release: >-
+      {{ (honk_release_raw.content | b64decode
+          | regex_search("DISTRIB_RELEASE='([^']+)'", '\1') | first).split('.')[0:2] | join('.') }}
+
+- name: Refuse an unsupported release or kernel
+  ansible.builtin.assert:
+    that:
+      - honk_release is version('25.12', '>=')
+      - honk_kernel.stdout is version('6.12', '>=')
+    fail_msg: >-
+      honk needs OpenWrt 25.12+ and Linux 6.12+ (this device reports
+      OpenWrt {{ honk_release }} and kernel {{ honk_kernel.stdout }}).
+    quiet: true
+
+- name: Check for an in-kernel BTF blob
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - /sys/kernel/btf/vmlinux
+    - /usr/lib/debug/boot/vmlinux
+  register: honk_btf
+
+- name: Ensure the apk key and repository directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - /etc/apk/keys
+    - /etc/apk/repositories.d
+
+- name: Download the daeuniverse signing key
+  ansible.builtin.uri:
+    url: "https://openwrt.daeuniverse.org/public-key.pem"
+    return_content: true
+    status_code: 200
+  register: honk_key
+  changed_when: false
+
+- name: Assert the signing key looks like a public key
+  ansible.builtin.assert:
+    that:
+      - "'BEGIN PUBLIC KEY' in honk_key.content"
+    fail_msg: "https://openwrt.daeuniverse.org/public-key.pem did not return a public key."
+    quiet: true
+
+- name: Install the daeuniverse signing key
+  ansible.builtin.copy:
+    content: "{{ honk_key.content }}"
+    dest: /etc/apk/keys/daeuniverse.pem
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Render the daeuniverse repository list
+  ansible.builtin.set_fact:
+    honk_repo_lines:
+      - "@daeuniverse https://openwrt.daeuniverse.org/{{ honk_feed_release }}/packages/{{ honk_arch }}/packages.adb"
+    honk_repo_kmods:
+      - "@daeuniverse https://openwrt.daeuniverse.org/{{ honk_feed_release }}/kmods/{{ honk_release }}/{{ honk_target }}/packages.adb"
+
+- name: Write the daeuniverse repository list
+  ansible.builtin.copy:
+    content: "{{ (honk_repo_lines + ([] if honk_btf.results | selectattr('stat.exists') | list else honk_repo_kmods)) | join('\n') }}\n"
+    dest: /etc/apk/repositories.d/daeuniverse.list
+    mode: "0644"
+
+- name: Refresh the apk index with the daeuniverse feed
+  ansible.builtin.command:
+    argv: [apk, update]
+  changed_when: false
+
+- name: Install honk and its LuCI app
+  community.general.apk:
+    name:
+      - honk@daeuniverse
+      - luci-app-honk@daeuniverse
+    state: present
+  register: honk_install
+
+- name: Ensure the geodata directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - /usr/share/v2ray
+    - /usr/share/honk
+
+- name: Check the geodata assets
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - /usr/share/v2ray/geoip.dat
+    - /usr/share/v2ray/geosite.dat
+    - /usr/share/xray/geoip.dat
+    - /usr/share/xray/geosite.dat
+  register: honk_geodata
+
+- name: Link geodata from the xray package when it is present
+  ansible.builtin.file:
+    src: "/usr/share/xray/{{ item }}.dat"
+    dest: "/usr/share/v2ray/{{ item }}.dat"
+    state: link
+    force: true
+  loop: [geoip, geosite]
+  when:
+    - (honk_geodata.results | selectattr('item', 'equalto', '/usr/share/v2ray/' ~ item ~ '.dat') | selectattr('stat.exists') | list | length) == 0
+    - (honk_geodata.results | selectattr('item', 'equalto', '/usr/share/xray/' ~ item ~ '.dat') | selectattr('stat.exists') | list | length) > 0
+
+- name: Download missing geodata assets
+  ansible.builtin.get_url:
+    url: "{{ honk_geodata_base_url }}/{{ item }}.dat"
+    dest: "/usr/share/v2ray/{{ item }}.dat"
+    mode: "0644"
+    force: false
+    timeout: 60
+  loop: [geoip, geosite]
+  when:
+    - (honk_geodata.results | selectattr('item', 'equalto', '/usr/share/v2ray/' ~ item ~ '.dat') | selectattr('stat.exists') | list | length) == 0
+    - (honk_geodata.results | selectattr('item', 'equalto', '/usr/share/xray/' ~ item ~ '.dat') | selectattr('stat.exists') | list | length) == 0
+    - honk_geodata_base_url | length > 0
+
+- name: Verify the downloaded geodata assets
+  ansible.builtin.stat:
+    path: "/usr/share/v2ray/{{ item }}.dat"
+  loop: [geoip, geosite]
+  register: honk_geodata_files
+
+- name: Fail on truncated geodata assets
+  ansible.builtin.assert:
+    that:
+      - item.stat.exists
+      - item.stat.size > 100000
+    fail_msg: >-
+      {{ item.item }}.dat is missing or too small; install the v2ray-geo*
+      packages or set honk_geodata_base_url.
+    quiet: true
+  loop: "{{ honk_geodata_files.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: Link the geodata assets for honk
+  ansible.builtin.file:
+    src: "/usr/share/v2ray/{{ item }}.dat"
+    dest: "/usr/share/honk/{{ item }}.dat"
+    state: link
+    force: true
+  loop: [geoip, geosite]
+
+- name: Assert the package installed its config and init script
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - /etc/config/honk
+    - /etc/init.d/honk
+  register: honk_package_files
+
+- name: Fail when the honk package is incomplete
+  ansible.builtin.assert:
+    that:
+      - item.stat.exists
+    fail_msg: "the honk package did not install {{ item.item }}."
+    quiet: true
+  loop: "{{ honk_package_files.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: Record the package default config checksum on first install
+  when: honk_install.changed | bool
+  # noqa: no-handler
+  block:
+    - name: Stat the package default config
+      ansible.builtin.stat:
+        path: /etc/honk/config.dae
+      register: honk_package_config
+
+    - name: Write the package default checksum
+      ansible.builtin.copy:
+        content: "{{ honk_package_config.stat.checksum }}\n"
+        dest: /etc/honk/.config.dae.pkg
+        mode: "0600"
+      when: honk_package_config.stat.exists
+
+- name: Check the per-host honk configuration
   ansible.builtin.stat:
     path: "{{ honk_config_source }}"
   register: honk_config_stat
@@ -16,40 +213,108 @@
   become: false
   check_mode: false
 
-- name: Seed the per-host honk configuration on the first install
-  when: honk_config_stat.stat.exists | default(false)
-  block:
-    - name: Seed /etc/honk/config.dae (never overwrites a device-owned file)
-      ansible.builtin.script: seed-config.sh
-      environment:
-        OWRT_HONK_CONFIG_B64: "{{ lookup('file', honk_config_source) | b64encode }}"
-      register: openwrt_honk_config
-      changed_when: "'__CHANGED__' in openwrt_honk_config.stdout"
-      no_log: true
-  rescue:
-    - name: Read the reported seed error (task output is masked)
-      ansible.builtin.raw: cat /tmp/.honk-seed.err 2>/dev/null || true
-      register: honk_seed_error
-      changed_when: false
-      failed_when: false
+- name: Check the device-owned honk configuration
+  ansible.builtin.stat:
+    path: /etc/honk/config.dae
+  register: honk_dest
 
-    - name: Fail with the reported seed error
-      ansible.builtin.fail:
-        msg: >-
-          {{ honk_seed_error.stdout | default('', true) | trim
-             or 'seeding /etc/honk/config.dae failed.' }}
+- name: Read the package default checksum stamp
+  ansible.builtin.slurp:
+    src: /etc/honk/.config.dae.pkg
+  register: honk_stamp_raw
+  failed_when: false
 
-- name: Keep /etc/honk/system.dae in sync with the listener in config.dae
-  ansible.builtin.script: sync-system-config.sh
-  register: openwrt_honk_system
-  changed_when: "'__CHANGED__' in openwrt_honk_system.stdout"
-  # noqa: command-instead-of-shell (script module is required; no target Python)
+- name: Seed the per-host honk configuration on first install
+  ansible.builtin.copy:
+    src: "{{ honk_config_source }}"
+    dest: /etc/honk/config.dae
+    owner: root
+    group: root
+    mode: "0600"
+  when:
+    - honk_config_stat.stat.exists | default(false)
+    - not honk_dest.stat.exists
+      or ((honk_stamp_raw.content | default('') | b64decode | trim) == (honk_dest.stat.checksum | default('')))
+  no_log: true
+  notify: Reload honk
 
-- name: Install the NFQUEUE cleanup guard for honk
-  ansible.builtin.script: install-nfqueue-guard.sh
-  environment:
-    OWRT_NFQUEUE_GUARD_B64: "{{ lookup('file', role_path + '/files/nfqueue-guard.sh') | b64encode }}"
-    OWRT_NFQUEUE_INIT_B64: "{{ lookup('file', role_path + '/files/nfqueue-guard.init') | b64encode }}"
-  register: openwrt_honk_guard
-  changed_when: "'__CHANGED__' in openwrt_honk_guard.stdout"
-  # noqa: command-instead-of-shell (script module is required; no target Python)
+- name: Remove the package default checksum after seeding
+  ansible.builtin.file:
+    path: /etc/honk/.config.dae.pkg
+    state: absent
+  when:
+    - honk_config_stat.stat.exists | default(false)
+    - not honk_dest.stat.exists
+      or ((honk_stamp_raw.content | default('') | b64decode | trim) == (honk_dest.stat.checksum | default('')))
+
+- name: Check the honk system config
+  ansible.builtin.stat:
+    path: /etc/honk/system.dae
+  register: honk_system
+
+- name: Read the listener from the honk config
+  ansible.builtin.command:
+    argv:
+      - sed
+      - -n
+      - "s/^[[:space:]]*listen:[[:space:]]*'\\([^']*\\)'.*/\\1/p"
+      - /etc/honk/config.dae
+  register: honk_listen
+  changed_when: false
+  failed_when: false
+  when: honk_system.stat.exists
+
+- name: Keep the system.dae listener in sync
+  ansible.builtin.replace:
+    path: /etc/honk/system.dae
+    regexp: '(?m)^[ \t]*listen:.*$'
+    replace: "        listen: '{{ honk_listen.stdout_lines | first }}'"
+  when:
+    - honk_system.stat.exists
+    - honk_listen.stdout_lines | default([]) | length > 0
+
+- name: Enforce password auth in system.dae
+  ansible.builtin.replace:
+    path: /etc/honk/system.dae
+    regexp: '(?m)^[ \t]*password_auth:.*$'
+    replace: "        password_auth: true"
+  when: honk_system.stat.exists
+
+- name: Drop the duplicate secret from system.dae
+  ansible.builtin.lineinfile:
+    path: /etc/honk/system.dae
+    regexp: '^[[:space:]]*secret:'
+    state: absent
+  when: honk_system.stat.exists
+
+- name: Drop anonymous loopback access from system.dae
+  ansible.builtin.lineinfile:
+    path: /etc/honk/system.dae
+    regexp: '^[[:space:]]*allow_anonymous_loopback:'
+    state: absent
+  when: honk_system.stat.exists
+
+- name: Tighten the system.dae permissions
+  ansible.builtin.file:
+    path: /etc/honk/system.dae
+    mode: "0600"
+  when: honk_system.stat.exists
+
+- name: Install the NFQUEUE cleanup guard
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    mode: "0755"
+  loop:
+    - { src: nfqueue-guard.sh, dest: /usr/sbin/honk-nfqueue-guard }
+    - { src: nfqueue-guard.init, dest: /etc/init.d/honk-nfqueue-guard }
+  loop_control:
+    label: "{{ item.dest }}"
+  notify: Restart nfqueue guard
+
+- name: Enable the NFQUEUE cleanup guard
+  community.general.openwrt_init:
+    name: honk-nfqueue-guard
+    enabled: true
+    state: started
+  failed_when: false
