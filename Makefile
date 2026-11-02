@@ -192,9 +192,19 @@ host-init: vault-init ## Scaffold host_vars/<HOST> + the inventory entry (HOST d
 		ansible-vault encrypt "$$dir/vault.yml"; \
 		echo "host-init: wrote encrypted $$dir/vault.yml"; \
 	fi; \
+	mkdir -p "$$dir/.config"; \
+	for item in inventory/host_vars/example/.config/*; do \
+		[ -e "$$item" ] || continue; \
+		dest="$$dir/.config/$$(basename "$$item")"; \
+		if [ -e "$$dest" ]; then \
+			echo "host-init: $$dest exists, kept"; \
+		else \
+			cp -R "$$item" "$$dest"; \
+			echo "host-init: wrote $$dest"; \
+		fi; \
+	done; \
 	python3 $(CURDIR)/scripts/ensure_inventory_host.py "$(INV)" "$$host" --ansible-host "$$ip" $(if $(FORCE),--force); \
 	echo "host-init: scaffolded $$dir (ansible_host: $$ip in $(INV))"; \
-	echo "host-init: optional: cp inventory/host_vars/example/config.dae $$dir/config.dae  (honk seed)"; \
 	echo "host-init: next: make vault-edit VAULT_FILE=$$dir/vault.yml   verify: make print HOST=$$host"
 
 vault-init: ## One-time: generate the vault password (idempotent)
