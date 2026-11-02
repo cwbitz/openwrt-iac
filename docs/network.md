@@ -1,8 +1,9 @@
 # Network & VLANs
 
-Owned by the `network` role (`roles/network/files/network.sh`); see
-[architecture.md](architecture.md) for the convergence contract. `network` is a
-[dangerous slice](../AGENTS.md): it rebuilds the management IP.
+Owned by the `network` role (`roles/network/templates/network.j2` for the UCI
+config and `roles/network/files/preflight.py` for the read-only topology probe);
+see [architecture.md](architecture.md) for the convergence contract. `network`
+is a [dangerous slice](../AGENTS.md): it rebuilds the management IP.
 
 ## VLAN table
 
@@ -49,7 +50,7 @@ LAN ports are parked on `network_blackhole_vlan`. Packet steering is sized from
 The role applies `network_vlans.lan.ipv4` and does **not** follow the management
 address mid-play: it never rewrites `ansible_host`, never resets the connection
 and never edits `known_hosts`. A run that moves the LAN address away from
-`ansible_host` therefore ends with the `network.sh` step unreachable, and the
+`ansible_host` therefore ends with the network restart step unreachable, and the
 play fails with one actionable message: set `ansible_host` to the new address in
 the gitignored `inventory/hosts.yml`, then re-run. The controller needs a route
 to the new subnet.

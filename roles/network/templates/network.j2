@@ -1,0 +1,84 @@
+config globals 'globals'
+	option packet_steering '2'
+	option steering_flows '{{ openwrt_network_steering_flows }}'
+
+config interface 'loopback'
+	option device 'lo'
+	option proto 'static'
+	option ipaddr '127.0.0.1'
+	option netmask '255.0.0.0'
+
+config device 'brlan'
+	option name 'br-lan'
+	option type 'bridge'
+	option vlan_filtering '1'
+{% for port in openwrt_preflight.lan_ports.split() %}
+	list ports '{{ port }}'
+{% endfor %}
+
+{% for name, vlan in openwrt_vlans_active.items() %}
+config bridge-vlan '{{ name }}{{ vlan.id }}'
+	option device 'br-lan'
+	option vlan '{{ vlan.id }}'
+	list ports '{{ openwrt_preflight.trunk_port }}:t'
+{% if openwrt_preflight.lan_access_port | length > 0 %}
+	list ports '{{ openwrt_preflight.lan_access_port }}:u*'
+{% endif %}
+	option local '1'
+
+config interface '{{ name }}'
+	option device 'br-lan.{{ vlan.id }}'
+	option proto 'static'
+	option ipaddr '{{ vlan.ipv4 }}'
+	option netmask '{{ network_netmask }}'
+{% if network_ipv6_enabled | bool and vlan.ipv6 | default(true) | bool %}
+	option ip6assign '64'
+	option ip6hint '{{ (vlan.id | int) // 10 }}'
+	option ip6ifaceid 'random'
+{% else %}
+	option ip6assign '0'
+{% endif %}
+
+{% endfor %}
+{% if openwrt_preflight.blackhole_ports | length > 0 %}
+config bridge-vlan 'blackhole{{ network_blackhole_vlan }}'
+	option device 'br-lan'
+	option vlan '{{ network_blackhole_vlan }}'
+{% for port in openwrt_preflight.blackhole_ports.split() %}
+	list ports '{{ port }}:u*'
+{% endfor %}
+	option local '0'
+
+{% endif %}
+{% if openwrt_network_wan_proto != 'none' %}
+config interface 'wan'
+	option device '{{ openwrt_preflight.wan_device }}'
+	option proto '{{ openwrt_network_wan_proto }}'
+{% if openwrt_network_wan_proto == 'pppoe' %}
+	option username '{{ pppoe_username }}'
+	option password '{{ pppoe_password }}'
+	option peerdns '1'
+	option ipv6 '0'
+{% elif openwrt_network_wan_proto == 'static' %}
+	option ipaddr '{{ network_wan_ipaddr }}'
+	option netmask '{{ network_wan_netmask }}'
+{% if network_wan_gateway | length > 0 %}
+	option gateway '{{ network_wan_gateway }}'
+{% endif %}
+{% for dns in network_wan_dns %}
+	list dns '{{ dns }}'
+{% endfor %}
+{% endif %}
+
+{% endif %}
+{% if openwrt_network_wan_proto != 'none' and network_ipv6_enabled | bool %}
+config interface 'wan6'
+	option device '@wan'
+	option proto 'dhcpv6'
+	option reqaddress 'try'
+	option reqprefix '60'
+	option release '0'
+	option delegate '1'
+	option peerdns '0'
+
+{% endif %}
