@@ -1,0 +1,9 @@
+server.document-root = "/etc/opennds/fas"
+server.port = {{ opennds_fas_port }}
+server.bind = "{{ network_vlans[opennds_interface].ipv4 }}"
+server.modules = ( "mod_cgi", "mod_access", "mod_accesslog" )
+index-file.names = ( "fas-aes.php" )
+cgi.assign = ( ".php" => "/etc/opennds/fas/php-cgi.sh" )
+mimetype.assign = ( ".css" => "text/css", ".png" => "image/png", ".jpg" => "image/jpeg", ".html" => "text/html" )
+accesslog.filename = "/var/log/lighttpd/opennds-fas.log"
+server.errorlog = "/var/log/lighttpd/opennds-fas-error.log"

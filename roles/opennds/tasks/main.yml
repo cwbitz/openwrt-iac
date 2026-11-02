@@ -8,39 +8,294 @@
       {{ inventory_hostname }}. Enable it in network_vlans (and run the network
       slice) before enabling the captive portal.
 
-- name: Render the local FAS front-end and credential table
+- name: Assert the openNDS FAS key is present
+  ansible.builtin.assert:
+    that:
+      - opennds_faskey | length > 0
+    fail_msg: "opennds_faskey is empty; the secrets slice did not generate vault_opennds_faskey."
+    quiet: true
+
+- name: Assert a remote FAS has a hostname
+  ansible.builtin.assert:
+    that:
+      - opennds_fas_host | length > 0
+    fail_msg: "opennds_fas_mode=remote requires opennds_fas_host."
+    quiet: true
+  when: opennds_fas_mode == 'remote'
+
+- name: Read the dnsmasq build options
+  ansible.builtin.command:
+    argv: [dnsmasq, --version]
+  register: opennds_dnsmasq
+  changed_when: false
+  failed_when: false
+  when: opennds_walled_garden_fqdn | length > 0
+
+- name: Extract the dnsmasq compile-time options
   ansible.builtin.set_fact:
-    opennds_fas_b64: "{{ lookup('template', role_path + '/templates/fas-aes.php.j2') | b64encode }}"
-    opennds_creds_b64: "{{ lookup('template', role_path + '/templates/credentials.json.j2') | b64encode }}"
+    opennds_dnsmasq_opts: >-
+      {{ opennds_dnsmasq.stdout | default('')
+         | regex_search('Compile time options:\s*(.*)', '\1') | first | default('') }}
+  when: opennds_walled_garden_fqdn | length > 0
+
+- name: Assert the FQDN walled garden has a capable resolver
+  ansible.builtin.assert:
+    that:
+      - "'nftset' in opennds_dnsmasq_opts or 'ipset' in opennds_dnsmasq_opts"
+    fail_msg: >-
+      opennds_walled_garden_fqdn needs a resolver that can feed nftset/ipset
+      (the installed dnsmasq reports: {{ opennds_dnsmasq_opts | default('unknown') }}).
+      Install dnsmasq-full or clear opennds_walled_garden_fqdn.
+    quiet: true
+  when: opennds_walled_garden_fqdn | length > 0
+
+- name: Read the openNDS UCI sections
+  ansible.builtin.command:
+    argv: [uci, show, opennds]
+  register: opennds_show
+  changed_when: false
+
+- name: Select the openNDS section
+  ansible.builtin.set_fact:
+    opennds_section: >-
+      {{ (opennds_show.stdout_lines
+          | select('match', '^opennds\.[^.=]+=opennds$')
+          | map('regex_replace', '^opennds\.([^.=]+)=opennds$', '\1')
+          | list | first) | default('setup') }}
+
+- name: Resolve the kernel device behind the captive-portal interface
+  ansible.builtin.command:
+    argv: [uci, -q, get, "network.{{ opennds_interface }}.device"]
+  register: opennds_iface_dev_raw
+  changed_when: false
+  failed_when: false
+
+- name: Use the interface name when UCI has no device override
+  ansible.builtin.set_fact:
+    opennds_iface_dev: >-
+      {{ opennds_iface_dev_raw.stdout | default('') | trim or opennds_interface }}
+
+- name: Deploy the local FAS assets
+  when: opennds_fas_mode == 'local'
+  block:
+    - name: Ensure the FAS directory exists
+      ansible.builtin.file:
+        path: /etc/opennds/fas
+        state: directory
+        mode: "0755"
+
+    - name: Render the FAS front-end
+      ansible.builtin.template:
+        src: fas-aes.php.j2
+        dest: /etc/opennds/fas/fas-aes.php
+        owner: root
+        group: root
+        mode: "0644"
+      no_log: true
+      notify: Restart lighttpd
+
+    - name: Render the credential table
+      ansible.builtin.template:
+        src: credentials.json.j2
+        dest: /etc/opennds/fas/credentials.json
+        owner: root
+        group: root
+        mode: "0644"
+      no_log: true
+      notify: Restart lighttpd
+
+    - name: Install the PHP CGI wrapper
+      ansible.builtin.copy:
+        src: php-cgi.sh
+        dest: /etc/opennds/fas/php-cgi.sh
+        owner: root
+        group: root
+        mode: "0755"
+      notify: Restart lighttpd
+
+    - name: Check the lighttpd config backup
+      ansible.builtin.stat:
+        path: /etc/lighttpd/lighttpd.conf.orig
+      register: opennds_lighttpd_orig
+
+    - name: Keep the original lighttpd config once
+      ansible.builtin.command:
+        argv: [cp, -p, /etc/lighttpd/lighttpd.conf, /etc/lighttpd/lighttpd.conf.orig]
+      when: not opennds_lighttpd_orig.stat.exists
+      changed_when: true
+
+    - name: Ensure the lighttpd log directory exists
+      ansible.builtin.file:
+        path: /var/log/lighttpd
+        state: directory
+        mode: "0755"
+
+    - name: Render the lighttpd config for the FAS
+      ansible.builtin.template:
+        src: lighttpd.conf.j2
+        dest: /etc/lighttpd/lighttpd.conf
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart lighttpd
+
+- name: Check the lighttpd init script
+  ansible.builtin.stat:
+    path: /etc/init.d/lighttpd
+  register: opennds_lighttpd_init
+
+- name: Disable lighttpd for a remote FAS
+  community.general.openwrt_init:
+    name: lighttpd
+    enabled: false
+    state: stopped
+  when:
+    - opennds_lighttpd_init.stat.exists
+    - opennds_fas_mode != 'local'
+
+- name: Configure the openNDS core options
+  openwrt_uci:
+    key: "opennds.{{ opennds_section }}.{{ item.key }}"
+    value: "{{ item.value }}"
+  loop:
+    - { key: enabled, value: "1" }
+    - { key: fwhook_enabled, value: "1" }
+    - { key: gatewayinterface, value: "{{ opennds_iface_dev }}" }
+    - { key: gatewayport, value: "2050" }
+    - { key: gatewayname, value: "{{ opennds_gateway_name }}" }
+    - { key: gatewayfqdn, value: "{{ opennds_gateway_fqdn }}" }
+    - { key: dhcp_default_url_enable, value: "0" }
+    - { key: fasport, value: "{{ opennds_fas_port }}" }
+    - { key: faspath, value: "{{ opennds_fas_path }}" }
+    - { key: faskey, value: "{{ opennds_faskey }}" }
+    - { key: fas_secure_enabled, value: "{{ opennds_fas_secure_enabled }}" }
+  loop_control:
+    label: "{{ item.key }}"
+  notify: Restart opennds
   no_log: true
 
-- name: Configure openNDS (local/remote FAS, walled garden, session/quota knobs)
-  ansible.builtin.script: opennds.sh
-  environment:
-    OWRT_OPENNDS_ENABLED: "{{ opennds_enabled | bool | lower }}"
-    OWRT_OPENNDS_IFACE: "{{ opennds_interface }}"
-    OWRT_OPENNDS_IFACE_IP: "{{ network_vlans[opennds_interface].ipv4 | default('') }}"
-    OWRT_OPENNDS_GATEWAY_NAME: "{{ opennds_gateway_name }}"
-    OWRT_OPENNDS_GATEWAY_PORT: "2050"
-    OWRT_OPENNDS_GATEWAY_FQDN: "{{ opennds_gateway_fqdn }}"
-    OWRT_OPENNDS_FAS_MODE: "{{ opennds_fas_mode }}"
-    OWRT_OPENNDS_FAS_SECURE_ENABLED: "{{ opennds_fas_secure_enabled }}"
-    OWRT_OPENNDS_FAS_HOST: "{{ opennds_fas_host }}"
-    OWRT_OPENNDS_FAS_PORT: "{{ opennds_fas_port }}"
-    OWRT_OPENNDS_FAS_PATH: "{{ opennds_fas_path }}"
-    OWRT_OPENNDS_WALLED_FQDN: "{{ opennds_walled_garden_fqdn | join(' ') }}"
-    OWRT_OPENNDS_WALLED_PORTS: "{{ opennds_walled_garden_ports | join(' ') }}"
-    OWRT_OPENNDS_SESSION_TIMEOUT: "{{ opennds_session_timeout }}"
-    OWRT_OPENNDS_UPLOADRATE: "{{ opennds_uploadrate }}"
-    OWRT_OPENNDS_DOWNLOADRATE: "{{ opennds_downloadrate }}"
-    OWRT_OPENNDS_UPLOADQUOTA: "{{ opennds_uploadquota }}"
-    OWRT_OPENNDS_DOWNLOADQUOTA: "{{ opennds_downloadquota }}"
-    OWRT_OPENNDS_FUP_UP: "{{ opennds_fup_upload_throttle_rate }}"
-    OWRT_OPENNDS_FUP_DOWN: "{{ opennds_fup_download_throttle_rate }}"
-    OWRT_OPENNDS_FAKEY: "{{ opennds_faskey }}"
-    OWRT_OPENNDS_FAS_B64: "{{ opennds_fas_b64 }}"
-    OWRT_OPENNDS_CREDS_B64: "{{ opennds_creds_b64 }}"
-  register: openwrt_opennds
-  changed_when: "'__CHANGED__' in openwrt_opennds.stdout"
-  no_log: true
-  # noqa: command-instead-of-shell (script module is required; no target Python)
+- name: Allow local FAS clients to reach the router
+  openwrt_uci:
+    key: "opennds.{{ opennds_section }}.users_to_router"
+    value:
+      - "allow tcp port {{ opennds_fas_port }}"
+    list: true
+  when: opennds_fas_mode == 'local'
+  notify: Restart opennds
+
+- name: Remove the local FAS allowlist for a remote FAS
+  openwrt_uci:
+    key: "opennds.{{ opennds_section }}.users_to_router"
+    state: absent
+  when: opennds_fas_mode != 'local'
+  notify: Restart opennds
+
+- name: Configure the remote FAS hostname
+  openwrt_uci:
+    key: "opennds.{{ opennds_section }}.fasremotefqdn"
+    value: "{{ opennds_fas_host }}"
+  when: opennds_fas_mode == 'remote'
+  notify: Restart opennds
+
+- name: Remove the remote FAS hostname for a local FAS
+  openwrt_uci:
+    key: "opennds.{{ opennds_section }}.fasremotefqdn"
+    state: absent
+  when: opennds_fas_mode != 'remote'
+  notify: Restart opennds
+
+- name: Remove the unused remote FAS IP override
+  openwrt_uci:
+    key: "opennds.{{ opennds_section }}.fasremoteip"
+    state: absent
+  notify: Restart opennds
+
+- name: Build the walled-garden allowlists
+  ansible.builtin.set_fact:
+    opennds_walled_fqdns: >-
+      {{ (([opennds_fas_host] if opennds_fas_mode == 'remote' else [])
+          + opennds_walled_garden_fqdn) | unique | list }}
+    opennds_walled_ports: >-
+      {{ (([443] if opennds_fas_mode == 'remote' else [])
+          + opennds_walled_garden_ports) | unique | list }}
+
+- name: Apply the walled-garden FQDN list
+  openwrt_uci:
+    key: "opennds.{{ opennds_section }}.walledgarden_fqdn_list"
+    value: "{{ opennds_walled_fqdns }}"
+    list: true
+  when: opennds_walled_fqdns | length > 0
+  notify: Restart opennds
+
+- name: Clear the walled-garden FQDN list
+  openwrt_uci:
+    key: "opennds.{{ opennds_section }}.walledgarden_fqdn_list"
+    state: absent
+  when: opennds_walled_fqdns | length == 0
+  notify: Restart opennds
+
+- name: Apply the walled-garden port list
+  openwrt_uci:
+    key: "opennds.{{ opennds_section }}.walledgarden_port_list"
+    value: "{{ opennds_walled_ports }}"
+    list: true
+  when: opennds_walled_ports | length > 0
+  notify: Restart opennds
+
+- name: Clear the walled-garden port list
+  openwrt_uci:
+    key: "opennds.{{ opennds_section }}.walledgarden_port_list"
+    state: absent
+  when: opennds_walled_ports | length == 0
+  notify: Restart opennds
+
+- name: Set the optional openNDS tuning knobs
+  openwrt_uci:
+    key: "opennds.{{ opennds_section }}.{{ item.key }}"
+    value: "{{ item.value }}"
+  loop:
+    - { key: sessiontimeout, value: "{{ opennds_session_timeout }}" }
+    - { key: uploadrate, value: "{{ opennds_uploadrate }}" }
+    - { key: downloadrate, value: "{{ opennds_downloadrate }}" }
+    - { key: uploadquota, value: "{{ opennds_uploadquota }}" }
+    - { key: downloadquota, value: "{{ opennds_downloadquota }}" }
+    - { key: fup_upload_throttle_rate, value: "{{ opennds_fup_upload_throttle_rate }}" }
+    - { key: fup_download_throttle_rate, value: "{{ opennds_fup_download_throttle_rate }}" }
+  loop_control:
+    label: "{{ item.key }}"
+  when: item.value | string | length > 0
+  notify: Restart opennds
+
+- name: Clear the unset optional openNDS tuning knobs
+  openwrt_uci:
+    key: "opennds.{{ opennds_section }}.{{ item.key }}"
+    state: absent
+  loop:
+    - { key: sessiontimeout, value: "{{ opennds_session_timeout }}" }
+    - { key: uploadrate, value: "{{ opennds_uploadrate }}" }
+    - { key: downloadrate, value: "{{ opennds_downloadrate }}" }
+    - { key: uploadquota, value: "{{ opennds_uploadquota }}" }
+    - { key: downloadquota, value: "{{ opennds_downloadquota }}" }
+    - { key: fup_upload_throttle_rate, value: "{{ opennds_fup_upload_throttle_rate }}" }
+    - { key: fup_download_throttle_rate, value: "{{ opennds_fup_download_throttle_rate }}" }
+  loop_control:
+    label: "{{ item.key }}"
+  when: item.value | string | length == 0
+  notify: Restart opennds
+
+- name: Enable lighttpd for a local FAS
+  community.general.openwrt_init:
+    name: lighttpd
+    enabled: true
+    state: started
+  failed_when: false
+  when:
+    - opennds_lighttpd_init.stat.exists
+    - opennds_fas_mode == 'local'
+
+- name: Enable openNDS
+  community.general.openwrt_init:
+    name: opennds
+    enabled: true
+    state: started
+  failed_when: false

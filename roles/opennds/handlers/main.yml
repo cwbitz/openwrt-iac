@@ -1,0 +1,12 @@
+---
+- name: Restart lighttpd
+  ansible.builtin.command:
+    argv: [/etc/init.d/lighttpd, restart]
+  changed_when: false
+  failed_when: false
+
+- name: Restart opennds
+  ansible.builtin.command:
+    argv: [/etc/init.d/opennds, restart]
+  changed_when: false
+  failed_when: false
