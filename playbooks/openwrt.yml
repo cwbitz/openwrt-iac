@@ -47,7 +47,7 @@
 
     - role: wireless
       tags: [wireless]
-      when: wireless_enabled | default(true) | bool
+      when: wireless_enabled | default(true) | bool and not (ansible_check_mode | default(false))
 
     - role: dhcp
       tags: [dhcp]
@@ -59,15 +59,15 @@
 
     - role: adguardhome
       tags: [adguardhome]
-      when: adguardhome_enabled | default(false) | bool
+      when: adguardhome_enabled | default(false) | bool and not (ansible_check_mode | default(false))
 
     - role: honk
       tags: [honk]
-      when: honk_enabled | default(false) | bool
+      when: honk_enabled | default(false) | bool and not (ansible_check_mode | default(false))
 
     - role: opennds
       tags: [opennds]
-      when: opennds_enabled | default(false) | bool
+      when: opennds_enabled | default(false) | bool and not (ansible_check_mode | default(false))
 
     - role: monitoring
       tags: [monitoring]
