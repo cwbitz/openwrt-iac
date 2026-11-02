@@ -1,0 +1,5 @@
+---
+- name: Reload wireless
+  ansible.builtin.command:
+    argv: [wifi, reload]
+  changed_when: false
