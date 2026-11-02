@@ -18,9 +18,14 @@ not a reason to skip.
 - [ ] `make host-init HOST=<device> HOST_IP=<addr>`: inventory entry, comment-free
       `host_vars`, encrypted vault; the `CHANGE_ME_HOST_IP` placeholder is refused
       until replaced.
-- [ ] `make dry-run` (check mode) touches nothing and keeps the session alive.
-- [ ] `make deploy` converges every enabled slice; a second run reports `changed=0`
-      outside the documented non-idempotent steps.
+- [ ] `make dry-run` (check mode) previews templates and modules without touching
+      the device; with the Python runtime absent, provision it first with `make python-install`.
+- [ ] `make deploy` installs the Python runtime on first use and converges every
+      enabled slice; a second run reports `changed=0` outside the documented
+      non-idempotent steps.
+- [ ] `/etc/openwrt-iac/python-packages` lists only the packages the bootstrap
+      added; `make python-remove` removes exactly those, leaves `/etc/config/*.orig`
+      intact, and the next `make deploy` reinstalls the runtime.
 - [ ] Disabling one slice (`packages_enabled`, `wireless_enabled`, …) converges
       that slice off without touching the rest, and re-enabling restores it.
 
@@ -42,7 +47,7 @@ not a reason to skip.
 ### System, services and security
 
 - [ ] Hostname, timezone, NTP and the package mirror are applied idempotently
-      (`apk`/`opkg` path).
+      (`apk` path).
 - [ ] Monitoring listens only on the declared interface and port; a probe from
       outside that interface fails.
 - [ ] With `honk_enabled`: the apk feed and `honk`/`luci-app-honk` install and a

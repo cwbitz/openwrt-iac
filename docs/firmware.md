@@ -9,7 +9,9 @@ The image must only:
 
 The management credential is user-provided (`vault_root_password` and/or the
 root SSH public-key path `root_ssh_pubkey_file` in
-`host_vars/<host>/main.yml`), not baked. Everything else — PPPoE, VLANs,
+`host_vars/<host>/main.yml`), not baked. The first Ansible run installs the
+Python runtime (`roles/bootstrap`) unless the image already bakes it; bake it only
+to avoid that first download. Everything else — PPPoE, VLANs,
 hostname/timezone, IPv6, firewall, wireless, DHCP/DNS, AdGuard Home, honk,
 openNDS and extra packages — is owned by the slice roles and exposed as
 variables.

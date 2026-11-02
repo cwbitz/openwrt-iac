@@ -19,9 +19,10 @@ format; read by mise, asdf and compatible managers).
   `~/.local/bin`. Keep these helpers internal (not in `make help`, not in the
   public `.PHONY`).
 - **CI**: `.github/workflows/ci.yml` installs the same `.tool-versions` with
-  `jdx/mise-action` and runs `sh -n`, the internal `make lint` and
-  `make verify-keychain-pin` against the vault-free `ci/` inventory, so local ==
-  CI tool versions. Never point CI at a real device or vault.
+  `jdx/mise-action` and runs `sh -n`, the Python helper syntax check, the
+  internal `make lint` and `make verify-keychain-pin` against the vault-free
+  `ci/` inventory, so local == CI tool versions. Never point CI at a real device
+  or vault.
 
 ## SSH agent & Keychain (Mandatory)
 

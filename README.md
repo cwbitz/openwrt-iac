@@ -4,8 +4,10 @@
 
 Infrastructure-as-Code for one or more OpenWrt devices (a main router, a bypass
 router and/or a pure AP) managed from a single inventory. Ansible converges each
-device to declarative config; stock OpenWrt ships no Python, so the roles talk to
-the device with `ansible.builtin.script` / `ansible.builtin.raw` only.
+device to declarative config. A bootstrap role installs a minimal Python runtime
+on the device; the slice roles then drive it with standard Ansible modules and
+the project's idempotent UCI module. Small runtime helpers remain on the device,
+but no slice is driven by a transferred shell script.
 
 One inventory, every OpenWrt device converged
 
@@ -39,8 +41,8 @@ Each concern is a slice with its own enable toggle and `--tags` value:
   apk feed and needs OpenWrt 25.12+ and Linux 6.12+.
 - **monitoring** — `prometheus-node-exporter-lua` (the collector the OpenWrt feed
   ships; a Go node_exporter is not packaged) with its single listen address pinned
-  to the LAN interface via UCI, for the central Prometheus. Supports both `apk`
-  (OpenWrt ≥ 25.x) and `opkg` (24.10 and older).
+  to the LAN interface via UCI, for the central Prometheus. The slice uses the
+  OpenWrt 25.x `apk` package manager.
 
 ## Requirements
 
@@ -53,10 +55,15 @@ Each concern is a slice with its own enable toggle and `--tags` value:
 
 - Each device reachable over **Ethernet** (the preflight refuses a Wi-Fi session),
   with at least two Ethernet ports and DSA (or plain-NIC) switching.
-- `make install` installs the rest: the pinned Ansible collections, `sshpass`
-  (root-password logins) and the pinned Keychain 3 agent (permissions fallback).
-  It fails loudly when a required dependency cannot be installed. `openssl`
-  (auto-generates vault secrets) comes from the OS package manager.
+- **OpenWrt 25.x with `apk`** and enough free overlay space for the Python
+  runtime (about 10 MiB). The `bootstrap` role installs `python3-light` plus the
+  codec, decimal, logging, email, urllib, openssl and multiprocessing modules on
+  first use and records what it added for rollback.
+- `make install` installs the rest on the control node: the pinned Ansible
+  collections, `sshpass` (root-password logins) and the pinned Keychain 3 agent
+  (permissions fallback). It fails loudly when a required dependency cannot be
+  installed. `openssl` (auto-generates vault secrets) comes from the OS package
+  manager.
 
 ## Quick start
 
@@ -154,7 +161,9 @@ Home, honk, openNDS and extra packages — is owned by the slice roles. See
 | --- | --- |
 | `make install` | Install the pinned toolchain, prerequisites and collections |
 | `make deploy` | Configure the device(s); `ANS_LIMIT=<host>`, `ANS_EXTRA=<vars>` |
-| `make dry-run` | `--check --diff` preview (coarse: `raw`/`script` tasks are skipped) |
+| `make dry-run` | `--check --diff` preview (templates and modules; bootstrap/Python service helpers are skipped) |
+| `make python-install` | Provision only the target Python runtime |
+| `make python-remove` | Remove only the Python packages the bootstrap role installed (rollback) |
 | `make vault-init` | Generate the vault password (idempotent) |
 | `make vault-edit` / `make vault-view` | Edit / view a per-host vault (`HOST=` or `VAULT_FILE=`) |
 | `make host-init` | Scaffold `host_vars/<HOST>` from `example/` and its inventory entry (`HOST_IP=`) |
@@ -162,8 +171,9 @@ Home, honk, openNDS and extra packages — is owned by the slice roles. See
 | `make print` | Print the resolved host vars (vault decrypted); `HOST=` if not single-host |
 
 Validation is the internal `make lint` (playbook syntax check + `ansible-lint`
-in the production profile + `yamllint`), the helper unit suite (`make test`) and
-`sh -n roles/*/files/*.sh`. CI
+in the production profile + `yamllint`), the helper unit suite (`make test`),
+`sh -n roles/*/files/*.sh` and `python3 -m py_compile library/*.py
+roles/*/files/*.py`. CI
 (`.github/workflows/ci.yml`) installs the same `.tool-versions` with
 `jdx/mise-action` and runs the same checks plus `make verify-keychain-pin`,
 against the vault-free `ci/` inventory, so local and CI share one toolchain and
@@ -183,7 +193,9 @@ never touch a real device.
 │   └── host_vars/example/                      # the per-device template (every knob)
 ├── playbooks/openwrt.yml                       # imports the probe, then the slice roles
 ├── playbooks/{connectivity_probe,ssh_agent_load}.yml
+├── playbooks/{python_bootstrap,python_remove}.yml  # runtime rollback pair
 ├── roles/
+│   ├── bootstrap/                              # Python runtime bootstrap + rollback marker
 │   ├── helpers/                                # shared vault/secret + control-node helpers
 │   ├── secrets/                                # per-host vault provisioning
 │   ├── network/                                # slice: preflight, VLAN bridge, WAN, IPv4/IPv6
@@ -199,8 +211,9 @@ never touch a real device.
 │       ├── defaults/main.yml                   # operator-knob fallbacks
 │       ├── vars/main.yml                       # secret bridge + role constants (where needed)
 │       ├── tasks/main.yml                      # the slice's tasks
-│       ├── templates/                          # rendered config (where needed)
-│       └── files/*.sh                          # target-side scripts (run via `script`)
+│       ├── templates/                          # rendered UCI config (where needed)
+│       └── files/*.py, *.sh                     # target-side Python + runtime shell helpers
+├── library/openwrt_uci.py                      # idempotent UCI option module
 └── scripts/                                    # ssh-agent runner + host scaffolding
 ```
 

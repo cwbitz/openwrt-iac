@@ -7,6 +7,7 @@ openwrt`:
 
 | Role | Tag | Toggle | Owns |
 | --- | --- | --- | --- |
+| `bootstrap` | `always` | — | installs the minimal Python runtime and records it for rollback |
 | `secrets` | `always` | — | provisions the per-host vault through `roles/helpers` |
 | `network` | `network` | `network_enabled` | link/switch preflight, VLAN bridge, WAN, IPv4/IPv6 |
 | `system` | `system` | `system_enabled` | hostname, timezone, NTP, dropbear, root key, LuCI theme |
@@ -37,10 +38,12 @@ follows the same layout:
   role-internal constants.
 - `tasks/main.yml` — the slice's tasks; extra task files are `import_tasks`-ed
   from it (`network` preflight).
-- `files/*.sh` — the target-side script, transferred and run via
-  `ansible.builtin.script`.
-- `templates/` and `handlers/` — only where the slice renders config or needs a
-  handler.
+- `files/*.py` — a target-side Python helper for logic that does not map to a
+  declarative module (network preflight, wireless radio/iface layout). The
+  remaining `*.sh` files are device-runtime helpers, not control-path scripts.
+- `templates/` and `handlers/` — rendered UCI config and service restarts.
+- `library/openwrt_uci.py` — the shared Python module for idempotent per-key UCI
+  changes.
 
 Adding a slice = create `roles/<name>/` with `defaults/main.yml` and
 `tasks/main.yml` (plus `files/`, `templates/`, `vars/` as needed), add its knobs
@@ -50,12 +53,15 @@ add one role entry (`role`, `tags`, `when: <name>_enabled`) to
 
 ## Convergence contract
 
-Each slice rebuilds its managed `uci` sections and commits only when the rendered
-config differs (the scripts compare `uci export` hashes), so re-runs are
-idempotent. An initial run is disruptive by design — it owns the device — and the
-original configs are backed up once to `/etc/config/<name>.orig`. The target has
-no Python (see the Target Constraint in `../AGENTS.md`), so every slice runs as a
-`script` or `raw` task.
+`roles/bootstrap` installs the Python runtime once and records the packages it
+added in `/etc/openwrt-iac/python-packages`; every later task uses a standard
+Ansible Python module or `openwrt_uci`. Whole owned configs (`network`, `dhcp`,
+`firewall`) are rendered as a single template, so a converged device reports no
+change. Per-key changes (`system`, `packages`, `monitoring`, `opennds`, `sqm`)
+compare the current UCI value before writing and commit only on a difference. An
+initial run is disruptive by design — it owns the device — and the original
+configs are backed up once to `/etc/config/<name>.orig`.
 
-`--check` only previews tasks that support check mode; `raw`/`script` tasks are
-skipped, so `make dry-run` is coarse.
+`make dry-run` previews templates and the Python modules; the bootstrap `raw`
+task and the state-changing Python helpers (`wireless`, `honk`, `opennds`,
+`adguardhome`) are skipped, so the Python runtime must already be installed.
