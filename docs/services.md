@@ -57,9 +57,9 @@ served by honk itself; no separate Doona package or service exists.
 
 ### Operator-owned configuration
 
-While the deployment uses the kenzok package (until the official apk ships
+While the deployment uses the kenzok8 package (until the official apk ships
 `dns.bind`), the temporary adaptations and the switch checklist live in
-[honk-kenzok-memo.md](honk-kenzok-memo.md); delete that memo after the switch.
+[honk-kenzok8-memo.md](honk-kenzok8-memo.md); delete that memo after the switch.
 
 The slice never renders `/etc/honk/config.dae`: the file belongs to the
 operator, because installations differ and because the Doona UI edits it in
