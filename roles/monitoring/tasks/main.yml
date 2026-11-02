@@ -1,13 +1,77 @@
 ---
-- name: Install and pin prometheus-node-exporter-lua
-  ansible.builtin.script: monitoring.sh
-  environment:
-    OWRT_MONITORING_COLLECTORS: "{{ monitoring_collectors | join(' ') }}"
-    OWRT_MONITORING_INTERFACE: "{{ monitoring_listen_interface }}"
-    OWRT_MONITORING_PORT: "{{ monitoring_listen_port | string }}"
-    OWRT_MONITORING_SYSLOG_TARGET: "{{ monitoring_syslog_target }}"
-    OWRT_MONITORING_SYSLOG_PORT: "{{ monitoring_syslog_port | string }}"
-    OWRT_MONITORING_SYSLOG_PROTO: "{{ monitoring_syslog_proto }}"
-  register: openwrt_monitoring
-  changed_when: "'__CHANGED__' in openwrt_monitoring.stdout"
-  # noqa: command-instead-of-shell (script module is required; no target Python)
+- name: Install the node exporter and its configured collectors
+  community.general.apk:
+    name: >-
+      {{ ['prometheus-node-exporter-lua']
+         + (monitoring_collectors | map('regex_replace', '^', 'prometheus-node-exporter-lua-') | list) }}
+    state: present
+
+- name: Configure the node exporter listener
+  openwrt_uci:
+    key: "{{ item.key }}"
+    value: "{{ item.value }}"
+  loop:
+    - { key: "prometheus-node-exporter-lua.main", value: "prometheus-node-exporter-lua" }
+    - { key: "prometheus-node-exporter-lua.main.listen_interface", value: "{{ monitoring_listen_interface }}" }
+    - { key: "prometheus-node-exporter-lua.main.listen_port", value: "{{ monitoring_listen_port }}" }
+  loop_control:
+    label: "{{ item.key }}"
+  notify: Restart node exporter
+
+- name: Enable the node exporter
+  community.general.openwrt_init:
+    name: prometheus-node-exporter-lua
+    enabled: true
+    state: started
+  failed_when: false
+
+- name: Forward syslog to the central collector
+  openwrt_uci:
+    key: "{{ item.key }}"
+    value: "{{ item.value }}"
+  loop:
+    - { key: "system.@system[0].log_remote", value: "1" }
+    - { key: "system.@system[0].log_ip", value: "{{ monitoring_syslog_target }}" }
+    - { key: "system.@system[0].log_port", value: "{{ monitoring_syslog_port }}" }
+    - { key: "system.@system[0].log_proto", value: "{{ monitoring_syslog_proto }}" }
+  loop_control:
+    label: "{{ item.key }}"
+  when:
+    - not (ansible_check_mode | default(false))
+    - monitoring_syslog_target | length > 0
+  notify: Restart log
+
+- name: Read back the syslog target
+  ansible.builtin.command:
+    argv: [uci, -q, get, "system.@system[0].log_ip"]
+  register: monitoring_log_ip
+  changed_when: false
+  when:
+    - not (ansible_check_mode | default(false))
+    - monitoring_syslog_target | length > 0
+
+- name: Fail when logd did not accept the syslog target
+  ansible.builtin.assert:
+    that:
+      - monitoring_log_ip.stdout == monitoring_syslog_target
+    fail_msg: "logd did not accept log_ip={{ monitoring_syslog_target }}."
+  when:
+    - not (ansible_check_mode | default(false))
+    - monitoring_syslog_target | length > 0
+
+- name: Wait for the node exporter to listen
+  ansible.builtin.command:
+    argv: [netstat, -lnt]
+  register: monitoring_listen
+  until: "(':' ~ monitoring_listen_port ~ ' ') in monitoring_listen.stdout"
+  retries: 15
+  delay: 1
+  changed_when: false
+  when: not (ansible_check_mode | default(false))
+
+- name: Warn when the exporter listens on loopback only
+  ansible.builtin.debug:
+    msg: "WARNING: listen_interface=loopback serves 127.0.0.1 only; the central Prometheus cannot scrape it."
+  when:
+    - not (ansible_check_mode | default(false))
+    - monitoring_listen_interface == "loopback"
