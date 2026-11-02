@@ -15,8 +15,8 @@ openwrt`:
 | `wireless` | `wireless` | `wireless_enabled` | radios, regulatory domain, SSIDs, roaming |
 | `dhcp` | `dhcp` | `dhcp_enabled` | per-zone dnsmasq instances |
 | `firewall` | `firewall` | `firewall_enabled` | zones, forwarding, per-zone rules |
-| `adguardhome` | `adguardhome` | `adguardhome_enabled` | seeds the per-host `AdGuardHome.yaml` once |
-| `honk` | `honk` | `honk_enabled` | honk install + geo data; seeds the per-host config.dae once |
+| `adguardhome` | `adguardhome` | `adguardhome_enabled` | seeds the per-host `.config/AdGuardHome.yaml` once |
+| `honk` | `honk` | `honk_enabled` | honk install + geo data; seeds the per-host `.config/config.dae` once |
 | `opennds` | `opennds` | `opennds_enabled` | captive portal, local/remote FAS |
 | `monitoring` | `monitoring` | `monitoring_enabled` | prometheus-node-exporter-lua |
 

@@ -22,8 +22,8 @@ degrades with an explicit warning instead of hard-failing.
 ## AdGuard Home (`adguardhome_enabled`)
 
 Installs AdGuard Home and **seeds** `/etc/adguardhome/adguardhome.yaml` from
-`inventory/host_vars/<host>/AdGuardHome.yaml` once (template:
-`inventory/host_vars/example/AdGuardHome.yaml`). A file the device already has
+`inventory/host_vars/<host>/.config/AdGuardHome.yaml` once (template:
+`inventory/host_vars/example/.config/AdGuardHome.yaml`). A file the device already has
 is never overwritten, so the UI owns it afterwards: upstreams, private PTR
 resolver, filters, rewrites and the admin account all live in that file. The
 seeded YAML's `schema_version` MUST be >= the schema the installed AGH ships, or
@@ -64,8 +64,8 @@ While the deployment uses the kenzok package (until the official apk ships
 The slice never renders `/etc/honk/config.dae`: the file belongs to the
 operator, because installations differ and because the Doona UI edits it in
 place (`native_api.config_write`). Put the complete per-host configuration in
-`inventory/host_vars/<host>/config.dae` (template:
-`inventory/host_vars/example/config.dae`, placeholders for the Doona listener
+`inventory/host_vars/<host>/.config/config.dae` (template:
+`inventory/host_vars/example/.config/config.dae`, placeholders for the Doona listener
 and the subscription URL; the Doona admin account is created on the first UI
 visit and stored under `global.data_dir`); the role **seeds** it into
 `/etc/honk/config.dae` only when the device has no configuration yet, or still

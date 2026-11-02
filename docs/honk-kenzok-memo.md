@@ -38,4 +38,4 @@ newer)**. At that point: switch the package, apply the adjustments below, and
 
 `dns.bind`, `password_auth`, group policies, DNS routing (including
 `geosite:cbs`), the subscription `ua` choices, `nfqueue_enable` and the per-host
-`inventory/host_vars/<host>/config.dae` are package-independent and stay as-is.
+`inventory/host_vars/<host>/.config/config.dae` are package-independent and stay as-is.
