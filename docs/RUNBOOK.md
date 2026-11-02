@@ -52,7 +52,7 @@ not a reason to skip.
       outside that interface fails.
 - [ ] With `honk_enabled`: the apk feed and `honk`/`luci-app-honk` install and a
       second run reports `changed=0`.
-- [ ] A per-host `inventory/host_vars/<host>/.config/config.dae` is seeded on a device
+- [ ] A per-host `inventory/host_vars/<host>/.config/honk/config.dae` is seeded on a device
       without one (or one that still carries the package default); a re-run
       after a Doona edit leaves the device file untouched.
 - [ ] A domain routed to a proxy group resolves through that group's DoH
