@@ -101,8 +101,9 @@ Consequences to respect when editing:
   `inventory/host_vars/example/main.yml`; every device keeps the FULL set, so a
   host file is self-describing). Each slice role's `defaults/main.yml` mirrors
   its own knobs as fallbacks so the role still runs when a knob is absent.
-- User-owned application configs live under `inventory/host_vars/<host>/.config/`
-  (e.g. `AdGuardHome.yaml`, `config.dae`; template
+- User-owned application configs live under
+  `inventory/host_vars/<host>/.config/<application>/` (e.g.
+  `.config/adguardhome/AdGuardHome.yaml`, `.config/honk/config.dae`; template
   `inventory/host_vars/example/.config/`). The hidden `.config/` directory keeps
   Ansible's host_vars loader from reading them as inventory variables and is
   excluded from YAML linting. Ansible-facing files (`main.yml`, `vault.yml`) stay
