@@ -339,6 +339,8 @@ lint: vault-init validate-knobs
 	python3 scripts/check_host_keys.py
 	python3 scripts/check_repo_privacy.py
 	python3 scripts/check_script_modes.py
+	@tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
+	PYTHONPYCACHEPREFIX="$$tmp" python3 -m py_compile library/*.py roles/*/files/*.py
 	gitleaks dir . --config .gitleaks.toml --no-banner --redact
 
 .PHONY: hostkey-init
