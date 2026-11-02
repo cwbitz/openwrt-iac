@@ -1,17 +1,32 @@
 ---
+- name: "Preflight: ensure the target-side helper directory exists"
+  ansible.builtin.file:
+    path: /usr/lib/openwrt-iac
+    state: directory
+    mode: "0755"
+
+- name: "Preflight: install the topology probe"
+  ansible.builtin.copy:
+    src: preflight.py
+    dest: /usr/lib/openwrt-iac/preflight.py
+    owner: root
+    group: root
+    mode: "0755"
+
 - name: "Preflight: detect link type, switch mode and port topology"
-  ansible.builtin.script: preflight.sh
+  ansible.builtin.command:
+    argv: [python3, /usr/lib/openwrt-iac/preflight.py]
   environment:
     OWRT_MODE: "{{ network_mode }}"
     OWRT_WAN_DEVICE: "{{ network_wan_device }}"
     OWRT_LAN_PORTS: "{{ network_lan_ports }}"
   register: openwrt_preflight_raw
   changed_when: false
-  # noqa: command-instead-of-shell (script module is required; no target Python)
+  check_mode: false
 
 - name: "Preflight: parse the detected topology"
   ansible.builtin.set_fact:
-    openwrt_preflight: "{{ dict(openwrt_preflight_raw.stdout_lines | map('split', '=', 1) | list) }}"
+    openwrt_preflight: "{{ openwrt_preflight_raw.stdout | from_json }}"
 
 - name: "Preflight: report the detected topology"
   ansible.builtin.debug:
