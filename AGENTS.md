@@ -35,8 +35,9 @@ version and `CHANGELOG.md` from them. Config lives in `release-please-config.jso
 1. Make the change — match the surrounding style and keep it minimal.
 2. Validate: the internal `make lint` (playbook syntax check + `ansible-lint` +
    `yamllint` + `scripts/audit_example_knobs.py` + `scripts/check_host_keys.py` +
-   `scripts/check_repo_privacy.py` + the `gitleaks` tree scan)
-   and `sh -n roles/*/files/*.sh`; `make test` runs the helper suite
+   `scripts/check_repo_privacy.py` + `scripts/check_script_modes.py` +
+   `python3 -m py_compile library/*.py roles/*/files/*.py` + the `gitleaks` tree
+   scan) and `sh -n roles/*/files/*.sh`; `make test` runs the helper suite
    (`tests/`). The audit keeps
    `host_vars/example/main.yml` a complete mirror of every knob; the host-key
    check rejects disabled SSH host-key verification; the privacy check rejects
@@ -64,25 +65,35 @@ Out of scope (managed elsewhere): the Proxmox hypervisor and its VMs
 (`proxmox-iac`), container stacks, and any non-OpenWrt device. Do NOT add
 non-OpenWrt roles/playbooks here.
 
-## Target Constraint: No Python on OpenWrt (Mandatory)
+## Target Runtime: Python on OpenWrt (Mandatory)
 
-Stock OpenWrt images do **not** ship Python, so modules that execute on the
-target (`copy`, `template`, `file`, `lineinfile`, `service`, `command`, `shell`,
-...) are unavailable. The role therefore connects with `become: false`
-(`remote_user = root`) and performs all target-side work with
-**`ansible.builtin.script`** (a local script transferred to the device and run by
-`sh`) and **`ansible.builtin.raw`** (for the small file-deploy helpers).
+The project provisions a Python runtime on every managed device before any
+target-side module runs. `roles/bootstrap` installs the minimal set with
+`ansible.builtin.raw` (the only task that must run before Python exists),
+records exactly the packages it added in `/etc/openwrt-iac/python-packages`,
+and verifies the interpreter with `ping`.
+
+Runtime packages (role `vars`, never operator knobs): `python3-light`,
+`python3-codecs`, `python3-decimal`, `python3-logging`, `python3-email`,
+`python3-urllib`, `python3-openssl`, `python3-multiprocessing`.
 
 Consequences to respect when editing:
 
-- Pass slice values through the task-level `environment:` keyword (supported by
-  `script`; **not** supported by `raw`).
-- Pass secrets only as environment variables on `script` tasks, with
-  `no_log: true`. Never interpolate a secret into a `raw` command string or into
-  a task `name`.
-- Give every `raw`/`script` task an explicit `changed_when` (the scripts print
-  `__CHANGED__` / `__OK__` markers; `.ansible-lint` treats
-  `command-instead-of-shell` as a false positive here).
+- Every other target-side operation uses a standard Ansible Python module
+  (`copy`, `template`, `file`, `lineinfile`, `command`, `authorized_key`,
+  `community.general.apk`, ...) or the project module `openwrt_uci`
+  (`library/openwrt_uci.py`).
+- Complex owned configs (`network`, `dhcp`, `firewall`) are rendered whole with
+  `template`; per-key changes use `openwrt_uci`, which compares the current
+  value and commits only when it differs.
+- `raw` is reserved for bootstrap, the `python-remove` rollback, and the
+  dropbear restart handler (which must survive the SSH session). Do not
+  reintroduce `ansible.builtin.script` tasks.
+- Pass secrets as module arguments or task-level `environment:` values with
+  `no_log: true`. Never interpolate a secret into a `raw` command string or a
+  task `name`.
+- Rollback: `make python-remove` removes only the packages recorded in the
+  marker; the per-slice `/etc/config/<name>.orig` backups remain untouched.
 
 ## Secrets & Local Files (Mandatory)
 
@@ -196,9 +207,17 @@ connecting. Do not edit the inventory automatically.
   scan (CI repeats it over the full history); run by CI; hidden from `make help`.
   `make test` runs the helper unit suite (`tests/`, pytest); CI runs it as its own
   step.
-- `sh -n roles/*/files/*.sh` — shell syntax check.
-- `make dry-run` — `--check --diff` preview (coarse: `raw`/`script` tasks are
-  skipped, since OpenWrt has no Python).
+- `sh -n roles/*/files/*.sh` — shell syntax check for the remaining device-side
+  runtime helpers (`wifi-autotune`, `nfqueue-guard`, `php-cgi`).
+- `python3 -m py_compile library/*.py roles/*/files/*.py` — target-side Python
+  helper syntax check.
+- `make dry-run` — `--check --diff` preview. Templates, `openwrt_uci` and the
+  standard modules preview normally; bootstrap (raw) and the state-changing
+  Python helpers (`wireless`, `honk`, `opennds`, `adguardhome`) are skipped, so
+  the first Python runtime must already be installed.
+- `make python-install` — provision only the target Python runtime.
+- `make python-remove` — rollback: remove only the Python packages recorded by
+  the bootstrap role (`ANS_LIMIT=<host>` targets one).
 - `make deploy` — configure the device(s); `ANS_LIMIT=<host>` targets one. It is
   self-contained: the shared `scripts/run-with-ssh-agent.sh` prepares the
   Keychain agent (probe-gated by `agent-needed`) and the per-host private keys
