@@ -27,6 +27,9 @@
   gather_facts: false
   become: false
   roles:
+    - role: bootstrap
+      tags: [always]
+
     - role: secrets
       tags: [always]
 

@@ -1,0 +1,26 @@
+---
+- name: "Remove the Python runtime installed by this project (rollback)"
+  hosts: openwrt
+  gather_facts: false
+  become: false
+  vars_files:
+    - ../roles/bootstrap/vars/main.yml
+  tasks:
+    - name: "Remove only the packages recorded by the bootstrap role"
+      ansible.builtin.raw: |
+        set -u
+        marker="{{ python_marker_file }}"
+        if [ ! -f "$marker" ]; then
+          echo "__OK__"
+          exit 0
+        fi
+        packages="$(tr '\n' ' ' < "$marker")"
+        if [ -n "$packages" ]; then
+          apk del $packages
+        fi
+        rm -f "$marker"
+        rmdir "$(dirname "$marker")" 2>/dev/null || true
+        echo "__CHANGED__"
+      register: python_remove
+      changed_when: "'__CHANGED__' in python_remove.stdout"
+      # noqa: command-instead-of-shell (raw is required after Python is removed)
