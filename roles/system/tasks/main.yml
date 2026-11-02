@@ -12,26 +12,124 @@
     quiet: true
   when: not (system_password_auth | bool)
 
-- name: Configure the system (hostname, timezone, NTP, dropbear, root key, LuCI theme)
-  ansible.builtin.script: system.sh
-  environment:
-    OWRT_HOSTNAME: "{{ hostname }}"
-    OWRT_LAN_IP: "{{ network_vlans.lan.ipv4 | default('') }}"
-    OWRT_TIMEZONE: "{{ timezone }}"
-    OWRT_TIMEZONE_CODE: "{{ timezone_code }}"
-    OWRT_NTP_SERVERS: "{{ ntp_servers | join(' ') }}"
-    OWRT_LUCI_MEDIAURLBASE: "{{ luci_mediaurlbase | default('/luci-static/bootstrap-dark') }}"
-    OWRT_MANAGE_DROPBEAR: "{{ system_manage_dropbear | bool | lower }}"
-    OWRT_PASSWORD_AUTH: "{{ system_password_auth | bool | lower }}"
-    OWRT_ROOT_SSH_PUBKEY: >-
-      {{ (lookup('file', root_ssh_pubkey_file) | trim)
-         if (root_ssh_pubkey_file | length > 0) else '' }}
-  register: openwrt_system
-  changed_when: "'__CHANGED__' in openwrt_system.stdout"
-  # noqa: command-instead-of-shell (script module is required; no target Python)
+- name: Check the system config file
+  ansible.builtin.stat:
+    path: /etc/config/system
+  register: system_file
 
-- name: Queue the dropbear restart when its config changed
-  ansible.builtin.raw: "true"
-  changed_when: "'DROPBEAR_CHANGED=1' in openwrt_system.stdout"
-  notify: Restart dropbear
+- name: Create the system config file when the image does not ship one
+  ansible.builtin.copy:
+    content: ""
+    dest: /etc/config/system
+    force: false
+    owner: root
+    group: root
+    mode: "0600"
+  when: not system_file.stat.exists
+
+- name: Check whether the system UCI section exists
+  ansible.builtin.command:
+    argv: [uci, -q, get, "system.@system[0]"]
+  register: system_section
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Create the system UCI section when the image does not ship one
+  ansible.builtin.command:
+    argv: [uci, add, system, system]
+  when: system_section.rc != 0
+  changed_when: true
+
+- name: Configure the system identity and timezone
+  openwrt_uci:
+    key: "{{ item.key }}"
+    value: "{{ item.value }}"
+  loop:
+    - { key: "system.@system[0].hostname", value: "{{ hostname }}" }
+    - { key: "system.@system[0].zonename", value: "{{ timezone }}" }
+    - { key: "system.@system[0].timezone", value: "{{ timezone_code }}" }
+  loop_control:
+    label: "{{ item.key }}"
+  notify: Restart system
+
+- name: Check the LuCI config file
+  ansible.builtin.stat:
+    path: /etc/config/luci
+  register: system_luci_file
+
+- name: Create the LuCI config file when the image does not ship one
+  ansible.builtin.copy:
+    content: ""
+    dest: /etc/config/luci
+    force: false
+    owner: root
+    group: root
+    mode: "0600"
+  when: not system_luci_file.stat.exists
+
+- name: Configure the LuCI theme
+  openwrt_uci:
+    key: "{{ item.key }}"
+    value: "{{ item.value }}"
+  loop:
+    - { key: "luci.main", value: "core" }
+    - { key: "luci.main.mediaurlbase", value: "{{ luci_mediaurlbase | default('/luci-static/bootstrap-dark') }}" }
+  loop_control:
+    label: "{{ item.key }}"
+  notify: Restart system
+
+- name: Configure dropbear
+  ansible.builtin.template:
+    src: dropbear.j2
+    dest: /etc/config/dropbear
+    owner: root
+    group: root
+    mode: "0600"
   when: system_manage_dropbear | bool
+  notify: Restart dropbear
+
+- name: Install the root SSH public key
+  ansible.posix.authorized_key:
+    user: root
+    key: "{{ lookup('file', root_ssh_pubkey_file) | trim }}"
+    path: /etc/dropbear/authorized_keys
+    manage_dir: true
+  when: root_ssh_pubkey_file | length > 0
+
+- name: Keep the managed hostname in /etc/hosts
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    regexp: '\t# openwrt-iac$'
+    line: "{{ network_vlans.lan.ipv4 | default('') }}\t{{ hostname }}\t# openwrt-iac"
+    insertafter: EOF
+    create: true
+    mode: "0644"
+  when: network_vlans.lan.ipv4 | default('') | length > 0
+
+- name: Stop sysntpd before stepping the clock
+  ansible.builtin.command:
+    argv: [/etc/init.d/sysntpd, stop]
+  changed_when: false
+  failed_when: false
+
+- name: Step the clock from each configured NTP server
+  ansible.builtin.command:
+    argv: [ntpd, -q, -n, -N, -p, "{{ item }}"]
+  loop: "{{ ntp_servers }}"
+  register: system_ntp_step
+  changed_when: false
+  failed_when: false
+
+- name: Warn when every NTP server was unreachable
+  ansible.builtin.debug:
+    msg: "WARNING: NTP step failed on all servers; sysntpd will keep syncing."
+  when:
+    - not (ansible_check_mode | default(false))
+    - system_ntp_step.results | selectattr('rc', 'equalto', 0) | list | length == 0
+
+- name: Start sysntpd again
+  ansible.builtin.command:
+    argv: [/etc/init.d/sysntpd, start]
+  changed_when: false
+  failed_when: false

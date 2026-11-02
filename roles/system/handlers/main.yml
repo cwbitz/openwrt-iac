@@ -1,4 +1,10 @@
 ---
+- name: Restart system
+  ansible.builtin.command:
+    argv: [/etc/init.d/system, restart]
+  changed_when: false
+  failed_when: false
+
 - name: Restart dropbear
   ansible.builtin.raw: >-
     nohup sh -c 'sleep 3; /etc/init.d/dropbear stop >/dev/null 2>&1;

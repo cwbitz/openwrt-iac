@@ -1,0 +1,5 @@
+config dropbear 'main'
+	option Port '22'
+	option Interface 'lan'
+	option PasswordAuth '{{ 'on' if system_password_auth | bool else 'off' }}'
+	option RootPasswordAuth '{{ 'on' if system_password_auth | bool else 'off' }}'
