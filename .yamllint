@@ -26,4 +26,5 @@ ignore:
   - ".cache/"
   - "inventory/**/vault.yml"
   - "inventory/**/vault.yml.example"
+  - "inventory/**/.config/"
   - ".github/"

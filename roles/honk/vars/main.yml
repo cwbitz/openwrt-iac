@@ -1,2 +1,2 @@
 ---
-honk_config_source: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/config.dae"
+honk_config_source: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/config.dae"

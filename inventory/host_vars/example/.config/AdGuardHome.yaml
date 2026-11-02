@@ -1,6 +1,6 @@
 # Minimal AdGuard Home configuration (operator-owned reference).
 #
-# Copy to inventory/host_vars/<host>/AdGuardHome.yaml and adapt:
+# Copy to inventory/host_vars/<host>/.config/AdGuardHome.yaml and adapt:
 #   - AGH owns :53 for the LAN
 #   - <domain_suffix> and private PTR lookups go to dnsmasq on 127.0.0.1:54
 #   - everything else goes to honk's loopback resolver (dns.bind 127.0.0.1:5353)

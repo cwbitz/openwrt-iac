@@ -1,6 +1,6 @@
 # Per-host honk configuration (operator-owned; seeded once, never overwritten).
 #
-# Copy this file to inventory/host_vars/<host>/config.dae and replace every
+# Copy this file to inventory/host_vars/<host>/.config/config.dae and replace every
 # <PLACEHOLDER>. The honk role seeds it into /etc/honk/config.dae when the
 # device has no configuration, or still carries the package's own default; after
 # that the file belongs to the device (the Doona UI may edit it) and a re-run

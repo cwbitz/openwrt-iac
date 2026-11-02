@@ -1,2 +1,2 @@
 ---
-adguardhome_config_source: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/AdGuardHome.yaml"
+adguardhome_config_source: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/AdGuardHome.yaml"
