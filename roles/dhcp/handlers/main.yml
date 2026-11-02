@@ -1,0 +1,10 @@
+---
+- name: Restart odhcpd
+  ansible.builtin.command:
+    argv: [/etc/init.d/odhcpd, restart]
+  changed_when: false
+
+- name: Restart dnsmasq
+  ansible.builtin.command:
+    argv: [/etc/init.d/dnsmasq, restart]
+  changed_when: false
