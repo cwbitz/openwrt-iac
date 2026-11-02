@@ -35,10 +35,12 @@ Each concern is a slice with its own enable toggle and `--tags` value:
   explicit WAN/KID/GUEST/PROD/DEV/IOT rules (permissive LAN-only in AP mode).
 - **adguardhome / honk / opennds** — opt-in services. `adguardhome` and `honk`
   install their package and seed a per-host configuration once —
-  `inventory/host_vars/<host>/AdGuardHome.yaml` and `.../config.dae` — leaving
-  the device file to the operator afterwards; `opennds` injects/commits its
-  config. `honk` (with the embedded Doona UI) comes from the signed daeuniverse
-  apk feed and needs OpenWrt 25.12+ and Linux 6.12+.
+  `inventory/host_vars/<host>/.config/AdGuardHome.yaml` and
+  `.../.config/config.dae` — leaving the device file to the operator afterwards;
+  the hidden `.config/` directory keeps Ansible from loading these application
+  files as inventory variables; `opennds` injects/commits its config. `honk`
+  (with the embedded Doona UI) comes from the signed daeuniverse apk feed and
+  needs OpenWrt 25.12+ and Linux 6.12+.
 - **monitoring** — `prometheus-node-exporter-lua` (the collector the OpenWrt feed
   ships; a Go node_exporter is not packaged) with its single listen address pinned
   to the LAN interface via UCI, for the central Prometheus. The slice uses the
@@ -116,6 +118,8 @@ copy them into the AP's own vault before the first run (auto-generated keys are
 per-host).
 
 ## Secrets
+
+Per-host application files live under `host_vars/<host>/.config/`; move any older top-level `AdGuardHome.yaml` / `config.dae` into that directory before deploying.
 
 Every device keeps its secrets in its own encrypted vault
 (`host_vars/<host>/vault.yml`); there is no shared group vault. Keys are
