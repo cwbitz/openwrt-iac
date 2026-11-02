@@ -16,7 +16,7 @@ config. Never list such a package in `openwrt_extra_packages`.
 
 Which `dnsmasq`/`wpad` variant the image ships is the operator's ImageBuilder/ASU
 choice and is NOT preset here. The role probes capabilities where it uses them
-(e.g. `wireless.sh` checks for `wpad-mbedtls` before enabling 802.11k/v) and
+(e.g. `wireless.py` checks for `wpad-mbedtls` before enabling 802.11k/v) and
 degrades with an explicit warning instead of hard-failing.
 
 ## AdGuard Home (`adguardhome_enabled`)
@@ -165,11 +165,19 @@ router that carries the management path.
 ## openNDS (`opennds_enabled`)
 
 A guest captive portal on `opennds_interface` (must be an enabled VLAN): the
-`packages` slice installs `opennds` (plus `lighttpd` + `php8-cgi` for a local
+`packages` slice installs `opennds` (plus `lighttpd` with `lighttpd-mod-cgi`,
+`-access`, `-accesslog`, `php8-cgi` + `php8-cli` for a local
 FAS), and the `opennds` slice rebuilds the UCI options, deploys the local FAS
 assets and restarts only when the rendered config changed. `opennds_fas_mode` is
 `local` (a PHP FAS on the router, `fas_secure 2`) or `remote` (an external HTTPS
 FAS, `fas_secure 3`; also set `opennds_fas_host`, `opennds_fas_port: 443`).
 `vault_opennds_faskey` is auto-generated when the slice is enabled, and the
 firewall/dhcp slices skip a captive-portal zone's blanket allows (see
-[firewall.md](firewall.md)).
+[firewall.md](firewall.md)). openNDS hooks the kernel device behind
+`opennds_interface` (resolved through UCI, e.g. `lan` -> `br-lan`), and a local
+FAS also needs its port allowed for unauthenticated clients, so the slice adds
+`allow tcp port <opennds_fas_port>` to `users_to_router`. A port-based
+`opennds_walled_garden_ports` entry works with the stock resolver; an
+FQDN-based `opennds_walled_garden_fqdn` needs a dnsmasq built with
+`nftset`/`ipset` (the `dnsmasq-full` package), so the slice refuses to run when
+that list is set and the resolver cannot feed the set.

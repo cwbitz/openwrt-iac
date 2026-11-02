@@ -138,7 +138,12 @@ opennds_fas_secure_enabled: 2
 opennds_fas_host: ""
 opennds_fas_port: 2080
 opennds_fas_path: /fas-aes.php
+# Pre-login allowlist; empty = nothing reachable before authentication.
+# Common FQDN entries are an identity provider or a payment page, e.g.
+# ["accounts.google.com", "js.stripe.com"] (needs dnsmasq-full).
 opennds_walled_garden_fqdn: []
+# Port entries admit every host on that port; 443 pre-auth opens all HTTPS.
+# A remote FAS already admits its own host and 443 by itself.
 opennds_walled_garden_ports: []
 # Empty = unlimited / openNDS default.
 opennds_session_timeout: ""

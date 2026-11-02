@@ -23,6 +23,9 @@
     packages_install: >-
       {{ (['adguardhome', 'luci-app-adguardhome'] if adguardhome_enabled | bool else [])
          + (['opennds', 'coreutils-sha256sum'] if opennds_enabled | bool else [])
+         + (['lighttpd', 'lighttpd-mod-cgi', 'lighttpd-mod-access',
+             'lighttpd-mod-accesslog', 'php8-cgi', 'php8-cli', 'php8-mod-openssl']
+            if (opennds_enabled | bool and opennds_fas_mode == 'local') else [])
          + (['luci-app-attendedsysupgrade'] if install_attendedsysupgrade | bool else [])
          + openwrt_extra_packages }}
 
