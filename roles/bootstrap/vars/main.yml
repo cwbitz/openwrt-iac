@@ -1,0 +1,13 @@
+---
+python_packages:
+  - python3-light
+  - python3-codecs
+  - python3-decimal
+  - python3-logging
+  - python3-email
+  - python3-urllib
+  - python3-openssl
+  - python3-multiprocessing
+
+python_marker_dir: /etc/openwrt-iac
+python_marker_file: "{{ python_marker_dir }}/python-packages"

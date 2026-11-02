@@ -1,0 +1,40 @@
+---
+- name: Assert the device uses the apk package manager
+  ansible.builtin.raw: |
+    if ! command -v apk >/dev/null 2>&1; then
+      echo "ERROR: apk not found; this project targets OpenWrt 25.x (apk)." >&2
+      exit 1
+    fi
+    echo "__OK__"
+  changed_when: false
+  # noqa: command-instead-of-shell (raw is required before Python exists)
+
+- name: Install the Python runtime the target-side modules require
+  ansible.builtin.raw: |
+    set -eu
+    marker_dir="{{ python_marker_dir }}"
+    marker="{{ python_marker_file }}"
+    missing=""
+    for pkg in {{ python_packages | join(' ') }}; do
+      if ! apk info -e "$pkg" >/dev/null 2>&1; then
+        missing="$missing $pkg"
+      fi
+    done
+    if [ -z "$missing" ]; then
+      echo "__OK__"
+      exit 0
+    fi
+    apk update >/dev/null
+    apk add $missing >/dev/null
+    mkdir -p "$marker_dir"
+    touch "$marker"
+    for pkg in $missing; do
+      grep -qxF "$pkg" "$marker" 2>/dev/null || printf '%s\n' "$pkg" >> "$marker"
+    done
+    echo "__CHANGED__"
+  register: openwrt_python_bootstrap
+  changed_when: "'__CHANGED__' in openwrt_python_bootstrap.stdout"
+  # noqa: command-instead-of-shell (raw is required before Python exists)
+
+- name: Verify the target Python interpreter
+  ansible.builtin.ping:

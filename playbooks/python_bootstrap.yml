@@ -1,0 +1,7 @@
+---
+- name: "Provision the Python runtime used by the target-side modules"
+  hosts: openwrt
+  gather_facts: false
+  become: false
+  roles:
+    - bootstrap
