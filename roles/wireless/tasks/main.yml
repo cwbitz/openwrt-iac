@@ -1,6 +1,21 @@
 ---
+- name: Install the wireless helper
+  ansible.builtin.file:
+    path: /usr/lib/openwrt-iac
+    state: directory
+    mode: "0755"
+
+- name: Copy the wireless helper
+  ansible.builtin.copy:
+    src: wireless.py
+    dest: /usr/lib/openwrt-iac/wireless.py
+    owner: root
+    group: root
+    mode: "0755"
+
 - name: Configure wireless (radios, SSIDs, roaming)
-  ansible.builtin.script: wireless.sh
+  ansible.builtin.command:
+    argv: [python3, /usr/lib/openwrt-iac/wireless.py]
   environment:
     OWRT_WIFI_COUNTRY: "{{ wifi_country }}"
     OWRT_WIFI_SSID_BASENAME: "{{ wifi_ssid_basename }}"
@@ -21,43 +36,35 @@
       {{- 1 if (vlan.roaming | default(true)) else 0 }}{{ ' ' if not loop.last }}
       {%- endfor %}
     OWRT_ENABLED_VLANS: "{{ openwrt_vlans_active.keys() | join(' ') }}"
-  register: openwrt_wireless
-  changed_when: "'__CHANGED__' in openwrt_wireless.stdout"
+  register: openwrt_wireless_raw
+  changed_when: "'\"changed\": true' in openwrt_wireless_raw.stdout"
   no_log: true
-  # noqa: command-instead-of-shell (script module is required; no target Python)
+  notify: Reload wireless
 
-- name: Load wifi-autotune.sh as base64
+- name: Parse the wireless result
   ansible.builtin.set_fact:
-    openwrt_wifi_autotune_b64: "{{ lookup('file', role_path + '/files/wifi-autotune.sh') | b64encode }}"
+    openwrt_wireless: "{{ openwrt_wireless_raw.stdout | from_json }}"
 
-- name: Reset the staged base64 buffer
-  ansible.builtin.raw: ": > /tmp/.openwrt-wifi-autotune.b64"
-  changed_when: false
-  when: "'HAS_WIFI=1' in openwrt_wireless.stdout"
+- name: Ensure the helper directory exists
+  ansible.builtin.file:
+    path: "{{ openwrt_script_dir }}"
+    state: directory
+    mode: "0755"
+  when: openwrt_wireless.has_wifi | bool
 
-- name: Upload wifi-autotune.sh (base64 chunks)
-  ansible.builtin.raw: "printf '%s' '{{ openwrt_wifi_autotune_b64[item : item + 2000] }}' >> /tmp/.openwrt-wifi-autotune.b64"
-  loop: "{{ range(0, openwrt_wifi_autotune_b64 | length, 2000) | list }}"
-  changed_when: false
-  when: "'HAS_WIFI=1' in openwrt_wireless.stdout"
+- name: Install the wifi autotune helper
+  ansible.builtin.copy:
+    src: wifi-autotune.sh
+    dest: /etc/scripts/wifi-autotune.sh
+    owner: root
+    group: root
+    mode: "0755"
+  when: openwrt_wireless.has_wifi | bool
 
-- name: Install wifi-autotune.sh and symlink
-  ansible.builtin.raw: |
-    set -eu
-    dest={{ openwrt_script_dir }}/wifi-autotune.sh
-    tmp="$(mktemp)"
-    openssl base64 -d -A < /tmp/.openwrt-wifi-autotune.b64 > "$tmp"
-    rm -f /tmp/.openwrt-wifi-autotune.b64
-    if [ -f "$dest" ] && [ "$(md5sum < "$tmp" | cut -d' ' -f1)" = "$(md5sum < "$dest" | cut -d' ' -f1)" ]; then
-      echo "__OK__"
-    else
-      mkdir -p {{ openwrt_script_dir }}
-      cp "$tmp" "$dest"
-      chmod 0755 "$dest"
-      echo "__CHANGED__"
-    fi
-    rm -f "$tmp"
-    ln -sf "$dest" /usr/bin/wifi-autotune.sh
-  register: openwrt_wifi_autotune_script
-  changed_when: "'__CHANGED__' in openwrt_wifi_autotune_script.stdout"
-  when: "'HAS_WIFI=1' in openwrt_wireless.stdout"
+- name: Link the wifi autotune helper into PATH
+  ansible.builtin.file:
+    src: /etc/scripts/wifi-autotune.sh
+    dest: /usr/bin/wifi-autotune.sh
+    state: link
+    force: true
+  when: openwrt_wireless.has_wifi | bool
