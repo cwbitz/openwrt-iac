@@ -1,9 +1,9 @@
 # Firewall
 
-Owned by the `firewall` role (`roles/firewall/files/firewall.sh`), which rebuilds
-the managed `/etc/config/firewall` sections and only commits + restarts when they
-differ. `firewall` is a [dangerous slice](../AGENTS.md): a bad zone/forwarding
-matrix can lock you out of SSH/LuCI.
+Owned by the `firewall` role (`roles/firewall/templates/firewall.j2`), which
+renders the managed `/etc/config/firewall` sections and only restarts when the
+file differs. `firewall` is a [dangerous slice](../AGENTS.md): a bad
+zone/forwarding matrix can lock you out of SSH/LuCI.
 
 ## Modes
 
