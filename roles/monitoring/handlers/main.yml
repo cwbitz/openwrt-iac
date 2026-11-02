@@ -1,0 +1,12 @@
+---
+- name: Restart node exporter
+  ansible.builtin.command:
+    argv: [/etc/init.d/prometheus-node-exporter-lua, restart]
+  changed_when: false
+  failed_when: false
+
+- name: Restart log
+  ansible.builtin.command:
+    argv: [/etc/init.d/log, restart]
+  changed_when: false
+  failed_when: false
