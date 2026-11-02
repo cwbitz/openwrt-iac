@@ -99,3 +99,103 @@
     - packages_vm.rc == 0
     - item.stat.exists
 
+- name: Compute the SQM shaping values
+  ansible.builtin.set_fact:
+    packages_sqm_download: >-
+      {{ (((sqm_speedtest_download_mbps | min) * 1000 * ((sqm_shaping_factor | float) * 100 | int)) // 100) | int }}
+    packages_sqm_upload: >-
+      {{ (((sqm_speedtest_upload_mbps | min) * 1000 * ((sqm_shaping_factor | float) * 100 | int)) // 100) | int }}
+    packages_sqm_overhead: >-
+      {{ sqm_overhead_override if sqm_overhead_override | length > 0
+         else (8 + ({'ftth': 0, 'vdsl2': 6, 'adsl': 36}[sqm_link_type] | int)
+               + ({'none': 0, 'single': 4, 'qinq': 8}[sqm_isp_vlan] | int)) }}
+  when:
+    - sqm_enabled | bool
+    - sqm_speedtest_download_mbps | length > 0
+    - sqm_speedtest_upload_mbps | length > 0
+
+- name: Find the default WAN interface for SQM
+  ansible.builtin.command:
+    argv: [ip, -4, route, show, default]
+  register: packages_default_route
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when:
+    - sqm_enabled | bool
+    - sqm_speedtest_download_mbps | length > 0
+    - sqm_speedtest_upload_mbps | length > 0
+
+- name: Select the SQM WAN interface
+  ansible.builtin.set_fact:
+    packages_sqm_interface: >-
+      {{ ((packages_default_route | default({})).stdout | default('')
+          | regex_search('dev\s+(\S+)', '\1') | default([], true)
+          | first | default('')) }}
+  when:
+    - sqm_enabled | bool
+    - sqm_speedtest_download_mbps | length > 0
+    - sqm_speedtest_upload_mbps | length > 0
+    - (packages_default_route | default({})).stdout | default('') | length > 0
+
+- name: Apply the SQM queue
+  openwrt_uci:
+    key: "{{ item.key }}"
+    value: "{{ item.value }}"
+  loop:
+    - { key: "sqm.wan", value: "queue" }
+    - { key: "sqm.wan.enabled", value: "1" }
+    - { key: "sqm.wan.interface", value: "{{ packages_sqm_interface | default('') }}" }
+    - { key: "sqm.wan.download", value: "{{ packages_sqm_download }}" }
+    - { key: "sqm.wan.upload", value: "{{ packages_sqm_upload }}" }
+    - { key: "sqm.wan.debug_logging", value: "1" }
+    - { key: "sqm.wan.verbosity", value: "5" }
+    - { key: "sqm.wan.qdisc", value: "cake" }
+    - { key: "sqm.wan.script", value: "piece_of_cake.qos" }
+    - { key: "sqm.wan.qdisc_advanced", value: "1" }
+    - { key: "sqm.wan.squash_dscp", value: "0" }
+    - { key: "sqm.wan.squash_ingress", value: "0" }
+    - { key: "sqm.wan.ingress_ecn", value: "ECN" }
+    - { key: "sqm.wan.egress_ecn", value: "ECN" }
+    - { key: "sqm.wan.qdisc_really_really_advanced", value: "1" }
+    - { key: "sqm.wan.itarget", value: "auto" }
+    - { key: "sqm.wan.etarget", value: "auto" }
+    - { key: "sqm.wan.iqdisc_opts", value: "diffserv4 dual-dsthost nat ingress" }
+    - { key: "sqm.wan.eqdisc_opts", value: "diffserv4 dual-srchost nat" }
+    - { key: "sqm.wan.linklayer", value: "ethernet" }
+    - { key: "sqm.wan.overhead", value: "{{ packages_sqm_overhead }}" }
+  loop_control:
+    label: "{{ item.key }}"
+  when:
+    - sqm_enabled | bool
+    - sqm_speedtest_download_mbps | length > 0
+    - sqm_speedtest_upload_mbps | length > 0
+    - (packages_default_route | default({})).stdout | default('') | length > 0
+  notify: Restart SQM
+
+- name: Fail when SQM is enabled but the WAN interface cannot be detected
+  ansible.builtin.fail:
+    msg: "unable to detect the WAN interface for SQM."
+  when:
+    - sqm_enabled | bool
+    - sqm_speedtest_download_mbps | length > 0
+    - sqm_speedtest_upload_mbps | length > 0
+    - (packages_default_route | default({})).stdout | default('') | length == 0
+
+- name: Warn when SQM is enabled without speed-test baselines
+  ansible.builtin.debug:
+    msg: "WARNING: SQM speed-test baselines are empty; skipping SQM setup."
+  when:
+    - sqm_enabled | bool
+    - (sqm_speedtest_download_mbps | length == 0) or (sqm_speedtest_upload_mbps | length == 0)
+
+- name: Enable the SQM service
+  community.general.openwrt_init:
+    name: sqm
+    enabled: true
+  failed_when: false
+  when:
+    - sqm_enabled | bool
+    - sqm_speedtest_download_mbps | length > 0
+    - sqm_speedtest_upload_mbps | length > 0
+    - (packages_default_route | default({})).stdout | default('') | length > 0
