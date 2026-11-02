@@ -1,27 +1,101 @@
 ---
-- name: Install packages (apk mirror, AdGuard Home, extras)
-  ansible.builtin.script: packages.sh
-  environment:
-    OWRT_PACKAGE_MIRROR: "{{ openwrt_package_mirror }}"
-    OWRT_ADGUARDHOME_ENABLED: "{{ adguardhome_enabled | bool | lower }}"
-    OWRT_OPENNDS_ENABLED: "{{ opennds_enabled | bool | lower }}"
-    OWRT_OPENNDS_FAS_MODE: "{{ opennds_fas_mode }}"
-    OWRT_INSTALL_ATTENDEDSYSUPGRADE: "{{ install_attendedsysupgrade | bool | lower }}"
-    OWRT_EXTRA_PACKAGES: "{{ openwrt_extra_packages | join(' ') }}"
-  register: openwrt_packages
-  changed_when: "'__CHANGED__' in openwrt_packages.stdout"
-  # noqa: command-instead-of-shell (script module is required; no target Python)
+- name: Check the apk feed list
+  ansible.builtin.stat:
+    path: /etc/apk/repositories.d/distfeeds.list
+  register: packages_feeds
 
-- name: Configure SQM (cake shaping from speed-test baselines)
-  ansible.builtin.script: sqm.sh
-  environment:
-    OWRT_SQM_ENABLED: "{{ sqm_enabled | bool | lower }}"
-    OWRT_SQM_DL_TESTS: "{{ sqm_speedtest_download_mbps | join(' ') }}"
-    OWRT_SQM_UL_TESTS: "{{ sqm_speedtest_upload_mbps | join(' ') }}"
-    OWRT_SQM_SHAPING_FACTOR: "{{ sqm_shaping_factor }}"
-    OWRT_SQM_LINK_TYPE: "{{ sqm_link_type }}"
-    OWRT_SQM_ISP_VLAN: "{{ sqm_isp_vlan }}"
-    OWRT_SQM_OVERHEAD_OVERRIDE: "{{ sqm_overhead_override }}"
-  register: openwrt_sqm
-  changed_when: "'__CHANGED__' in openwrt_sqm.stdout"
-  # noqa: command-instead-of-shell (script module is required; no target Python)
+- name: Point the apk feeds at the configured mirror
+  ansible.builtin.replace:
+    path: /etc/apk/repositories.d/distfeeds.list
+    regexp: 'https://downloads\.openwrt\.org'
+    replace: "{{ openwrt_package_mirror }}"
+  when:
+    - openwrt_package_mirror | length > 0
+    - packages_feeds.stat.exists
+
+- name: Refresh the apk index
+  ansible.builtin.command:
+    argv: [apk, update]
+  changed_when: false
+
+- name: Select the packages owned by this slice
+  ansible.builtin.set_fact:
+    packages_install: >-
+      {{ (['adguardhome', 'luci-app-adguardhome'] if adguardhome_enabled | bool else [])
+         + (['opennds', 'coreutils-sha256sum'] if opennds_enabled | bool else [])
+         + (['luci-app-attendedsysupgrade'] if install_attendedsysupgrade | bool else [])
+         + openwrt_extra_packages }}
+
+- name: Install the package set
+  community.general.apk:
+    name: "{{ packages_install }}"
+    state: present
+  when: packages_install | length > 0
+
+- name: Enable AdGuard Home when its slice is on
+  community.general.openwrt_init:
+    name: adguardhome
+    enabled: true
+    state: started
+  failed_when: false
+  when: adguardhome_enabled | bool
+
+- name: Configure Attended Sysupgrade
+  openwrt_uci:
+    key: "{{ item.key }}"
+    value: "{{ item.value }}"
+  loop:
+    - { key: "attendedsysupgrade.client", value: "client" }
+    - { key: "attendedsysupgrade.client.auto_search", value: "1" }
+    - { key: "attendedsysupgrade.client.advanced_mode", value: "1" }
+    - { key: "attendedsysupgrade.client.upgrade_packages", value: "1" }
+  loop_control:
+    label: "{{ item.key }}"
+  when: install_attendedsysupgrade | bool
+
+- name: Detect whether the device is a virtual machine
+  ansible.builtin.shell: |
+    if grep -qw hypervisor /proc/cpuinfo 2>/dev/null; then exit 0; fi
+    if [ -n "$(ls -A /sys/bus/virtio/devices 2>/dev/null)" ]; then exit 0; fi
+    if [ -n "$(ls -A /dev/virtio-ports 2>/dev/null)" ]; then exit 0; fi
+    for f in /sys/class/dmi/id/sys_vendor /sys/class/dmi/id/product_name \
+             /sys/class/dmi/id/board_vendor /sys/class/dmi/id/chassis_vendor; do
+      [ -f "$f" ] || continue
+      if grep -qiE 'qemu|kvm|vmware|virtualbox|innotek|oracle|xen|bhyve|bochs|parallels' "$f"; then
+        exit 0
+      fi
+      if grep -qiE 'microsoft corporation|amazon ec2|google compute|alibaba cloud' "$f"; then
+        exit 0
+      fi
+    done
+    exit 1
+  register: packages_vm
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Install the QEMU guest agent on virtual machines
+  community.general.apk:
+    name: qemu-ga
+    state: present
+  when: packages_vm.rc == 0
+
+- name: Find the QEMU guest agent init script
+  ansible.builtin.stat:
+    path: /etc/init.d/{{ item }}
+  loop: [qemu-ga, qemu-guest-agent]
+  register: packages_qemu_init
+
+- name: Enable and start the QEMU guest agent
+  community.general.openwrt_init:
+    name: "{{ item.item }}"
+    enabled: true
+    state: started
+  failed_when: false
+  loop: "{{ packages_qemu_init.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when:
+    - packages_vm.rc == 0
+    - item.stat.exists
+
