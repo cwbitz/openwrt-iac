@@ -327,3 +327,25 @@
     group: root
     mode: "0755"
 
+- name: Check the kernel support honk's optional UDP receive trace needs
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - /sys/kernel/btf/vmlinux
+    - /sys/kernel/tracing
+    - /sys/kernel/debug/tracing
+  register: honk_trace_support
+
+- name: Note the degraded UDP receive trace
+  ansible.builtin.debug:
+    msg: >-
+      WARNING: the kernel exposes no in-kernel BTF or ftrace, so honk cannot
+      attach its optional UDP receive trace and logs "kernel UDP trace attach
+      unavailable" on every UDP listener start. UDP and TCP routing is
+      unaffected; only the kernel flow evidence is missing. The image needs
+      CONFIG_DEBUG_INFO_BTF, CONFIG_FUNCTION_TRACER and CONFIG_DYNAMIC_FTRACE
+      to enable it.
+  when: >-
+    not honk_trace_support.results[0].stat.exists
+    or not (honk_trace_support.results[1].stat.exists
+    or honk_trace_support.results[2].stat.exists)
