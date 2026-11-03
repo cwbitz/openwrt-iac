@@ -116,6 +116,21 @@ the `wan` interface comes up, and only while `honk-core` is already running, so
 a service the operator stopped stays stopped. The interface name is the fixed
 `wan` logical interface the network slice writes, not a knob.
 
+### Kernel flow tracing
+
+honk's native API records flows in the kernel. The optional UDP receive trace is
+an fentry/fexit pair on `udp_recvmsg`, `udpv6_recvmsg` and `__skb_recv_udp`, used
+when UDP receive-priority ancillary metadata is unavailable. It needs the
+kernel's own BTF and ftrace; OpenWrt images normally ship neither, so honk logs
+`kernel UDP trace attach unavailable` on every UDP listener start and keeps
+running. UDP and TCP traffic are unaffected and only the kernel flow evidence is
+missing. Enabling it needs an image built with `CONFIG_DEBUG_INFO_BTF`,
+`CONFIG_FUNCTION_TRACER` and `CONFIG_DYNAMIC_FTRACE` (OpenWrt menus:
+`CONFIG_KERNEL_DEBUG_INFO_BTF`, `CONFIG_KERNEL_FUNCTION_TRACER`,
+`CONFIG_KERNEL_DYNAMIC_FTRACE`); no device or `config.dae` setting changes it,
+`HONK_VMLINUX_BTF` (an external BTF file) does not substitute for the in-kernel
+one, and the ImageBuilder pipeline only assembles a prebuilt kernel.
+
 ### DNS egress
 
 A transparent proxy can resolve a domain from one region and carry its traffic
