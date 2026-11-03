@@ -1,0 +1,15 @@
+#!/bin/sh
+# honk resolves the WAN source address and default route at startup and keeps
+# them. A PPPoE re-dial replaces both, so its direct outbound keeps the dead
+# source ("Network unreachable") until the next restart. Reload on every WAN up,
+# but never start a service the operator stopped.
+
+[ "$ACTION" = ifup ] || exit 0
+[ "$INTERFACE" = wan ] || exit 0
+[ -x /etc/init.d/honk ] || exit 0
+/etc/init.d/honk enabled || exit 0
+pidof honk-core >/dev/null 2>&1 || exit 0
+
+logger -t honk "wan is up, reloading to refresh the WAN source and route"
+/etc/init.d/honk reload >/dev/null 2>&1 || logger -t honk "reload after wan ifup failed"
+exit 0

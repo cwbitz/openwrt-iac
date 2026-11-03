@@ -106,6 +106,16 @@ profile outbounds, which keeps those rows out of the report; a provider that
 repeats a real endpoint still reports one duplicate warning per extra copy,
 which is informational and needs no action.
 
+### WAN re-dial
+
+honk resolves the WAN source address and default route at startup and keeps
+them, so a PPPoE re-dial leaves its `direct` outbound on a dead source
+(`Network unreachable`) until the next restart. The slice installs
+`/etc/hotplug.d/iface/99-honk-reload`: it reloads honk (which is a restart) when
+the `wan` interface comes up, and only while `honk-core` is already running, so
+a service the operator stopped stays stopped. The interface name is the fixed
+`wan` logical interface the network slice writes, not a knob.
+
 ### DNS egress
 
 A transparent proxy can resolve a domain from one region and carry its traffic
