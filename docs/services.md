@@ -83,6 +83,29 @@ is not included gets no tab. The tab labels are the paths relative to
 `/etc/honk` (`config.dae`, `managed.d/ui.dae`, ...). Saving while the service is
 on reloads it.
 
+### Configuration diagnostics
+
+The Doona **Configuration** page lists honk's diagnostics for the accepted
+configuration. Two of the codes come from the provider's subscription body and
+never mean a mistake in `config.dae`:
+
+- `duplicate-subscription-entry` — the provider repeats one endpoint under
+  several names. These lists inject banner entries (`拉取于-><time>`,
+  `订阅链接可能已泄露`, `请注意流量使用`, `如被盗用请重置订阅链接`) that all point at
+  one throwaway endpoint, so honk keeps the first and discards the rest.
+- `subscription-profile-entry` (`sing-box non-proxy profile outbound`,
+  `subscription profile metadata`) — informational only: a full sing-box profile
+  carries `selector`/`urltest`/`direct`/`dns` outbounds, and a Surge-style list
+  carries `REMARKS=`/`STATUS=` lines. honk imports the nodes and ignores the
+  rest, so asking a provider for a whole-client profile only adds report noise.
+
+Every banner entry is a dead node, so the group name filters exclude them from
+the score and final selections. A subscription that asks for the plain
+share-link list (a `ua` such as `'Shadowrocket/2.2.9'`) returns nodes without the
+profile outbounds, which keeps those rows out of the report; a provider that
+repeats a real endpoint still reports one duplicate warning per extra copy,
+which is informational and needs no action.
+
 ### DNS egress
 
 A transparent proxy can resolve a domain from one region and carry its traffic
