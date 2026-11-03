@@ -318,3 +318,12 @@
     enabled: true
     state: started
   failed_when: false
+
+- name: Install the WAN-up reload handler
+  ansible.builtin.copy:
+    src: wan-reload.hotplug
+    dest: /etc/hotplug.d/iface/99-honk-reload
+    owner: root
+    group: root
+    mode: "0755"
+
