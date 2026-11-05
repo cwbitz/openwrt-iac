@@ -159,8 +159,13 @@ upstream for non-local names (`adguardhome_upstream_dns: [127.0.0.1:5353]`),
 while `*.<domain_suffix>` keeps going to dnsmasq on
 `network_dnsmasq_port`. Any local zone that still reaches honk (e.g. `lan` when
 AGH has no explicit server for it) must point at dnsmasq, not AGH, or the query
-loops AGH -> honk -> AGH; AGH depends on honk for external resolution (honk down
-= no external DNS).
+loops AGH -> honk -> AGH. AGH therefore depends on honk for external
+resolution, so its `fallback_dns` carries direct resolvers (`223.5.5.5`,
+`119.29.29.29`): a stopped or crashed honk (a refused connection) then degrades
+to direct resolution instead of taking DNS down for the whole LAN. The fallback
+is a liveness net only — while honk answers, DNS still follows the proxy groups,
+and a proxied name resolved through the fallback can return a direct (possibly
+polluted) answer, so it does not replace the proxy path.
 
 `native_api.listen` is plain HTTP: bind it to loopback (reach it through an SSH
 tunnel) or keep it on a trusted LAN with `password_auth: true` (first visit
