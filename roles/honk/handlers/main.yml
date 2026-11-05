@@ -10,3 +10,9 @@
     argv: [/etc/init.d/honk-nfqueue-guard, restart]
   changed_when: false
   failed_when: false
+
+- name: Restart DNS failover guard
+  ansible.builtin.command:
+    argv: [/etc/init.d/honk-dns-failover, restart]
+  changed_when: false
+  failed_when: false

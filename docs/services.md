@@ -162,10 +162,48 @@ AGH has no explicit server for it) must point at dnsmasq, not AGH, or the query
 loops AGH -> honk -> AGH. AGH therefore depends on honk for external
 resolution, so its `fallback_dns` carries direct resolvers (`223.5.5.5`,
 `119.29.29.29`): a stopped or crashed honk (a refused connection) then degrades
-to direct resolution instead of taking DNS down for the whole LAN. The fallback
-is a liveness net only — while honk answers, DNS still follows the proxy groups,
-and a proxied name resolved through the fallback can return a direct (possibly
-polluted) answer, so it does not replace the proxy path.
+to direct resolution instead of taking DNS down for the whole LAN. AGH only
+uses the fallback when the upstream does not answer at all, so a honk that
+answers `SERVFAIL` because every proxy node is down still fails closed;
+`honk-dns-failover` treats that as unavailable and moves the resolver to AliDNS
+after three failed probes. The fallback is a liveness net only — while honk
+answers, DNS still follows the proxy groups, and a proxied name resolved through
+the fallback can return a direct (possibly polluted) answer, so it does not
+replace the proxy path.
+
+### LAN resolver failover
+
+`honk-dns-failover` is a procd watcher installed with `honk_enabled`. It
+identifies honk's DNS endpoint from the kernel's socket-to-process mapping
+(`netstat -lnup -p`): an IPv4 UDP listener whose program is `honk-core`, with
+a wildcard bind normalized to loopback. That address+port is persisted in
+`/etc/honk/dns-upstream.endpoints` and is the only value it replaces — no
+position in an upstream list is assumed. It manages the LAN resolver:
+
+- AdGuard Home: the matching entry in `dns.upstream_dns`
+  (`127.0.0.1:5353`), replaced by the direct marker `223.5.5.5:53` while honk
+  is unavailable.
+- dnsmasq, only while AdGuard Home is not running: a general `list server`
+  entry in each `config dnsmasq` section, added when the section has none and
+  replaced when it matches the endpoint or the marker (`127.0.0.1#5353` /
+  `223.5.5.5#53`). This is the path when `adguardhome_enabled` is false and the
+  LAN resolves through dnsmasq alone (set `network_dnsmasq_port: 53` so dnsmasq
+  owns the LAN port); a section with a different general upstream is left
+  alone.
+
+The watcher probes the discovered endpoint with a foreign DNS query
+(`www.gstatic.com`) every 5 seconds. A running honk that answers `SERVFAIL` for
+three consecutive probes is treated as unavailable even though its process is
+alive, so the LAN moves to AliDNS; two consecutive good probes move it back.
+A stopped honk switches after two polls (about 10 seconds). Only values that
+exactly match a confirmed endpoint, the marker, or a known AliDNS entry are
+touched — `[/zone/]` entries and any other upstream the operator chose by hand
+stay untouched — and a stopped service is never started. Each switch costs one
+restart of the affected resolver (~1 second without DNS), which `fallback_dns`
+covers. The watcher learns the endpoint from a live socket, so until honk has
+run once after installation no endpoint is confirmed and the upstreams are left
+alone (`fallback_dns` covers that window). Without the target Python runtime
+the probe is skipped and the watcher falls back to process state.
 
 `native_api.listen` is plain HTTP: bind it to loopback (reach it through an SSH
 tunnel) or keep it on a trusted LAN with `password_auth: true` (first visit

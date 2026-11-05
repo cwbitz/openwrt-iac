@@ -62,6 +62,15 @@ not a reason to skip.
       removes `inet honk_nfqueue` within ~10 seconds (the `honk-nfqueue-guard`
       procd service) and LAN UDP resumes; a SIGKILLed but wedged honk is
       cleaned up within ~30 seconds; starting honk recreates the table.
+- [ ] With `honk_enabled`: stopping honk leaves LAN DNS resolving
+      (`fallback_dns` answers, then `honk-dns-failover` replaces the endpoint it
+      confirmed from `netstat -p` with AliDNS within ~10 seconds) instead of
+      blackholing the LAN; starting honk moves the resolver back to the endpoint
+      honk actually listens on and resolution to its proxy groups.
+- [ ] With `honk_enabled` and `adguardhome_enabled: false`: the same switch
+      happens in the `config dnsmasq` section's general `list server` entry, and
+      a running honk that answers `SERVFAIL` to the watcher's probe moves to
+      AliDNS after three probes and back after two good ones.
 - [ ] The operator-owned `config.dae` starts honk, the Doona UI answers on its
       `native_api.listen` address with the configured token (and refuses an
       unauthenticated API call), and LAN clients resolve a local zone listed in
