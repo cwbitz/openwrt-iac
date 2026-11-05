@@ -319,6 +319,25 @@
     state: started
   failed_when: false
 
+- name: Install the DNS failover guard
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    mode: "0755"
+  loop:
+    - { src: dns-failover.sh, dest: /usr/sbin/honk-dns-failover }
+    - { src: dns-failover.init, dest: /etc/init.d/honk-dns-failover }
+  loop_control:
+    label: "{{ item.dest }}"
+  notify: Restart DNS failover guard
+
+- name: Enable the DNS failover guard
+  community.general.openwrt_init:
+    name: honk-dns-failover
+    enabled: true
+    state: started
+  failed_when: false
+
 - name: Install the WAN-up reload handler
   ansible.builtin.copy:
     src: wan-reload.hotplug
