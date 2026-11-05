@@ -4,6 +4,8 @@
 #   - AGH owns :53 for the LAN
 #   - <domain_suffix> and private PTR lookups go to dnsmasq on 127.0.0.1:54
 #   - everything else goes to honk's loopback resolver (dns.bind 127.0.0.1:5353)
+#   - `fallback_dns` keeps the LAN resolving when honk is stopped (a refused
+#     connection); it is a liveness safety net, not the normal path
 # `users: []` disables the admin login; set a password after the first start.
 schema_version: 34
 http:
@@ -42,7 +44,9 @@ dns:
   upstream_dns_file: ""
   bootstrap_dns:
     - 223.5.5.5
-  fallback_dns: []
+  fallback_dns:
+    - 223.5.5.5
+    - 119.29.29.29
   upstream_mode: load_balance
   fastest_timeout: 1s
   allowed_clients: []
