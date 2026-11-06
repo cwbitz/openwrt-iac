@@ -34,6 +34,11 @@ operator_knob_schema:
     not (monitoring_collectors is string) and not (monitoring_collectors is mapping))
   monitoring_syslog_target: "monitoring_syslog_target is not defined or monitoring_syslog_target is string or monitoring_syslog_target is number"
   monitoring_syslog_proto: "monitoring_syslog_proto is not defined or (monitoring_syslog_proto | string) in [\"udp\", \"tcp\"]"
+  snort3_enabled: "snort3_enabled is not defined or snort3_enabled is boolean"
+  snort3_update_rules: "snort3_update_rules is not defined or snort3_update_rules is boolean"
+  snort3_rule_url: >-
+    (snort3_rule_url | default('', true) | string | trim) == '' or
+    (snort3_rule_url | string) is match('^https?://[^\s]+$')
   network_mode: "network_mode is not defined or (network_mode | string) in [\"router\", \"ap\"]"
   network_vlans: "network_vlans is not defined or network_vlans is mapping"
   network_netmask: "network_netmask is not defined or network_netmask is string"

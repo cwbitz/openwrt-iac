@@ -278,3 +278,11 @@ monitoring_collectors:
 # Forward logd to the central syslog receiver; empty = no forwarding.
 monitoring_syslog_target: ""
 monitoring_syslog_proto: "udp"
+
+# --- Snort3 IDS (snort3_enabled) ---------------------------------------------
+# Installs snort3 + libdaq3, seeds the per-host .config/snort3/snort.lua once,
+# optionally refreshes the Snort community rules, validates with `snort -T`, and
+# enables the snort service. Passive IDS (afpacket); IPS/NFQUEUE is not wired.
+snort3_enabled: false
+snort3_update_rules: true
+snort3_rule_url: https://www.snort.org/downloads/community/snort3-community-rules.tar.gz

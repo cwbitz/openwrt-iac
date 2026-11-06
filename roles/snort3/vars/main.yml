@@ -1,0 +1,2 @@
+---
+snort3_config_source: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/snort3/snort.lua"

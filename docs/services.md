@@ -283,6 +283,21 @@ honk is still alpha and attaches TC/cgroup hooks to the forwarding path on its
 first start, so keep console or LuCI access available while enabling it on a
 router that carries the management path.
 
+## Snort3 IDS (`snort3_enabled`)
+
+Installs the `snort3` and `libdaq3` packages, seeds
+`inventory/host_vars/<host>/.config/snort3/snort.lua` into
+`/etc/snort/snort.lua` once (operator-owned afterwards), optionally refreshes
+the Snort rules from `snort3_rule_url` into the assembled
+`/etc/snort/rules/snort3.rules`, validates the configuration with
+`snort -T`, and enables the `snort` service. The seeded configuration is
+passive IDS (`afpacket`) on `br-lan` with `HOME_NET 10.0.0.0/8`; edit the
+per-host config to change the interface or networks. IPS/NFQUEUE is not wired
+by the role. The default `snort3_rule_url` is the free Snort community rules;
+for the VRT registered/subscriber ruleset, set `snort3_rule_url` to the
+snort.org snapshot URL with `vault_snort3_oinkcode` and keep the Oinkcode in the
+vault.
+
 ## openNDS (`opennds_enabled`)
 
 A guest captive portal on `opennds_interface` (must be an enabled VLAN): the

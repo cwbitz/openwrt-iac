@@ -1,0 +1,4 @@
+---
+snort3_enabled: false
+snort3_update_rules: true
+snort3_rule_url: https://www.snort.org/downloads/community/snort3-community-rules.tar.gz
