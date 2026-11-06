@@ -35,7 +35,6 @@
 
     - role: network
       tags: [network]
-      when: network_enabled | default(true) | bool
 
     - role: system
       tags: [system]

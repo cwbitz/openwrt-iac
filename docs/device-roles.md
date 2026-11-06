@@ -30,7 +30,8 @@ only in the values shown. Ready template: `inventory/host_vars/example/`
 
 Every slice is its own role and has a per-host enable toggle, applied as the
 `when: <slice>_enabled | default(...) | bool` of its role entry in
-`playbooks/openwrt.yml`: `network_enabled`, `system_enabled`,
+`playbooks/openwrt.yml`; the `network` slice has no toggle and always runs.
+The toggles are `system_enabled`,
 `packages_enabled`, `wireless_enabled`, `dhcp_enabled`,
 `firewall_enabled` (core) and
 `adguardhome_enabled`, `honk_enabled`, `opennds_enabled`,
@@ -40,6 +41,6 @@ Every slice is its own role and has a per-host enable toggle, applied as the
 
 The `secrets` slice always targets `host_vars/<host>/vault.yml`, so
 auto-generated Wi-Fi keys differ per device. For seamless roaming an AP must
-carry the SAME Wi-Fi keys as the main router: copy them into the AP's own vault
-before the first run. See [wireless.md](wireless.md) and the Secrets & Local
+carry the SAME `vault_wifi_key` entries as the main router: copy them into the
+AP's own vault before the first run. See [wireless.md](wireless.md) and the Secrets & Local
 Files section of `../AGENTS.md`.

@@ -31,7 +31,9 @@ leaves no stale address, zone or rule behind.
 WAN6 DHCPv6 + prefix-delegation client, the per-VLAN `ip6assign` (only for VLANs
 whose `ipv6` flag is true) and router advertisements, and sets
 `firewall.disable_ipv6` plus the kernel sysctls. There is no separate per-WAN6
-toggle. `network_wan6_prefix_length` sets the minimum accepted PD length;
+toggle. On PPPoE it also sets the link's IPv6CP option: without IPv6CP the
+`pppoe-wan` device has no IPv6 link-local address and the WAN6 client cannot
+run. `network_wan6_prefix_length` sets the minimum accepted PD length;
 `network_require_wan` / `network_require_ipv6` choose fail vs warn when the
 uplink does not come up.
 

@@ -162,8 +162,8 @@ Safe to run without extra approval: `packages`, `wireless` (no radios = no-op),
 and `system` while `system_password_auth: true`.
 
 Before an approved network/firewall run, confirm the operator has physical or
-console access to the device. For test devices, keep `network_enabled`,
-`dhcp_enabled` and `firewall_enabled` set to `false` in
+console access to the device. The `network` slice always runs; for test devices,
+keep `dhcp_enabled` and `firewall_enabled` set to `false` in
 `host_vars/<host>/main.yml` until the operator lifts those toggles.
 
 ## Ansible conventions: probe & bootstrap host targeting

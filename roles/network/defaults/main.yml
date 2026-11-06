@@ -1,5 +1,4 @@
 ---
-network_enabled: true
 network_mode: router
 
 network_vlans:

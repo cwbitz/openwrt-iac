@@ -35,9 +35,8 @@ system_manage_dropbear: true
 system_password_auth: false
 
 # --- Slice toggles ------------------------------------------------------------
-# Each slice is gated on its own switch; a bypass router/AP turns off what the
-# main router already provides.
-network_enabled: true
+# Each slice is gated on its own switch; the network slice always runs. A bypass
+# router/AP turns off what the main router already provides.
 system_enabled: true
 packages_enabled: true
 wireless_enabled: true

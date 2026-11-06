@@ -238,6 +238,6 @@ The `network` slice applies `network_vlans.lan.ipv4` and does **not** follow a
 changed LAN management IP: the run fails with an actionable message, you set
 `ansible_host` in the gitignored `inventory/hosts.yml` and re-run (`make
 hostkey-init` then trusts the new address). The roles never edit the
-inventory. An initial run is disruptive by design; for test devices
-keep `network_enabled`, `dhcp_enabled` and `firewall_enabled` off until you have
-physical or console access.
+inventory. An initial run is disruptive by design; the `network` slice always
+runs, so for test devices keep `dhcp_enabled` and `firewall_enabled` off until
+you have physical or console access.

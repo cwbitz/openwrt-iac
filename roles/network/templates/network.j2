@@ -58,7 +58,7 @@ config interface 'wan'
 	option username '{{ pppoe_username }}'
 	option password '{{ pppoe_password }}'
 	option peerdns '1'
-	option ipv6 '0'
+	option ipv6 '{{ 1 if network_ipv6_enabled | bool else 0 }}'
 {% elif openwrt_network_wan_proto == 'static' %}
 	option ipaddr '{{ network_wan_ipaddr }}'
 	option netmask '{{ network_wan_netmask }}'
