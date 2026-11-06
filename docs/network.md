@@ -14,6 +14,11 @@ network/dhcp/wireless/firewall slices configure the VLAN (`lan` is always on);
 `wifi_roaming_enabled` switches. A disabled VLAN is never configured, so it
 leaves no stale address, zone or rule behind.
 
+Each entry also carries the wireless policy: `wifi` (create SSIDs), `isolate`
+(Wi-Fi and bridge client isolation) and `2g_only` (2.4 GHz only). Firewall
+policy is not expressed here; it lives only in `firewall_custom_rules` (see
+[firewall.md](firewall.md)).
+
 ## WAN
 
 `network_wan_proto` is `pppoe | dhcp | static | none`:

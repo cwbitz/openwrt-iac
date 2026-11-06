@@ -1,32 +1,59 @@
 # Firewall
 
 Owned by the `firewall` role (`roles/firewall/templates/firewall.j2`), which
-renders the managed `/etc/config/firewall` sections and only restarts when the
-file differs. `firewall` is a [dangerous slice](../AGENTS.md): a bad
-zone/forwarding matrix can lock you out of SSH/LuCI.
+renders the whole managed `/etc/config/firewall` and only restarts when the file
+differs. `firewall` is a [dangerous slice](../AGENTS.md): a bad rule can lock
+you out of SSH/LuCI.
 
 ## Modes
 
 - **Router** — hardened defaults (drop invalid, SYN-flood protection, no flow
-  offloading), a `wan` zone (masquerading, reject input/forward) and one zone per
-  enabled VLAN. `lan kid prod dev` are trusted-in zones; `guest` and `iot` reject
-  input. The forwarding matrix reaches `wan` from every enabled VLAN and lets
-  `lan` reach the others.
+  offloading), a `wan` zone (masquerading, reject input/forward) and one
+  **default-deny** zone per enabled VLAN (`input REJECT`, `forward REJECT`).
+  There are no built-in rule blocks and no broad forwardings: every accept is
+  in `firewall_custom_rules`.
 - **AP** — no zones at all: a fully permissive LAN-only firewall, since the main
   router enforces policy at L2.
 
-## Rule blocks
+## Custom rules
 
-Only **enabled** VLANs get zones, forwardings and rules (a disabled zone carries
-no stale config): WAN allow-lists (ICMP/ICMPv6/IGMP/DHCP clients),
-`KID`/`PROD`/`DEV` SSH + LuCI blocks, `GUEST` (ICMP/DHCP, plus WAN NTP/Do53/DoH/
-DoT/DoQ/HTTP/HTTPS unless openNDS authorises the zone), and `IOT` (ICMP/DHCP,
-the same WAN allows, and explicit LAN allows for the smart-home protocols). The
-IoT→LAN Home-Assistant allow rule targets `firewall_iot_ha_dest_ip` (derived from
-the LAN subnet by default; set it explicitly or leave it unset to drop the dest
-restriction).
+`firewall_custom_rules` is the single firewall policy. The role replaces the
+stock `/etc/config/firewall` sections with the rendered file, so no system rule
+survives to shadow a custom one; it keeps `/etc/config/firewall.orig` once for
+rollback. The `src` and `dest` names must be enabled VLANs (or `wan`, or `*` for
+any destination); `dest: ""` is a router-input rule.
+
+Each entry uses: `sid`, `name`, `src`, `dest`, `proto`, `dport`, `target`,
+`family`, `enabled`, `icmp_type`, `limit`, `src_ip`, `dest_ip`.
+
+```yaml
+firewall_custom_rules:
+  - { sid: wan_allow_icmp, name: WAN-Allow-ICMP, src: wan, dest: "", proto: [icmp], dport: "", target: ACCEPT, family: ipv4, icmp_type: [echo-request] }
+  - { sid: lan_allow_ssh, name: LAN-Allow-SSH, src: lan, dest: "", proto: [tcp], dport: "22", target: ACCEPT }
+  - { sid: lan_to_wan_all, name: LAN-to-WAN-All, src: lan, dest: wan, proto: [], dport: "", target: ACCEPT }
+  - { sid: prod_to_nas_smb, name: PROD-to-NAS-SMB, src: prod, dest: lan, proto: [tcp], dport: "445", target: ACCEPT, dest_ip: "10.0.10.11" }
+  - { sid: dev_block_public_dns, name: DEV-Block-Public-DNS, src: dev, dest: wan, proto: [udp, tcp], dport: "53", target: REJECT }
+```
+
+`proto: []` (or omitting `proto`) matches every protocol; `dport: ""` matches
+every port. Rules are rendered in list order, so put a broad accept after the
+specific rejects it must not shadow. The base WAN ICMP/ICMPv6/DHCPv6 rules are
+part of this list; omitting them breaks IPv6/WAN control traffic.
+
+## Port forwards
+
+`firewall_custom_redirects` renders DNAT `config redirect` entries (public WAN
+port → a VLAN host), e.g. a qBittorrent peer port on the `dmz` macvlan. It needs
+a public WAN IPv4 (or a public VPS/WireGuard tunnel); a CGNAT WAN has no
+inbound IPv4. For IPv6, add a `firewall_custom_rules` entry with
+`src: wan`, `dest: dmz`, `dport: <peer port>`, `family: ipv6` instead.
+
+```yaml
+firewall_custom_redirects:
+  - { sid: qbt_bt, name: QBT-BT, src: wan, src_dport: "51413", dest: dmz, dest_ip: "10.0.70.87", dest_port: "51413", proto: [tcp, udp], family: ipv4 }
+```
 
 When `network_ipv6_enabled` is false, IPv6 filtering is disabled entirely. When
 openNDS manages a captive-portal zone, that zone is authorised by openNDS
-(nftables fwmark) instead of an fw4 forwarding and its blanket guest allows are
-skipped so clients cannot bypass the portal login (see [services.md](services.md)).
+(nftables fwmark) instead of an fw4 forwarding, so the custom list only needs the
+portal/DNS/DHCP input rules (see [services.md](services.md)).

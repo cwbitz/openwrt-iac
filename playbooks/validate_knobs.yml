@@ -42,3 +42,67 @@
       loop: "{{ network_vlans | dict2items }}"
       loop_control:
         label: "{{ item.key }}"
+
+    - name: Collect the enabled VLAN names for the custom rule checks
+      ansible.builtin.set_fact:
+        validate_enabled_vlan_names: >-
+          {{ (network_vlans | dict2items
+              | selectattr('value.enabled', 'defined')
+              | selectattr('value.enabled')
+              | map(attribute='key') | list) }}
+
+    - name: Validate custom firewall rule IDs are unique
+      ansible.builtin.assert:
+        that:
+          - firewall_custom_rules | default([]) | map(attribute='sid') | list | unique | length == firewall_custom_rules | default([]) | length
+        fail_msg: "{{ inventory_hostname }}: duplicate firewall_custom_rules sid"
+        quiet: true
+
+    - name: Validate custom firewall rules
+      ansible.builtin.assert:
+        that:
+          - item.sid is string and item.sid | length > 0
+          - item.name is string and item.name | length > 0
+          - item.src in (validate_enabled_vlan_names + ['wan'])
+          - item.dest | default('') == '' or item.dest in (validate_enabled_vlan_names + ['wan', '*'])
+          - item.proto | default([]) is sequence
+          - item.proto | default([]) is not string
+          - item.proto | default([]) | difference(['tcp', 'udp', 'icmp', 'ipv6-icmp', 'igmp', 'any']) | length == 0
+          - item.target in ['ACCEPT', 'REJECT', 'DROP']
+          - item.family | default('') in ['', 'ipv4', 'ipv6']
+          - item.dport | default('') | string is match('^[0-9]+(-[0-9]+)?( [0-9]+(-[0-9]+)?)*$') or (item.dport | default('') | string | length == 0)
+          - item.src_ip | default('') is string
+          - item.dest_ip | default('') is string
+          - item.enabled | default('1') | string in ['0', '1', 'true', 'false', 'True', 'False']
+        fail_msg: "{{ inventory_hostname }}: invalid firewall_custom_rules entry {{ item.sid | default('?') }}"
+        quiet: true
+      loop: "{{ firewall_custom_rules | default([]) }}"
+      loop_control:
+        label: "{{ item.sid | default('?') }}"
+
+    - name: Validate custom firewall redirect IDs are unique
+      ansible.builtin.assert:
+        that:
+          - firewall_custom_redirects | default([]) | map(attribute='sid') | list | unique | length == firewall_custom_redirects | default([]) | length
+        fail_msg: "{{ inventory_hostname }}: duplicate firewall_custom_redirects sid"
+        quiet: true
+
+    - name: Validate custom firewall redirects
+      ansible.builtin.assert:
+        that:
+          - item.sid is string and item.sid | length > 0
+          - item.name is string and item.name | length > 0
+          - item.src == 'wan'
+          - item.dest in validate_enabled_vlan_names
+          - item.dest_ip is string and item.dest_ip | length > 0
+          - item.src_dport | string is match('^[0-9]+(-[0-9]+)?$')
+          - item.dest_port | string is match('^[0-9]+(-[0-9]+)?$')
+          - item.proto | default([]) is sequence
+          - item.proto | default([]) is not string
+          - item.proto | default([]) | difference(['tcp', 'udp']) | length == 0
+          - item.family | default('ipv4') in ['ipv4', 'ipv6']
+        fail_msg: "{{ inventory_hostname }}: invalid firewall_custom_redirects entry {{ item.sid | default('?') }}"
+        quiet: true
+      loop: "{{ firewall_custom_redirects | default([]) }}"
+      loop_control:
+        label: "{{ item.sid | default('?') }}"

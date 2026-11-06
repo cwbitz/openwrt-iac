@@ -1,16 +1,8 @@
 ---
-- name: Select the firewall rules for the enabled VLANs
+- name: Select the custom firewall rules
   ansible.builtin.set_fact:
-    firewall_rules: >-
-      {{ firewall_rules_base
-         + (firewall_rules_kid if 'kid' in openwrt_vlans_active else [])
-         + (firewall_rules_guest_base if 'guest' in openwrt_vlans_active else [])
-         + (firewall_rules_guest_open
-            if ('guest' in openwrt_vlans_active
-                and not (opennds_enabled | bool and opennds_interface == 'guest')) else [])
-         + (firewall_rules_prod if 'prod' in openwrt_vlans_active else [])
-         + (firewall_rules_dev if 'dev' in openwrt_vlans_active else [])
-         + (firewall_rules_iot if 'iot' in openwrt_vlans_active else []) }}
+    firewall_rules: "{{ firewall_custom_rules | default([]) }}"
+    firewall_redirects: "{{ firewall_custom_redirects | default([]) }}"
 
 - name: Check the firewall config backup
   ansible.builtin.stat:

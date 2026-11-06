@@ -14,6 +14,12 @@ operator_knob_schema:
   wireless_enabled: "wireless_enabled is not defined or wireless_enabled is boolean"
   dhcp_enabled: "dhcp_enabled is not defined or dhcp_enabled is boolean"
   firewall_enabled: "firewall_enabled is not defined or firewall_enabled is boolean"
+  firewall_custom_rules: >-
+    firewall_custom_rules is not defined or ((firewall_custom_rules is sequence) and
+    not (firewall_custom_rules is string) and not (firewall_custom_rules is mapping))
+  firewall_custom_redirects: >-
+    firewall_custom_redirects is not defined or ((firewall_custom_redirects is sequence) and
+    not (firewall_custom_redirects is string) and not (firewall_custom_redirects is mapping))
   openwrt_package_mirror: >-
     (openwrt_package_mirror | default('', true) | string | trim) == '' or
     (openwrt_package_mirror | string) is match('^https?://[^\s]+$')

@@ -42,6 +42,67 @@ packages_enabled: true
 wireless_enabled: true
 dhcp_enabled: true
 firewall_enabled: true
+# --- Firewall rules ----------------------------------------------------------
+# Zones are rendered default-deny (input/forward REJECT); every accept lives
+# here. Each entry uses: sid, name, src, dest, proto, dport, target, family,
+# enabled, icmp_type, limit, src_ip, dest_ip.
+firewall_custom_redirects: []
+# Example (needs a public WAN IPv4 or a public VPS tunnel):
+# firewall_custom_redirects:
+#   - { sid: qbt_bt, name: QBT-BT, src: wan, src_dport: "51413", dest: dmz, dest_ip: "10.0.70.87", dest_port: "51413", proto: [tcp, udp], family: ipv4 }
+firewall_custom_rules:
+  - sid: wan_allow_icmp
+    name: WAN-Allow-ICMP
+    src: wan
+    dest: ""
+    proto: [icmp]
+    dport: ""
+    target: ACCEPT
+    family: ipv4
+    limit: "1000/sec"
+    icmp_type: [echo-request]
+  - sid: wan_allow_icmpv6_control
+    name: WAN-Allow-ICMPv6-Control
+    src: wan
+    dest: ""
+    proto: [ipv6-icmp]
+    dport: ""
+    target: ACCEPT
+    family: ipv6
+    limit: "1000/sec"
+    icmp_type:
+      - echo-request
+      - echo-reply
+      - destination-unreachable
+      - packet-too-big
+      - time-exceeded
+      - bad-header
+      - unknown-header-type
+      - router-solicitation
+      - router-advertisement
+      - neighbour-solicitation
+      - neighbour-advertisement
+  - sid: wan_allow_icmpv6_mld
+    name: WAN-Allow-ICMPv6-MLD
+    src: wan
+    dest: ""
+    proto: [ipv6-icmp]
+    dport: ""
+    target: ACCEPT
+    family: ipv6
+    src_ip: "fe80::/10"
+    icmp_type: ["130/0", "131/0", "132/0", "143/0"]
+  - { sid: wan_allow_dhcpv6_client, name: WAN-Allow-DHCPv6-Client, src: wan, dest: "", proto: [udp], dport: "546", target: ACCEPT, family: ipv6 }
+  - { sid: wan_allow_dhcp_client, name: WAN-Allow-DHCP-Client, src: wan, dest: "", proto: [udp], dport: "68", target: ACCEPT, family: ipv4 }
+  - { sid: lan_allow_icmp, name: LAN-Allow-ICMP, src: lan, dest: "", proto: [icmp], dport: "", target: ACCEPT, family: ipv4 }
+  - { sid: lan_allow_dhcp, name: LAN-Allow-DHCP, src: lan, dest: "", proto: [udp], dport: "67", target: ACCEPT, family: ipv4 }
+  - { sid: lan_allow_dns, name: LAN-Allow-DNS, src: lan, dest: "", proto: [udp, tcp], dport: "53", target: ACCEPT }
+  - { sid: lan_allow_ssh, name: LAN-Allow-SSH, src: lan, dest: "", proto: [tcp], dport: "22", target: ACCEPT }
+  - { sid: lan_allow_luci_http, name: LAN-Allow-LuCI-HTTP, src: lan, dest: "", proto: [tcp], dport: "80", target: ACCEPT }
+  - { sid: lan_allow_luci_https, name: LAN-Allow-LuCI-HTTPS, src: lan, dest: "", proto: [tcp], dport: "443", target: ACCEPT }
+  - { sid: lan_allow_agh_ui, name: LAN-Allow-AGH-UI, src: lan, dest: "", proto: [tcp], dport: "8080", target: ACCEPT }
+  - { sid: lan_allow_honk_ui, name: LAN-Allow-honk-UI, src: lan, dest: "", proto: [tcp], dport: "9527", target: ACCEPT }
+  - { sid: lan_to_wan_all, name: LAN-to-WAN-All, src: lan, dest: wan, proto: [], dport: "", target: ACCEPT }
 
 # --- Network ------------------------------------------------------------------
 # router (routes/NATs, terminates the WAN) | ap (pure L2 access point).

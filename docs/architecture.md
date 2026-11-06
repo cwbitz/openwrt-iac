@@ -14,7 +14,7 @@ openwrt`:
 | `packages` | `packages` | `packages_enabled` | apk mirror, AdGuard Home/extra packages, SQM shaping |
 | `wireless` | `wireless` | `wireless_enabled` | radios, regulatory domain, SSIDs, roaming |
 | `dhcp` | `dhcp` | `dhcp_enabled` | per-zone dnsmasq instances |
-| `firewall` | `firewall` | `firewall_enabled` | zones, forwarding, per-zone rules |
+| `firewall` | `firewall` | `firewall_enabled` | default-deny zones + `firewall_custom_rules` |
 | `adguardhome` | `adguardhome` | `adguardhome_enabled` | seeds the per-host `.config/adguardhome/AdGuardHome.yaml` once |
 | `honk` | `honk` | `honk_enabled` | honk install + geo data; seeds the per-host `.config/honk/config.dae` once |
 | `opennds` | `opennds` | `opennds_enabled` | captive portal, local/remote FAS |

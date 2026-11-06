@@ -31,7 +31,7 @@ import sys
 
 INTERNAL = {"monitoring_listen_port", "monitoring_syslog_port"}
 TOOLING = {"helper_vault_password_file", "helper_ansible_vault_bin"}
-DERIVED = {"firewall_iot_ha_dest_ip"}
+DERIVED: set[str] = set()
 
 EXAMPLE = "inventory/host_vars/example/main.yml"
 SCAN_GLOBS = ["roles/*/defaults/main.yml"]
