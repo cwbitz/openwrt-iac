@@ -231,8 +231,8 @@ connecting. Do not edit the inventory automatically.
   the first Python runtime must already be installed.
 - `make python-install` — provision only the target Python runtime.
 - `make python-remove` — rollback: remove only the Python packages recorded by
-  the bootstrap role (`ANS_LIMIT=<host>` targets one).
-- `make deploy` — configure the device(s); `ANS_LIMIT=<host>` targets one. It is
+  the bootstrap role (`HOST=<host>` targets one).
+- `make deploy` — configure the device(s); `HOST=<host>` targets one. It is
   self-contained: the shared `scripts/run-with-ssh-agent.sh` prepares the
   Keychain agent (probe-gated by `agent-needed`) and the per-host private keys
   only when a key's permissions would be refused, then applies

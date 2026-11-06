@@ -83,7 +83,7 @@ cp -r inventory/host_vars/example \
 make vault-edit VAULT_FILE=inventory/host_vars/<host>/vault.yml
 
 make deploy                      # configure the device(s)
-make deploy ANS_LIMIT=<host>     # ...or a single device
+make deploy HOST=<host>          # ...or a single device
 ```
 
 `make host-init HOST=<host> HOST_IP=<ip>` scaffolds `host_vars/<host>/` from
@@ -166,7 +166,7 @@ Home, honk, openNDS and extra packages — is owned by the slice roles. See
 | Target | Purpose |
 | --- | --- |
 | `make install` | Install the pinned toolchain, prerequisites and collections |
-| `make deploy` | Configure the device(s); `ANS_LIMIT=<host>`, `ANS_EXTRA=<vars>` |
+| `make deploy` | Configure the device(s); `HOST=<host>`, `ANSIBLE_ARGS=<args>` |
 | `make dry-run` | `--check --diff` preview (templates and modules; bootstrap/Python service helpers are skipped) |
 | `make python-install` | Provision only the target Python runtime |
 | `make python-remove` | Remove only the Python packages the bootstrap role installed (rollback) |
