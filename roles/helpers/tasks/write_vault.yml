@@ -41,6 +41,15 @@
       no_log: true
       changed_when: false
 
+    - name: "[VaultWrite] Unquote simple scalar values"
+      ansible.builtin.command:
+        argv:
+          - python3
+          - "{{ inventory_dir }}/../scripts/unquote_vault.py"
+          - "{{ write_vault_tmp.path }}"
+      changed_when: false
+      no_log: true
+
     - name: "[VaultWrite] Encrypt into the vault file"
       ansible.builtin.command:
         argv:

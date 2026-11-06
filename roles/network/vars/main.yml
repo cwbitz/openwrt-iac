@@ -1,4 +1,5 @@
 ---
+pppoe_username: "{{ vault_pppoe_username | default('', true) }}"
 pppoe_password: "{{ vault_pppoe_password | default('', true) }}"
 
 openwrt_vlans_active: >-

@@ -120,18 +120,19 @@ Consequences to respect when editing:
   `inventory/host_vars/<host>/vault.yml` (no shared group vault). The shared
   `roles/helpers` role generates missing secrets with `openssl` on the control
   node, never rotates existing values and loads them into the run. Generate a
-  secret only when its consumer is active: a VLAN's `vault_wifi_<vlan>_key` only
-  when that VLAN is `enabled` (lan is always on), and `vault_opennds_faskey` only
-  when `opennds_enabled` — see [docs/wireless.md](docs/wireless.md) and
-  [docs/services.md](docs/services.md).
+  secret only when its consumer is active: a VLAN's `vault_wifi_key.<vlan>` only
+  when that VLAN is `enabled` and `wireless_enabled` (lan is always on),
+  `vault_opennds_faskey` only when `opennds_enabled`, and
+  `vault_honk_ui_secret` only when `honk_enabled` — see
+  [docs/wireless.md](docs/wireless.md) and [docs/services.md](docs/services.md).
 - Configuration seeding goes through `roles/helpers/tasks/seed_config.yml`
   (`seed_config_mode: seed_once`): it copies the per-host file only when the
   device has none, or still carries the package default recorded in the
   `seed_config_package_stamp`, then clears that stamp. An edited device file is
   never overwritten. AdGuard Home, honk (config + secrets) and Snort3 use it;
   do not hand-roll stat/copy/stamp blocks in a role.
-- Operator-set keys: `vault_root_password` and `vault_pppoe_password`. The root
-  SSH key PATHS and the PPPoE account name are non-secret and live in
+- Operator-set keys: `vault_root_password`, `vault_pppoe_username` and
+  `vault_pppoe_password`. The root SSH key PATHS are non-secret and live in
   `inventory/host_vars/<host>/main.yml` (`root_ssh_pubkey_file`,
   `root_ssh_privkey_file`, `pppoe_username`).
 - The vault password lives OUTSIDE the repo at

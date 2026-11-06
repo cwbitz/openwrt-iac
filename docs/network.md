@@ -18,8 +18,8 @@ leaves no stale address, zone or rule behind.
 
 `network_wan_proto` is `pppoe | dhcp | static | none`:
 
-- `pppoe` — the main router; `pppoe_username` (main.yml) / `vault_pppoe_password` are
-  then REQUIRED (the `secrets` slice asserts this for a `router`).
+- `pppoe` — the main router; `vault_pppoe_username` / `vault_pppoe_password` (vault)
+  are then REQUIRED (the `secrets` slice asserts this for a `router`).
 - `static` — uses `network_wan_ipaddr` / `network_wan_netmask` /
   `network_wan_gateway` / `network_wan_dns`.
 - `dhcp` — the typical bypass-router WAN.

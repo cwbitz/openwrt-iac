@@ -189,6 +189,7 @@ host-init: vault-init ## Scaffold host_vars/<HOST> + the inventory entry (HOST d
 		echo "host-init: $$dir/vault.yml exists, kept"; \
 	else \
 		python3 $(CURDIR)/scripts/render_clean_template.py --strip-blank-lines inventory/host_vars/example/vault.yml.example "$$dir/vault.yml"; \
+		python3 $(CURDIR)/scripts/sort_vault_keys.py "$$dir/vault.yml" >/dev/null; \
 		ansible-vault encrypt "$$dir/vault.yml"; \
 		echo "host-init: wrote encrypted $$dir/vault.yml"; \
 	fi; \

@@ -68,8 +68,6 @@ network_wan_device: ""
 network_lan_ports: ""
 # WAN uplink: pppoe (main router) | dhcp | static | none (AP / leaf).
 network_wan_proto: pppoe
-# PPPoE account name (non-secret; the password stays in vault.yml).
-pppoe_username: ""
 # Static-WAN parameters (network_wan_proto: static only).
 network_wan_ipaddr: ""
 network_wan_netmask: 255.255.255.0

@@ -79,7 +79,7 @@ cp -r inventory/host_vars/example \
    inventory/host_vars/<host>
 
 # Fill in hosts.yml and host_vars/<host>/main.yml, then set vault_root_password
-# and (for PPPoE) the password (the username is pppoe_username in main.yml):
+# and (for PPPoE) vault_pppoe_username / vault_pppoe_password:
 make vault-edit VAULT_FILE=inventory/host_vars/<host>/vault.yml
 
 make deploy                      # configure the device(s)

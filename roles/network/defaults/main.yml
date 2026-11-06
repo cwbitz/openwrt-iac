@@ -19,7 +19,6 @@ network_domain_suffix: internal
 network_wan_device: ""
 network_lan_ports: ""
 network_wan_proto: pppoe
-pppoe_username: ""
 network_wan_ipaddr: ""
 network_wan_netmask: 255.255.255.0
 network_wan_gateway: ""

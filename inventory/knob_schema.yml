@@ -52,7 +52,6 @@ operator_knob_schema:
     not (network_lan_ports is string) and not (network_lan_ports is mapping)) and
     ((network_lan_ports | map('string') | reject('match', '^[0-9]+(-[0-9]+)?$') | list | length) == 0))
   network_wan_proto: "network_wan_proto is not defined or (network_wan_proto | string) in [\"pppoe\", \"dhcp\", \"static\", \"none\"]"
-  pppoe_username: "pppoe_username is not defined or pppoe_username is string or pppoe_username is number"
   network_wan_ipaddr: "network_wan_ipaddr is not defined or network_wan_ipaddr is string or network_wan_ipaddr is number"
   network_wan_netmask: "network_wan_netmask is not defined or network_wan_netmask is string"
   network_wan_gateway: "network_wan_gateway is not defined or network_wan_gateway is string or network_wan_gateway is number"
