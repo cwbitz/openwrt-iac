@@ -281,8 +281,13 @@ monitoring_syslog_proto: "udp"
 
 # --- Snort3 IDS (snort3_enabled) ---------------------------------------------
 # Installs snort3 + libdaq3, seeds the per-host .config/snort3/snort.lua once,
-# optionally refreshes the Snort community rules, validates with `snort -T`, and
-# enables the snort service. Passive IDS (afpacket); IPS/NFQUEUE is not wired.
+# optionally refreshes the Snort rules, validates with `snort -T`, and enables
+# the snort service. Passive IDS (afpacket); IPS/NFQUEUE is not wired.
 snort3_enabled: false
 snort3_update_rules: true
+# Free community rules by default. For the VRT registered/subscriber ruleset,
+# use the snapshot matching the installed snort3 version (the 3.10 feed is
+# snortrules-snapshot-31000.tar.gz) and put the Oinkcode in
+# vault_snort3_oinkcode; the role appends ?oinkcode=... when it is set.
 snort3_rule_url: https://www.snort.org/downloads/community/snort3-community-rules.tar.gz
+# snort3_rule_url: https://www.snort.org/rules/snortrules-snapshot-31000.tar.gz

@@ -293,10 +293,12 @@ the Snort rules from `snort3_rule_url` into the assembled
 `snort -T`, and enables the `snort` service. The seeded configuration is
 passive IDS (`afpacket`) on `br-lan` with `HOME_NET 10.0.0.0/8`; edit the
 per-host config to change the interface or networks. IPS/NFQUEUE is not wired
-by the role. The default `snort3_rule_url` is the free Snort community rules;
-for the VRT registered/subscriber ruleset, set `snort3_rule_url` to the
-snort.org snapshot URL with `vault_snort3_oinkcode` and keep the Oinkcode in the
-vault.
+by the role. The default `snort3_rule_url` is the free Snort community rules.
+For the VRT registered/subscriber ruleset, set `snort3_rule_url` to the
+versioned snapshot URL (`https://www.snort.org/rules/snortrules-snapshot-<code>.tar.gz`,
+where the 3.10 feed is `31000`) and put the Oinkcode in
+`vault_snort3_oinkcode`; the role appends `?oinkcode=<value>` at download time.
+The snapshot must match the installed `snort3` version.
 
 ## openNDS (`opennds_enabled`)
 

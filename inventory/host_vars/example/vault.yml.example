@@ -44,6 +44,7 @@ vault_opennds_vouchers: []
 vault_honk_ui_secret: ""
 
 # --- Snort3 VRT rules (optional) ----------------------------------------------
-# Oinkcode from snort.org; empty uses the free Snort community rules. Set
-# snort3_rule_url to the VRT registered/subscriber URL with this value.
+# Oinkcode from snort.org. Leave empty for the free Snort community rules; set
+# snort3_rule_url to the VRT registered/subscriber snapshot URL to have the
+# role append ?oinkcode=<value> automatically.
 vault_snort3_oinkcode: ""

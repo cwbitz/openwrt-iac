@@ -64,25 +64,39 @@
     mode: "0755"
   when: snort3_update_rules | bool
 
+- name: Assert the VRT rule URL carries an Oinkcode
+  ansible.builtin.assert:
+    that:
+      - >-
+        ('snort.org/rules/' not in snort3_rule_url)
+        or (vault_snort3_oinkcode | default('', true) | string | trim | length > 0)
+    fail_msg: >-
+      snort3_rule_url points at the snort.org VRT rules but
+      vault_snort3_oinkcode is empty. Set it in the vault
+      (`make vault-edit HOST={{ inventory_hostname }}`) or use the free
+      community rules.
+    quiet: true
+  when: snort3_update_rules | bool
+
 - name: Download the Snort rules
   ansible.builtin.get_url:
-    url: "{{ snort3_rule_url }}"
-    dest: /tmp/snort3-community-rules.tar.gz
+    url: "{{ snort3_rules_url }}"
+    dest: /tmp/snort3-rules.tar.gz
     mode: "0600"
     timeout: 60
   when: snort3_update_rules | bool
   no_log: true
 
-- name: Extract the Snort community rules
+- name: Extract the Snort rules
   ansible.builtin.unarchive:
-    src: /tmp/snort3-community-rules.tar.gz
-    dest: /tmp/snort3-community-rules
+    src: /tmp/snort3-rules.tar.gz
+    dest: /tmp/snort3-rules
     remote_src: true
   when: snort3_update_rules | bool
 
-- name: Locate the extracted Snort community rules
+- name: Locate the extracted Snort rules
   ansible.builtin.find:
-    paths: /tmp/snort3-community-rules
+    paths: /tmp/snort3-rules
     patterns: "*.rules"
     recurse: true
     file_type: file
