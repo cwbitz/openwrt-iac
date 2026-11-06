@@ -1,3 +1,7 @@
+include {
+    secrets.dae
+}
+
 # Per-host honk configuration (operator-owned; seeded once, never overwritten).
 #
 # Copy this file to inventory/host_vars/<host>/.config/honk/config.dae and replace every
@@ -115,24 +119,5 @@ assets {
         geosite: 'https://gh-proxy.com/https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/release/geosite.dat'
         geoip: 'https://gh-proxy.com/https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/release/geoip.dat'
         route: direct
-    }
-}
-
-# Doona panel: http://<LAN-IP>:9527/. The first visit creates the admin account
-# (stored in `global.data_dir`), so no password lives in this file. For a
-# loopback-only panel use `listen: '127.0.0.1:9527'` +
-# `allow_anonymous_loopback: true` and drop `password_auth`; reach it through
-# an SSH tunnel.
-experimental {
-    native_api {
-        enabled: true
-        listen: '<LAN-IP>:9527'
-        password_auth: true
-        config_write: true
-        ui: 'embedded'
-    }
-    cache_file {
-        enabled: true
-        store_dns: true
     }
 }

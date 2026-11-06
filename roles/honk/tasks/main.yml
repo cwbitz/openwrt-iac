@@ -271,7 +271,7 @@
       - sed
       - -n
       - "s/^[[:space:]]*listen:[[:space:]]*'\\([^']*\\)'.*/\\1/p"
-      - /etc/honk/config.dae
+      - /etc/honk/secrets.dae
   register: honk_listen
   changed_when: false
   failed_when: false
@@ -285,20 +285,6 @@
   when:
     - honk_system.stat.exists
     - honk_listen.stdout_lines | default([]) | length > 0
-
-- name: Enforce password auth in system.dae
-  ansible.builtin.replace:
-    path: /etc/honk/system.dae
-    regexp: '(?m)^[ \t]*password_auth:.*$'
-    replace: "        password_auth: true"
-  when: honk_system.stat.exists
-
-- name: Drop the duplicate secret from system.dae
-  ansible.builtin.lineinfile:
-    path: /etc/honk/system.dae
-    regexp: '^[[:space:]]*secret:'
-    state: absent
-  when: honk_system.stat.exists
 
 - name: Drop anonymous loopback access from system.dae
   ansible.builtin.lineinfile:

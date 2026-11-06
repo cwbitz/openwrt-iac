@@ -65,13 +65,18 @@ The slice never renders `/etc/honk/config.dae`: the file belongs to the
 operator, because installations differ and because the Doona UI edits it in
 place (`native_api.config_write`). Put the complete per-host configuration in
 `inventory/host_vars/<host>/.config/honk/config.dae` (template:
-`inventory/host_vars/example/.config/honk/config.dae`, placeholders for the Doona listener
-and the subscription URL; the Doona admin account is created on the first UI
-visit and stored under `global.data_dir`); the role **seeds** it into
-`/etc/honk/config.dae` only when the device has no configuration yet, or still
-carries the package's own default. A file the device owns is never overwritten,
-so a deploy after a Doona edit leaves it alone; delete it on the device to
-re-seed from the inventory copy.
+`inventory/host_vars/example/.config/honk/config.dae`, placeholders for the
+subscription URL); the role **seeds** it into `/etc/honk/config.dae` only when
+the device has no configuration yet, or still carries the package's own default.
+A file the device owns is never overwritten, so a deploy after a Doona edit
+leaves it alone; delete it on the device to re-seed from the inventory copy.
+
+The native API block lives in a separate `secrets.dae` include
+(`inventory/host_vars/<host>/.config/honk/secrets.dae`, mode 0600) so the main
+`config.dae` stays editable: honk marks credential-bearing sources read-only,
+and a `secret` inline in `config.dae` would make the whole file read-only. The
+role seeds `secrets.dae` and syncs `vault_honk_ui_secret` into it; the main
+file includes it with `include { secrets.dae }`.
 
 Merging the fragments into that single file is supported: `include` is plain
 file composition, so the `subscription {}` and `experimental { native_api {} }`
@@ -142,6 +147,31 @@ mirrors `routing`: every group rule gets a `qname(...) -> googledns_<group>`
 line, direct domains resolve through AliDNS, and the two lists are kept in sync
 by hand. The cost is the duplication; a group with no live node also fails its
 domains' resolution (fail closed), which matches the traffic behaviour.
+
+### IPv6 and DNS leaks
+
+Enabling IPv6 on the main router does not by itself leak DNS. The DHCP slice
+leaves `ra_dns` off and `dhcpv6` disabled, so a LAN client keeps the resolver it
+got over DHCPv4 (AdGuard Home) and honk still answers every non-local name
+through the proxy groups. IPv6 forwarding goes through honk like IPv4; a group
+with no IPv6-capable node logs `no IPv6 alive node; falling back to IPv4 alive
+candidates` and carries dual-stack destinations over IPv4.
+
+A leak appears only when one of these is changed:
+
+- an IPv6 resolver other than AdGuard Home is advertised (or RA DNS is enabled
+  without making AdGuard Home listen on `::`);
+- IPv6 is routed direct (`ipversion(6) -> direct`, or a `dip(geoip:cn)` rule
+  placed before an IPv6 guard);
+- honk stops intercepting IPv6 while a public prefix is still handed out.
+
+For an IPv4-only node pool, keep LAN IPv6 off (`network_vlans.*.ipv6: false`)
+and set AdGuard Home's `aaaa_disabled: true` so the first resolver never returns
+an AAAA answer. If LAN IPv6 is handed out while the pool stays IPv4-only, add
+`ipversion(6) -> block` to the honk routing section as a fail-closed guard;
+`dns.ipversion_prefer: 4` only prefers A when an A answer is already known and is
+not a hard guarantee. IPv6-only destinations need at least one IPv6-capable node
+per group; dual-stack destinations do not.
 
 ### AdGuard Home as the first resolver
 

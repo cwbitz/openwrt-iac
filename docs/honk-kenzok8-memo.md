@@ -36,6 +36,6 @@ newer)**. At that point: switch the package, apply the adjustments below, and
 
 ## Configuration kept across the switch
 
-`dns.bind`, `password_auth`, group policies, DNS routing (including
+`dns.bind`, the native API `secret`, group policies, DNS routing (including
 `geosite:cbs`), the subscription `ua` choices, `nfqueue_enable` and the per-host
 `inventory/host_vars/<host>/.config/honk/config.dae` are package-independent and stay as-is.
