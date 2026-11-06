@@ -33,12 +33,15 @@ def export_hash(config):
 def parse_vlans(raw):
     vlans = {}
     for record in raw.split():
-        name, vlan_id, ipv4, ipv6, roaming = record.split(":")
+        name, vlan_id, ipv4, ipv6, roaming, wifi, isolate, two_g = record.split(":")
         vlans[name] = {
             "id": int(vlan_id),
             "ipv4": ipv4,
             "ipv6": ipv6,
             "roaming": roaming,
+            "wifi": wifi == "1",
+            "isolate": isolate == "1",
+            "2g_only": two_g == "1",
         }
     return vlans
 
@@ -55,15 +58,10 @@ def section_ids(show, section_type):
 def main():
     vlans = parse_vlans(os.environ.get("OWRT_VLANS", ""))
     enabled = os.environ.get("OWRT_ENABLED_VLANS", "").split()
-    keys = {
-        "lan": os.environ.get("OWRT_WIFI_LAN_KEY", ""),
-        "kid": os.environ.get("OWRT_WIFI_KID_KEY", ""),
-        "guest": os.environ.get("OWRT_WIFI_GUEST_KEY", ""),
-        "iot": os.environ.get("OWRT_WIFI_IOT_KEY", ""),
-    }
+    keys = json.loads(os.environ.get("OWRT_WIFI_KEYS", "{}"))
     country = os.environ.get("OWRT_WIFI_COUNTRY", "CN")
     ssid_base = os.environ.get("OWRT_WIFI_SSID_BASENAME", "MyWifi")
-    iot_2g_only = os.environ.get("OWRT_WIFI_IOT_2G_ONLY", "true") == "true"
+
     txpower = {
         "2g": os.environ.get("OWRT_WIFI_TXPOWER_2G", "16"),
         "5g": os.environ.get("OWRT_WIFI_TXPOWER_5G", "19"),
@@ -120,10 +118,9 @@ def main():
         uci("set", f"wireless.{section}.key={key}")
         uci("set", f"wireless.{section}.ssid={ssid_base}{vlan['id'] // 10}")
 
-        if iface in ("guest", "iot"):
+        if vlan["isolate"]:
             uci("set", f"wireless.{section}.isolate=1")
-            if iface == "guest":
-                uci("set", f"wireless.{section}.bridge_isolate=1")
+            uci("set", f"wireless.{section}.bridge_isolate=1")
 
         if roaming_enabled and vlan["roaming"] != "0":
             uci("set", f"wireless.{section}.ieee80211r=1")
@@ -141,11 +138,12 @@ def main():
                 print("WARNING: wpad-mbedtls not installed; skipping 802.11k/v (802.11r only).", file=sys.stderr)
 
     for iface in enabled:
-        if iface not in ("lan", "kid", "guest", "iot"):
+        vlan = vlans.get(iface)
+        if not vlan or not vlan["wifi"]:
             continue
         if first["2g"]:
             create_ap(f"w{iface}_2g", first["2g"], iface)
-        if iface == "iot" and iot_2g_only:
+        if vlan["2g_only"]:
             continue
         if first["5g"]:
             create_ap(f"w{iface}_5g", first["5g"], iface)

@@ -34,6 +34,9 @@
           - item.value.enabled | default(false) is boolean
           - item.value.ipv6 | default(false) is boolean
           - item.value.roaming | default(false) is boolean
+          - item.value.wifi | default(false) is boolean
+          - item.value.isolate | default(false) is boolean
+          - item.value['2g_only'] | default(false) is boolean
         fail_msg: "{{ inventory_hostname }}: invalid network_vlans.{{ item.key }}"
         quiet: true
       loop: "{{ network_vlans | dict2items }}"

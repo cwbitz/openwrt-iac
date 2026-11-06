@@ -49,12 +49,69 @@ network_mode: router
 # VLAN table. `enabled` gates whether the slices configure the VLAN (lan is
 # always on); `ipv6` / `roaming` opt the VLAN into the global switches below.
 network_vlans:
-  lan: { id: 10, ipv4: 192.168.10.1, enabled: true, ipv6: true, roaming: true }
-  kid: { id: 20, ipv4: 192.168.20.1, enabled: false, ipv6: true, roaming: true }
-  guest: { id: 30, ipv4: 192.168.30.1, enabled: false, ipv6: true, roaming: true }
-  prod: { id: 40, ipv4: 192.168.40.1, enabled: false, ipv6: true, roaming: true }
-  dev: { id: 50, ipv4: 192.168.50.1, enabled: false, ipv6: true, roaming: true }
-  iot: { id: 60, ipv4: 192.168.60.1, enabled: false, ipv6: true, roaming: true }
+  lan:
+    id: 10
+    ipv4: 192.168.10.1
+    enabled: true
+    ipv6: true
+    roaming: true
+    wifi: true
+    isolate: false
+    2g_only: false
+  kid:
+    id: 20
+    ipv4: 192.168.20.1
+    enabled: false
+    ipv6: true
+    roaming: true
+    wifi: true
+    isolate: false
+    2g_only: false
+  guest:
+    id: 30
+    ipv4: 192.168.30.1
+    enabled: false
+    ipv6: true
+    roaming: true
+    wifi: true
+    isolate: true
+    2g_only: false
+  prod:
+    id: 40
+    ipv4: 192.168.40.1
+    enabled: false
+    ipv6: true
+    roaming: true
+    wifi: false
+    isolate: false
+    2g_only: false
+  dev:
+    id: 50
+    ipv4: 192.168.50.1
+    enabled: false
+    ipv6: true
+    roaming: true
+    wifi: false
+    isolate: false
+    2g_only: false
+  iot:
+    id: 60
+    ipv4: 192.168.60.1
+    enabled: false
+    ipv6: true
+    roaming: true
+    wifi: true
+    isolate: true
+    2g_only: true
+  dmz:
+    id: 70
+    ipv4: 192.168.70.1
+    enabled: false
+    ipv6: false
+    roaming: false
+    wifi: false
+    isolate: false
+    2g_only: false
 network_netmask: 255.255.255.0
 network_blackhole_vlan: 666
 network_wan6_prefix_length: 62
@@ -82,7 +139,6 @@ network_require_ipv6: true
 wifi_country: CN
 # SSIDs are <basename><index> (lan=0, kid=2, ...).
 wifi_ssid_basename: MyWifi
-wifi_iot_2g_only: true
 wifi_txpower_2g: 16
 wifi_txpower_5g: 19
 wifi_txpower_6g: 20

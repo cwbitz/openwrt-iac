@@ -40,10 +40,10 @@ def test_wireless_parses_vlan_records():
     wireless = load("wireless", "roles/wireless/files/wireless.py")
 
     assert wireless.parse_vlans(
-        "lan:10:192.168.10.1:1:1 kid:20:192.168.20.1:0:0"
+        "lan:10:192.168.10.1:1:1:1:0:0 kid:20:192.168.20.1:0:0:0:1:1"
     ) == {
-        "lan": {"id": 10, "ipv4": "192.168.10.1", "ipv6": "1", "roaming": "1"},
-        "kid": {"id": 20, "ipv4": "192.168.20.1", "ipv6": "0", "roaming": "0"},
+        "lan": {"id": 10, "ipv4": "192.168.10.1", "ipv6": "1", "roaming": "1", "wifi": True, "isolate": False, "2g_only": False},
+        "kid": {"id": 20, "ipv4": "192.168.20.1", "ipv6": "0", "roaming": "0", "wifi": False, "isolate": True, "2g_only": True},
     }
 
 

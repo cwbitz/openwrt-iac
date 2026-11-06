@@ -60,7 +60,6 @@ operator_knob_schema:
   network_require_ipv6: "network_require_ipv6 is not defined or network_require_ipv6 is boolean"
   wifi_country: "wifi_country is not defined or wifi_country is string"
   wifi_ssid_basename: "wifi_ssid_basename is not defined or wifi_ssid_basename is string"
-  wifi_iot_2g_only: "wifi_iot_2g_only is not defined or wifi_iot_2g_only is boolean"
   wifi_txpower_2g: "wifi_txpower_2g is not defined or ((wifi_txpower_2g is number) and not (wifi_txpower_2g is boolean))"
   wifi_txpower_5g: "wifi_txpower_5g is not defined or ((wifi_txpower_5g is number) and not (wifi_txpower_5g is boolean))"
   wifi_txpower_6g: "wifi_txpower_6g is not defined or ((wifi_txpower_6g is number) and not (wifi_txpower_6g is boolean))"
