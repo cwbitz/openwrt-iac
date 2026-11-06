@@ -150,9 +150,11 @@ key until `FORCE=1` is passed, so verify them before overriding.
 ## Firmware vs Ansible
 
 Bake into the image only a first-boot management IP/interface, the packages the
-operator chose and LuCI. The management credential is not baked:
-`vault_root_password` (set once via LuCI/console) and/or
-`root_ssh_pubkey_file` are installed by the `system` slice. Everything else
+operator chose and LuCI. The management credential is not baked: set the root
+password once via LuCI/console, then put the same value in `vault_root_password`
+if Ansible should fall back to password auth. The `system` slice installs only
+the root SSH public key (`root_ssh_pubkey_file`); it never writes the root
+password to the device. Everything else
 — PPPoE, VLANs, hostname/timezone, IPv6, firewall, wireless, DHCP/DNS, AdGuard
 Home, honk, openNDS and extra packages — is owned by the slice roles. See
 [docs/firmware.md](docs/firmware.md).

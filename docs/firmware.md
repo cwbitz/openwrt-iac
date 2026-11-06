@@ -7,11 +7,13 @@ The image must only:
    ImageBuilder/ASU decision — the role probes capabilities), and
 3. ship LuCI (add `luci` to `openwrt_extra_packages` if it is missing).
 
-The management credential is user-provided (`vault_root_password` and/or the
-root SSH public-key path `root_ssh_pubkey_file` in
-`host_vars/<host>/main.yml`), not baked. The first Ansible run installs the
-Python runtime (`roles/bootstrap`) unless the image already bakes it; bake it only
-to avoid that first download. Everything else — PPPoE, VLANs,
+The management credential is user-provided: set the root password once via
+LuCI/console and put the same value in `vault_root_password` for Ansible's SSH
+login, or rely on the root SSH public key at `root_ssh_pubkey_file` in
+`host_vars/<host>/main.yml`. Neither is baked, and the `system` slice installs
+only the public key — it never writes the root password. The first Ansible run
+installs the Python runtime (`roles/bootstrap`) unless the image already bakes
+it; bake it only to avoid that first download. Everything else — PPPoE, VLANs,
 hostname/timezone, IPv6, firewall, wireless, DHCP/DNS, AdGuard Home, honk,
 openNDS and extra packages — is owned by the slice roles and exposed as
 variables.
