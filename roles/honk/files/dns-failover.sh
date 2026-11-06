@@ -10,6 +10,7 @@ agh_init=${AGH_INIT:-/etc/init.d/adguardhome}
 dnsmasq_cfg=${DNSMASQ_CONFIG:-/etc/config/dhcp}
 dnsmasq_init=${DNSMASQ_INIT:-/etc/init.d/dnsmasq}
 state=${HONK_FAILOVER_STATE:-/etc/honk/dns-upstream.endpoints}
+honk_cfg=${HONK_CONFIG:-/etc/honk/config.dae}
 direct_agh=223.5.5.5:53
 direct_dnsmasq=223.5.5.5#53
 agh_aliases='223.5.5.5 223.5.5.5:53 119.29.29.29 119.29.29.29:53'
@@ -29,8 +30,9 @@ honk_running() {
 }
 
 honk_dns_endpoints() {
-    netstat -lnup 2>/dev/null | awk '
-        $1 ~ /^udp/ && $NF ~ /\/honk-core$/ && $4 ~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+:[0-9]+$/ {
+    port=$(sed -n "s/^[[:space:]]*bind:[[:space:]]*'[^']*:\([0-9][0-9]*\)'.*/\1/p" "$honk_cfg" 2>/dev/null | head -1)
+    netstat -lnup 2>/dev/null | awk -v port="$port" '
+        $1 ~ /^udp/ && $NF ~ /\/honk-core$/ && $4 ~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+:[0-9]+$/ && (port == "" || $4 ~ (":" port "$")) {
             split($4, part, ":")
             host = part[1]
             if (host == "0.0.0.0")
