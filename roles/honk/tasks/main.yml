@@ -205,47 +205,60 @@
         mode: "0600"
       when: honk_package_config.stat.exists
 
-- name: Check the per-host honk configuration
-  ansible.builtin.stat:
-    path: "{{ honk_config_source }}"
-  register: honk_config_stat
-  delegate_to: localhost
-  become: false
-  check_mode: false
-
-- name: Check the device-owned honk configuration
-  ansible.builtin.stat:
-    path: /etc/honk/config.dae
-  register: honk_dest
-
-- name: Read the package default checksum stamp
-  ansible.builtin.slurp:
-    src: /etc/honk/.config.dae.pkg
-  register: honk_stamp_raw
-  failed_when: false
-
 - name: Seed the per-host honk configuration on first install
-  ansible.builtin.copy:
-    src: "{{ honk_config_source }}"
-    dest: /etc/honk/config.dae
-    owner: root
-    group: root
-    mode: "0600"
-  when:
-    - honk_config_stat.stat.exists | default(false)
-    - not honk_dest.stat.exists
-      or ((honk_stamp_raw.content | default('') | b64decode | trim) == (honk_dest.stat.checksum | default('')))
-  no_log: true
-  notify: Reload honk
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: seed_config
+  vars:
+    seed_config_tag: honk
+    seed_config_mode: seed_once
+    seed_config_source: "{{ honk_config_source }}"
+    seed_config_dest: /etc/honk/config.dae
+    seed_config_owner: root
+    seed_config_group: root
+    seed_config_file_mode: "0600"
+    seed_config_secret: true
+    seed_config_package_stamp: /etc/honk/.config.dae.pkg
+    seed_config_notify: Reload honk
 
-- name: Remove the package default checksum after seeding
-  ansible.builtin.file:
-    path: /etc/honk/.config.dae.pkg
-    state: absent
+- name: Seed the per-host honk secrets configuration on first install
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: seed_config
+  vars:
+    seed_config_tag: honk
+    seed_config_mode: seed_once
+    seed_config_source: "{{ honk_secrets_source }}"
+    seed_config_dest: /etc/honk/secrets.dae
+    seed_config_owner: root
+    seed_config_group: root
+    seed_config_file_mode: "0600"
+    seed_config_secret: true
+    seed_config_notify: Restart honk
+
+- name: Read the native API auth line
+  ansible.builtin.command:
+    argv:
+      - sed
+      - -nE
+      - "s/^[[:space:]]*(secret|password_auth):.*/\\1/p"
+      - /etc/honk/secrets.dae
+  register: honk_auth
+  changed_when: false
+  failed_when: false
+  when: honk_ui_secret | length > 0
+
+- name: Keep the native API secret in sync
+  ansible.builtin.replace:
+    path: /etc/honk/secrets.dae
+    regexp: '(?m)^[ \t]*(secret|password_auth):.*$'
+    replace: "        secret: '{{ honk_ui_secret }}'"
   when:
-    - honk_config_stat.stat.exists | default(false)
-    - not honk_dest.stat.exists
-      or ((honk_stamp_raw.content | default('') | b64decode | trim) == (honk_dest.stat.checksum | default('')))
+    - honk_ui_secret | length > 0
+    - honk_auth is defined
+    - honk_auth.stdout | default('') | trim | length > 0
+  no_log: true
+  notify: Restart honk
 
 - name: Check the honk system config
   ansible.builtin.stat:
