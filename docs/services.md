@@ -236,9 +236,9 @@ alone (`fallback_dns` covers that window). Without the target Python runtime
 the probe is skipped and the watcher falls back to process state.
 
 `native_api.listen` is plain HTTP: bind it to loopback (reach it through an SSH
-tunnel) or keep it on a trusted LAN with `password_auth: true` (first visit
-creates the admin) or a `secret` token, and terminate TLS at a reverse proxy
-before exposing it beyond that.
+tunnel) or keep it on a trusted LAN with a nonempty `secret` (static token) or
+`password_auth: true` (first visit creates the admin account), and terminate TLS
+at a reverse proxy before exposing it beyond that.
 
 ### DNS for local zones
 
