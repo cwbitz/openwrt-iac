@@ -20,6 +20,7 @@ openwrt`:
 | `opennds` | `opennds` | `opennds_enabled` | captive portal, local/remote FAS |
 | `monitoring` | `monitoring` | `monitoring_enabled` | prometheus-node-exporter-lua |
 | `snort3` | `snort3` | `snort3_enabled` | passive IDS: package, config seed, Snort community rules |
+| `suricata` | `suricata` | `suricata_enabled` | passive IDS: config seed, Emerging Threats rules |
 
 The enable toggle is the `when:` of the role entry in `playbooks/openwrt.yml`, so
 disabling a slice skips every task it owns; the `network` role's topology

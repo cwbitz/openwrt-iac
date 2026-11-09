@@ -1,0 +1,6 @@
+---
+- name: Restart suricata
+  ansible.builtin.command:
+    argv: [/etc/init.d/suricata, restart]
+  changed_when: false
+  failed_when: false

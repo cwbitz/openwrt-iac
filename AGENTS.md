@@ -52,9 +52,9 @@ All source files, comments and markdown docs are **English**.
 This project manages EXACTLY ONE layer: the **OpenWrt device(s)** listed in
 `inventory/hosts.yml` under the `openwrt` group. It configures the network/VLANs
 (router or pure-AP mode), system, packages, wireless, DHCP/DNS, firewall and the
-opt-in services (AdGuard Home, honk, openNDS). The repo root IS the Ansible
-project root (there is no nested `ansible/` directory); paths here are relative
-to the repo root.
+opt-in services (AdGuard Home, honk, openNDS, Snort3 and Suricata). The repo
+root IS the Ansible project root (there is no nested `ansible/` directory);
+paths here are relative to the repo root.
 
 One inventory can hold several devices: each keeps its complete knob set in
 `inventory/host_vars/<host>/main.yml`, and its own secrets in
@@ -129,8 +129,8 @@ Consequences to respect when editing:
   (`seed_config_mode: seed_once`): it copies the per-host file only when the
   device has none, or still carries the package default recorded in the
   `seed_config_package_stamp`, then clears that stamp. An edited device file is
-  never overwritten. AdGuard Home, honk (config + secrets) and Snort3 use it;
-  do not hand-roll stat/copy/stamp blocks in a role.
+  never overwritten. AdGuard Home, honk (config + secrets), Snort3 and Suricata
+  use it; do not hand-roll stat/copy/stamp blocks in a role.
 - Operator-set keys: `vault_root_password`, `vault_pppoe_username` and
   `vault_pppoe_password`. The root SSH key PATHS are non-secret and live in
   `inventory/host_vars/<host>/main.yml` (`root_ssh_pubkey_file`,
@@ -318,7 +318,7 @@ Topic guides under `docs/`; the mandatory rules above win on conflict.
   Wi-Fi keys.
 - [docs/firewall.md](docs/firewall.md) — zones, forwarding matrix and the
   per-zone rule blocks.
-- [docs/services.md](docs/services.md) — AdGuard Home, honk and openNDS; the
-  package-vs-service toggle rule.
+- [docs/services.md](docs/services.md) — AdGuard Home, honk, openNDS, Snort3 and
+  Suricata; the package-vs-service toggle rule.
 - [docs/firmware.md](docs/firmware.md) — what the image bakes vs what Ansible
   owns.

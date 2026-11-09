@@ -75,3 +75,7 @@
     - role: snort3
       tags: [snort3]
       when: snort3_enabled | default(false) | bool and not (ansible_check_mode | default(false))
+
+    - role: suricata
+      tags: [suricata]
+      when: suricata_enabled | default(false) | bool and not (ansible_check_mode | default(false))

@@ -16,7 +16,9 @@ installs the Python runtime (`roles/bootstrap`) unless the image already bakes
 it; bake it only to avoid that first download. Everything else — PPPoE, VLANs,
 hostname/timezone, IPv6, firewall, wireless, DHCP/DNS, AdGuard Home, honk,
 openNDS and extra packages — is owned by the slice roles and exposed as
-variables.
+variables. Out-of-tree packages are the exception: Suricata must come from the
+gromfeeds feed baked into the image, and its slice configures the installed
+package without adding the feed or installing it.
 Baked values are static and survive `sysupgrade` with "keep configuration";
 ASU/`owut` upgrades preserve `/etc/config` and the overlay. Do NOT add per-device
 service configuration back into the image.

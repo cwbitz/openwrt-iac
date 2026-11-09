@@ -291,3 +291,19 @@ snort3_update_rules: true
 # vault_snort3_oinkcode; the role appends ?oinkcode=... when it is set.
 snort3_rule_url: https://www.snort.org/downloads/community/snort3-community-rules.tar.gz
 # snort3_rule_url: https://www.snort.org/rules/snortrules-snapshot-31000.tar.gz
+
+# --- Suricata IDS (suricata_enabled) -----------------------------------------
+# Expects the `suricata` package from the gromfeeds feed in the firmware and
+# seeds the per-host .config/suricata/suricata.yaml once. Rules are downloaded
+# by Ansible into /etc/suricata/rules (persistent; the package's /var/lib
+# staging is tmpfs), validated with `suricata -T`, and the suricata service is
+# enabled. Passive IDS (af-packet); IPS/NFQUEUE is not wired by this slice.
+suricata_enabled: false
+# UCI interface name (resolved to its kernel device) or a kernel device.
+suricata_interface: lan
+# 0 = built-in event rules only, 1 = minimal, 2 = standard, 3 = full ET Open.
+suricata_rules_tier: 1
+# Refresh the rule set on every run; set false to keep the device copy.
+suricata_update_rules: true
+# Must match the installed Suricata major.minor (the 8.0 package uses 8.0).
+suricata_rule_base_url: https://rules.emergingthreats.net/open/suricata-8.0

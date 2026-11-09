@@ -1,0 +1,216 @@
+---
+- name: Check the installed Suricata runtime
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - /usr/bin/suricata
+    - /usr/share/suricata/rules
+  register: suricata_runtime
+
+- name: Assert the firmware ships Suricata
+  ansible.builtin.assert:
+    that:
+      - suricata_runtime.results | rejectattr('stat.exists') | list | length == 0
+    fail_msg: >-
+      Suricata is not installed on {{ inventory_hostname }}. Build the
+      `suricata` package from the gromfeeds feed into the image (Suricata 8,
+      with AF_PACKET support), then re-run this slice.
+    quiet: true
+
+- name: Assert the rule tier is supported
+  ansible.builtin.assert:
+    that:
+      - (suricata_rules_tier | int) in [0, 1, 2, 3]
+    fail_msg: >-
+      suricata_rules_tier must be 0 (built-in events), 1 (minimal),
+      2 (standard) or 3 (full ET Open); got {{ suricata_rules_tier }}.
+    quiet: true
+
+- name: Read the Suricata build options
+  ansible.builtin.command:
+    argv: [suricata, --build-info]
+  register: suricata_build_info
+  changed_when: false
+
+- name: Assert the installed Suricata supports AF_PACKET
+  ansible.builtin.assert:
+    that:
+      - suricata_build_info.stdout is search('(?m)^Features:.*\bAF_PACKET\b')
+    fail_msg: >-
+      The installed Suricata was built without AF_PACKET support, so the
+      passive IDS slice cannot capture traffic. Rebuild the gromfeeds package
+      with SURICATA_ENABLE_AF_PACKET enabled.
+    quiet: true
+
+- name: Check the per-host Suricata configuration
+  delegate_to: localhost
+  become: false
+  ansible.builtin.stat:
+    path: "{{ suricata_config_source }}"
+  register: suricata_config_source_stat
+
+- name: Require the per-host Suricata configuration
+  ansible.builtin.assert:
+    that:
+      - suricata_config_source_stat.stat.exists
+    fail_msg: >-
+      {{ suricata_config_source }} is missing. Copy it from
+      inventory/host_vars/example/.config/suricata/suricata.yaml and keep it in
+      the host's .config tree, or the slice cannot seed a configuration.
+    quiet: true
+
+- name: Resolve the kernel device behind the capture interface
+  ansible.builtin.command:
+    argv: [uci, -q, get, "network.{{ suricata_interface }}.device"]
+  register: suricata_iface_device
+  changed_when: false
+  failed_when: false
+
+- name: Select the kernel device to capture
+  ansible.builtin.set_fact:
+    suricata_capture_device: >-
+      {{ (suricata_iface_device.stdout | default('') | trim) or suricata_interface }}
+
+- name: Check the capture device
+  ansible.builtin.command:
+    argv: [ip, link, show, "{{ suricata_capture_device }}"]
+  register: suricata_capture_check
+  changed_when: false
+  failed_when: false
+
+- name: Fail when the capture device does not exist
+  ansible.builtin.assert:
+    that:
+      - (suricata_capture_check.rc | default(0)) == 0
+    fail_msg: >-
+      suricata_interface '{{ suricata_interface }}' resolves to
+      '{{ suricata_capture_device }}', which is not a device on
+      {{ inventory_hostname }}. Use a UCI interface name (e.g. lan) or the
+      kernel device (e.g. br-lan).
+    quiet: true
+
+- name: Ensure the Suricata directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - /etc/suricata
+    - "{{ suricata_rule_dir }}"
+    - /var/log/suricata
+    - /etc/openwrt-iac
+
+- name: Check the installed Suricata configuration
+  ansible.builtin.stat:
+    path: /etc/suricata/suricata.yaml
+    checksum_algorithm: sha256
+  register: suricata_installed_config
+
+- name: Check the package-default fingerprint
+  ansible.builtin.stat:
+    path: "{{ suricata_config_stamp }}"
+  register: suricata_package_stamp
+
+- name: Check the first-run adoption marker
+  ansible.builtin.stat:
+    path: "{{ suricata_seed_marker }}"
+  register: suricata_seed_marker_stat
+
+- name: Adopt the installed configuration on first management
+  ansible.builtin.copy:
+    content: "{{ suricata_installed_config.stat.checksum }}\n"
+    dest: "{{ suricata_config_stamp }}"
+    owner: root
+    group: root
+    mode: "0600"
+  when:
+    - suricata_installed_config.stat.exists
+    - not suricata_package_stamp.stat.exists
+    - not suricata_seed_marker_stat.stat.exists
+
+- name: Seed the per-host Suricata configuration
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: seed_config
+  vars:
+    seed_config_tag: suricata
+    seed_config_mode: seed_once
+    seed_config_source: "{{ suricata_config_source }}"
+    seed_config_dest: /etc/suricata/suricata.yaml
+    seed_config_owner: root
+    seed_config_group: root
+    seed_config_file_mode: "0600"
+    seed_config_package_stamp: "{{ suricata_config_stamp }}"
+    seed_config_notify: Restart suricata
+
+- name: Record the first-run adoption
+  ansible.builtin.copy:
+    content: "managed\n"
+    dest: "{{ suricata_seed_marker }}"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Refresh the Suricata rules
+  ansible.builtin.include_tasks: rules.yml
+  when: suricata_update_rules | bool
+
+- name: Validate the Suricata configuration
+  ansible.builtin.command:
+    argv: [suricata, -T, -c, /etc/suricata/suricata.yaml]
+  register: suricata_validate
+  changed_when: false
+  failed_when: false
+
+- name: Fail when the Suricata configuration is invalid
+  ansible.builtin.fail:
+    msg: >-
+      Suricata rejected /etc/suricata/suricata.yaml:
+      {{ ((suricata_validate.stderr | default('')) ~ '\n' ~ (suricata_validate.stdout | default(''))) | trim }}
+  when: suricata_validate.rc | default(0) != 0
+
+- name: Configure the Suricata service
+  openwrt_uci:
+    key: "{{ item.key }}"
+    value: "{{ item.value }}"
+  loop:
+    - { key: suricata.main, value: suricata }
+    - { key: suricata.main.enabled, value: "1" }
+    - { key: suricata.main.interface, value: "{{ suricata_capture_device }}" }
+    - { key: suricata.main.mode, value: af-packet }
+    - { key: suricata.main.rules_tier, value: "{{ suricata_rules_tier }}" }
+    - { key: suricata.main.rules_autoupdate, value: "0" }
+  loop_control:
+    label: "{{ item.key }}"
+  notify: Restart suricata
+
+- name: Enable and start Suricata
+  community.general.openwrt_init:
+    name: suricata
+    enabled: true
+    state: started
+  failed_when: false
+
+- name: Apply the pending Suricata restart
+  ansible.builtin.meta: flush_handlers
+
+- name: Wait for Suricata to start
+  ansible.builtin.command:
+    argv: [pidof, suricata]
+  register: suricata_pid
+  until: (suricata_pid.rc | default(1)) == 0
+  retries: 15
+  delay: 2
+  changed_when: false
+  failed_when: false
+
+- name: Fail when Suricata did not stay running
+  ansible.builtin.assert:
+    that:
+      - (suricata_pid.rc | default(1)) == 0
+    fail_msg: >-
+      Suricata did not stay running on {{ inventory_hostname }}. Check
+      `logread -e suricata`; the usual causes are a capture interface that
+      disappeared, an unreadable rule set, or a configuration that passes
+      `suricata -T` but fails the capture mode.
+    quiet: true

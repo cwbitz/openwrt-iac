@@ -1,0 +1,6 @@
+---
+suricata_enabled: false
+suricata_interface: lan
+suricata_rules_tier: 1
+suricata_update_rules: true
+suricata_rule_base_url: https://rules.emergingthreats.net/open/suricata-8.0

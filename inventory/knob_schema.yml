@@ -39,6 +39,17 @@ operator_knob_schema:
   snort3_rule_url: >-
     (snort3_rule_url | default('', true) | string | trim) == '' or
     (snort3_rule_url | string) is match('^https?://[^\s]+$')
+  suricata_enabled: "suricata_enabled is not defined or suricata_enabled is boolean"
+  suricata_interface: "suricata_interface is not defined or suricata_interface is string"
+  suricata_rules_tier: >-
+    suricata_rules_tier is not defined or
+    (((suricata_rules_tier | string) is match('^[0-9]+$')) and
+    ((suricata_rules_tier | int) >= 0) and ((suricata_rules_tier | int) <= 3))
+  suricata_update_rules: "suricata_update_rules is not defined or suricata_update_rules is boolean"
+  suricata_rule_base_url: >-
+    suricata_rule_base_url is not defined or
+    (suricata_update_rules | default(true) | bool) == false or
+    ((suricata_rule_base_url | string | trim) is match('^https?://[^\s]+$'))
   network_mode: "network_mode is not defined or (network_mode | string) in [\"router\", \"ap\"]"
   network_vlans: "network_vlans is not defined or network_vlans is mapping"
   network_netmask: "network_netmask is not defined or network_netmask is string"

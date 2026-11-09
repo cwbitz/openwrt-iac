@@ -1,0 +1,25 @@
+---
+suricata_config_source: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/suricata/suricata.yaml"
+suricata_config_stamp: /etc/suricata/.suricata.yaml.pkg
+suricata_seed_marker: /etc/openwrt-iac/suricata-seeded
+suricata_rule_dir: /etc/suricata/rules
+suricata_staging_dir: /tmp/suricata-rules
+suricata_rule_base_url_clean: "{{ suricata_rule_base_url | regex_replace('/+$', '') }}"
+
+suricata_tier1_rules:
+  - emerging-exploit
+  - emerging-malware
+  - emerging-trojan
+  - emerging-mobile_malware
+  - emerging-web-server
+
+suricata_tier2_rules: >-
+  {{ suricata_tier1_rules
+     + ['emerging-dos', 'emerging-dns', 'emerging-scan', 'emerging-worm',
+        'emerging-user-agents', 'emerging-compromised', 'emerging-botcc',
+        'emerging-botcc.portgrouped'] }}
+
+suricata_rule_names: >-
+  {{ suricata_tier1_rules if (suricata_rules_tier | int) == 1
+     else suricata_tier2_rules if (suricata_rules_tier | int) == 2
+     else [] }}

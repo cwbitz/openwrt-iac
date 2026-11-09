@@ -303,6 +303,44 @@ where the 3.10 feed is `31000`) and put the Oinkcode in
 `vault_snort3_oinkcode`; the role appends `?oinkcode=<value>` at download time.
 The snapshot must match the installed `snort3` version.
 
+## Suricata IDS (`suricata_enabled`)
+
+Expects the `suricata` package built from the
+[gromfeeds](https://github.com/Grommish/gromfeeds) feed into the firmware
+(Suricata 8 with AF_PACKET); the slice does not add that feed or install the
+package. It seeds
+`inventory/host_vars/<host>/.config/suricata/suricata.yaml` into
+`/etc/suricata/suricata.yaml` once (operator-owned afterwards), writes the
+`/etc/config/suricata` UCI section, refreshes the selected Emerging Threats
+Open tier into `/etc/suricata/rules`, validates with `suricata -T`, and enables
+the `suricata` service.
+
+`suricata_interface` is a UCI interface name (`lan`, `guest`, ...) resolved to
+its kernel device through `uci get network.<name>.device`, or a kernel device
+such as `br-lan`. The slice runs passively (`af-packet`) on that device; IPS /
+NFQUEUE is not wired.
+
+`suricata_rules_tier` selects the rule set: `0` built-in event rules only, `1`
+minimal (exploit, malware, trojan, mobile malware, web server), `2` standard
+(adds DoS, DNS, scan, worm, user-agent, compromised and botnet rules), `3` the
+full ET Open archive. Tier 1 is the default. `suricata_update_rules` refreshes
+the set from `suricata_rule_base_url` on every run; the base path must match the
+installed Suricata major.minor (`.../open/suricata-8.0` for this package).
+Tier 3 needs overlay space for the full archive, so keep tier 1 or 2 on a device
+with a small overlay.
+Rules live in `/etc/suricata/rules` so they survive a reboot: the package's
+`suricata-rules` helper writes to the tmpfs `/var/lib/suricata/rules`, so the
+slice disables its daily cron (`rules_autoupdate 0`) and owns the rule set
+instead. A shrinking tier prunes only the managed `emerging-*.rules` files, so
+private rules left in that directory survive.
+
+The seeded configuration keeps the package's `threshold.config` and
+`classification.config`, and `suricata.yaml` continues the package's syslog
+alert output; edit `/etc/suricata/threshold.config` on the device for
+suppressions. `/var/log` is tmpfs, so local logs do not survive a reboot — use
+`monitoring_syslog_target` to forward them, or repoint the EVE output at
+persistent storage.
+
 ## openNDS (`opennds_enabled`)
 
 A guest captive portal on `opennds_interface` (must be an enabled VLAN): the
