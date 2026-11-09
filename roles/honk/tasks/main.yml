@@ -93,6 +93,11 @@
     argv: [apk, update]
   changed_when: false
 
+- name: Check for an operator-owned honk configuration
+  ansible.builtin.stat:
+    path: /etc/honk/config.dae
+  register: honk_config_preexisting
+
 - name: Install honk and its LuCI app
   community.general.apk:
     name:
@@ -190,7 +195,9 @@
     label: "{{ item.item }}"
 
 - name: Record the package default config checksum on first install
-  when: honk_install.changed | bool
+  when:
+    - honk_install.changed | bool
+    - not honk_config_preexisting.stat.exists
   # noqa: no-handler
   block:
     - name: Stat the package default config
