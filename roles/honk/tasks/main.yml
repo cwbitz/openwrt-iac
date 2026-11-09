@@ -274,44 +274,21 @@
   no_log: true
   notify: Restart honk
 
-- name: Check the honk system config
-  ansible.builtin.stat:
-    path: /etc/honk/system.dae
-  register: honk_system
+- name: Create the honk service section
+  openwrt_uci:
+    key: honk.config
+    value: honk
 
-- name: Read the listener from the honk config
-  ansible.builtin.command:
-    argv:
-      - sed
-      - -n
-      - "s/^[[:space:]]*listen:[[:space:]]*'\\([^']*\\)'.*/\\1/p"
-      - /etc/honk/secrets.dae
-  register: honk_listen
-  changed_when: false
-  failed_when: false
-  when: honk_system.stat.exists
+- name: Point the honk service at the operator configuration
+  openwrt_uci:
+    key: honk.config.config_file
+    value: /etc/honk/config.dae
 
-- name: Keep the system.dae listener in sync
-  ansible.builtin.replace:
-    path: /etc/honk/system.dae
-    regexp: '(?m)^[ \t]*listen:.*$'
-    replace: "        listen: '{{ honk_listen.stdout_lines | first }}'"
-  when:
-    - honk_system.stat.exists
-    - honk_listen.stdout_lines | default([]) | length > 0
-
-- name: Drop anonymous loopback access from system.dae
-  ansible.builtin.lineinfile:
-    path: /etc/honk/system.dae
-    regexp: '^[[:space:]]*allow_anonymous_loopback:'
-    state: absent
-  when: honk_system.stat.exists
-
-- name: Tighten the system.dae permissions
-  ansible.builtin.file:
-    path: /etc/honk/system.dae
-    mode: "0600"
-  when: honk_system.stat.exists
+- name: Enable and start the honk service
+  community.general.openwrt_init:
+    name: honk
+    enabled: true
+    state: started
 
 - name: Install the NFQUEUE cleanup guard
   ansible.builtin.copy:

@@ -60,10 +60,6 @@ served by honk itself; no separate Doona package or service exists.
 
 ### Operator-owned configuration
 
-While the deployment uses the kenzok8 package (until the official apk ships
-`dns.bind`), the temporary adaptations and the switch checklist live in
-[honk-kenzok8-memo.md](honk-kenzok8-memo.md); delete that memo after the switch.
-
 The slice never renders `/etc/honk/config.dae`: the file belongs to the
 operator, because installations differ and because the Doona UI edits it in
 place (`native_api.config_write`). Put the complete per-host configuration in
@@ -135,9 +131,10 @@ running. UDP and TCP traffic are unaffected and only the kernel flow evidence is
 missing. Enabling it needs an image built with `CONFIG_DEBUG_INFO_BTF`,
 `CONFIG_FUNCTION_TRACER` and `CONFIG_DYNAMIC_FTRACE` (OpenWrt menus:
 `CONFIG_KERNEL_DEBUG_INFO_BTF`, `CONFIG_KERNEL_FUNCTION_TRACER`,
-`CONFIG_KERNEL_DYNAMIC_FTRACE`); no device or `config.dae` setting changes it,
-`HONK_VMLINUX_BTF` (an external BTF file) does not substitute for the in-kernel
-one, and the ImageBuilder pipeline only assembles a prebuilt kernel.
+`CONFIG_KERNEL_DYNAMIC_FTRACE`); no device or `config.dae` setting changes it.
+`vmlinux-btf` installs `/usr/lib/debug/boot/vmlinux`, which the init accepts in
+place of `/sys/kernel/btf/vmlinux`; the ImageBuilder pipeline only assembles a
+prebuilt kernel.
 
 ### DNS egress
 
