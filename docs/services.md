@@ -168,10 +168,13 @@ A leak appears only when one of these is changed:
 For an IPv4-only node pool, keep LAN IPv6 off (`network_vlans.*.ipv6: false`)
 and set AdGuard Home's `aaaa_disabled: true` so the first resolver never returns
 an AAAA answer. If LAN IPv6 is handed out while the pool stays IPv4-only, add
-`ipversion(6) -> block` to the honk routing section as a fail-closed guard;
-`dns.ipversion_prefer: 4` only prefers A when an A answer is already known and is
-not a hard guarantee. IPv6-only destinations need at least one IPv6-capable node
-per group; dual-stack destinations do not.
+`ipversion(6) -> block` to the honk routing section as a fail-closed guard; it is
+an ordinary rule, so it goes below every `(must)` rule (honk rejects a routing
+block whose ordinary rules precede a `must` one, and the Doona UI then reports
+`An ordinary rule comes before a must rule in the routing block` and refuses to
+change the outbound mode). `dns.ipversion_prefer: 4` only prefers A when an A
+answer is already known and is not a hard guarantee. IPv6-only destinations need
+at least one IPv6-capable node per group; dual-stack destinations do not.
 
 ### AdGuard Home as the first resolver
 
