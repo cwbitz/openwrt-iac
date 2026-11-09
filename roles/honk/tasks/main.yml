@@ -106,6 +106,13 @@
     state: present
   register: honk_install
 
+- name: Keep the honk geodata packages on the feed versions
+  community.general.apk:
+    name:
+      - v2ray-geoip
+      - v2ray-geosite
+    state: latest
+
 - name: Ensure the geodata directories exist
   ansible.builtin.file:
     path: "{{ item }}"

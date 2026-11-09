@@ -49,7 +49,10 @@ images do, which the slice handles.
 `v2ray-geo*` builds install only dangling links, so the slice resolves them
 against `/usr/share/xray`, and downloads both files from
 `honk_geodata_base_url` into `/usr/share/v2ray` when the device has none; the
-`/usr/share/honk` links are then repointed at them.
+`/usr/share/honk` links are then repointed at them. The slice also keeps the
+`v2ray-geoip`/`v2ray-geosite` packages on the feed versions: a package added
+from a local file carries an identity-hash (`><`) world constraint that blocks
+ordinary `apk upgrade` until the constraint is replaced.
 
 **Doona is part of the package.** The feed builds `honk-core` with the
 `native-ui` feature, so the pinned Doona dashboard is embedded in the binary and
