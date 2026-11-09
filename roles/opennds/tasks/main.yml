@@ -113,6 +113,20 @@
         mode: "0755"
       notify: Restart lighttpd
 
+    - name: Check the lighttpd configuration
+      ansible.builtin.stat:
+        path: /etc/lighttpd/lighttpd.conf
+      register: opennds_lighttpd_conf
+
+    - name: Require lighttpd for the local FAS
+      ansible.builtin.assert:
+        that:
+          - opennds_lighttpd_conf.stat.exists
+        fail_msg: >-
+          The local openNDS FAS needs lighttpd, but
+          /etc/lighttpd/lighttpd.conf is missing. Install the lighttpd
+          package on the device, or set opennds_fas_mode to remote.
+
     - name: Check the lighttpd config backup
       ansible.builtin.stat:
         path: /etc/lighttpd/lighttpd.conf.orig
