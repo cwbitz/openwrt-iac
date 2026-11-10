@@ -50,7 +50,8 @@ Each concern is a slice with its own enable toggle and `--tags` value:
   [gromfeeds](https://github.com/Grommish/gromfeeds) Suricata 8 package in the
   firmware, seeds a per-host `suricata.yaml` and refreshes the selected
   Emerging Threats tier. Both validate the engine configuration and enable
-  their service; neither wires inline IPS/NFQUEUE.
+  their service; neither wires inline IPS/NFQUEUE, and the knob validation gate
+  rejects both being enabled on one device.
 
 ## Requirements
 

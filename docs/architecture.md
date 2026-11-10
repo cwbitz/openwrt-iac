@@ -22,6 +22,9 @@ openwrt`:
 | `snort3` | `snort3` | `snort3_enabled` | passive IDS: package, config seed, Snort community rules |
 | `suricata` | `suricata` | `suricata_enabled` | passive IDS: config seed, Emerging Threats rules |
 
+`snort3` and `suricata` are mutually exclusive: `playbooks/validate_knobs.yml`
+rejects a host that enables both.
+
 The enable toggle is the `when:` of the role entry in `playbooks/openwrt.yml`, so
 disabling a slice skips every task it owns; the `network` role's topology
 preflight carries the tag `always` and therefore still runs when other tags are

@@ -26,6 +26,16 @@
       loop_control:
         label: "{{ item.key }}"
 
+    - name: Reject two IDS engines on the same device
+      ansible.builtin.assert:
+        that:
+          - not ((snort3_enabled | default(false) | bool) and (suricata_enabled | default(false) | bool))
+        fail_msg: >-
+          {{ inventory_hostname }}: snort3_enabled and suricata_enabled are both
+          true. Enable exactly one IDS engine in
+          inventory/host_vars/{{ inventory_hostname }}/main.yml.
+        quiet: true
+
     - name: Validate network VLANs
       ansible.builtin.assert:
         that:

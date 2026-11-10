@@ -283,6 +283,7 @@ monitoring_syslog_proto: "udp"
 # Installs snort3 + libdaq3, seeds the per-host .config/snort3/snort.lua once,
 # optionally refreshes the Snort rules, validates with `snort -T`, and enables
 # the snort service. Passive IDS (afpacket); IPS/NFQUEUE is not wired.
+# Mutually exclusive with suricata_enabled.
 snort3_enabled: false
 snort3_update_rules: true
 # Free community rules by default. For the VRT registered/subscriber ruleset,
@@ -298,6 +299,7 @@ snort3_rule_url: https://www.snort.org/downloads/community/snort3-community-rule
 # by Ansible into /etc/suricata/rules (persistent; the package's /var/lib
 # staging is tmpfs), validated with `suricata -T`, and the suricata service is
 # enabled. Passive IDS (af-packet); IPS/NFQUEUE is not wired by this slice.
+# Mutually exclusive with snort3_enabled.
 suricata_enabled: false
 # UCI interface name (resolved to its kernel device) or a kernel device.
 suricata_interface: lan

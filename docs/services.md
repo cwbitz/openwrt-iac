@@ -301,7 +301,9 @@ For the VRT registered/subscriber ruleset, set `snort3_rule_url` to the
 versioned snapshot URL (`https://www.snort.org/rules/snortrules-snapshot-<code>.tar.gz`,
 where the 3.10 feed is `31000`) and put the Oinkcode in
 `vault_snort3_oinkcode`; the role appends `?oinkcode=<value>` at download time.
-The snapshot must match the installed `snort3` version.
+The snapshot must match the installed `snort3` version. `snort3_enabled` and
+`suricata_enabled` are mutually exclusive: the knob validation gate rejects a
+host that enables both.
 
 ## Suricata IDS (`suricata_enabled`)
 
@@ -339,7 +341,8 @@ The seeded configuration keeps the package's `threshold.config` and
 alert output; edit `/etc/suricata/threshold.config` on the device for
 suppressions. `/var/log` is tmpfs, so local logs do not survive a reboot — use
 `monitoring_syslog_target` to forward them, or repoint the EVE output at
-persistent storage.
+persistent storage. `suricata_enabled` and `snort3_enabled` are mutually
+exclusive; the knob validation gate rejects a host that enables both.
 
 ## openNDS (`opennds_enabled`)
 
