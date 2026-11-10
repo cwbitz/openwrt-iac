@@ -46,12 +46,14 @@ Each concern is a slice with its own enable toggle and `--tags` value:
   to the LAN interface via UCI, for the central Prometheus. The slice uses the
   OpenWrt 25.x `apk` package manager.
 - **snort3 / suricata** — opt-in passive IDS slices. `snort3` installs its
-  package and seeds a per-host `snort.lua`; `suricata` expects the
-  [gromfeeds](https://github.com/Grommish/gromfeeds) Suricata 8 package in the
-  firmware, seeds a per-host `suricata.yaml` and refreshes the selected
-  Emerging Threats tier. Both validate the engine configuration and enable
-  their service; neither wires inline IPS/NFQUEUE, and the knob validation gate
-  rejects both being enabled on one device.
+  package and seeds a per-host `snort.lua`; `suricata` requires the
+  [gromfeeds](https://github.com/Grommish/gromfeeds) Suricata 8 package built
+  into the firmware — the feed is a source feed, not an apk repository, so it
+  cannot be added with `apk` (see [docs/firmware.md](docs/firmware.md)). It
+  seeds a per-host `suricata.yaml` and refreshes the selected Emerging Threats
+  tier. Both validate the engine configuration and enable their service;
+  neither wires inline IPS/NFQUEUE, and the knob validation gate rejects both
+  being enabled on one device.
 
 ## Requirements
 

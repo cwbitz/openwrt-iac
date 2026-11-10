@@ -307,10 +307,14 @@ host that enables both.
 
 ## Suricata IDS (`suricata_enabled`)
 
-Expects the `suricata` package built from the
-[gromfeeds](https://github.com/Grommish/gromfeeds) feed into the firmware
-(Suricata 8 with AF_PACKET); the slice does not add that feed or install the
-package. It seeds
+Requires the `suricata` package built into the firmware from the
+[gromfeeds](https://github.com/Grommish/gromfeeds) **source** feed (Suricata 8
+with AF_PACKET). gromfeeds is a build-time feed, not an apk repository:
+`apk add suricata` against the official feeds or a custom binary feed does not
+install it, and the slice never tries. Build the image with the package
+selected — see [firmware.md](firmware.md), which recommends
+[cwbitz/openwrt-source-builder-iac](https://github.com/cwbitz/openwrt-source-builder-iac)
+for the build. The slice then seeds
 `inventory/host_vars/<host>/.config/suricata/suricata.yaml` into
 `/etc/suricata/suricata.yaml` once (operator-owned afterwards), writes the
 `/etc/config/suricata` UCI section, refreshes the selected Emerging Threats
