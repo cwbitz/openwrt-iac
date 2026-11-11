@@ -33,14 +33,16 @@ Each concern is a slice with its own enable toggle and `--tags` value:
 - **dhcp** — per-zone dnsmasq, per-zone DHCP and cross-zone name resolution.
 - **firewall** — hardened defaults, per-zone policies, a forwarding matrix and
   explicit WAN/KID/GUEST/PROD/DEV/IOT rules (permissive LAN-only in AP mode).
-- **adguardhome / honk / opennds** — opt-in services. `adguardhome` and `honk`
-  install their package and seed a per-host configuration once —
-  `inventory/host_vars/<host>/.config/adguardhome/AdGuardHome.yaml` and
-  `.../.config/honk/config.dae` — leaving the device file to the operator afterwards;
-  the hidden `.config/<application>/` layout keeps Ansible from loading these
-  application files as inventory variables; `opennds` injects/commits its config. `honk`
-  (with the embedded Doona UI) comes from the signed daeuniverse apk feed and
-  needs OpenWrt 25.12+ and Linux 6.12+.
+- **adguardhome / honk / opennds** — opt-in services. `adguardhome` installs its
+  package and seeds a per-host configuration once
+  (`inventory/host_vars/<host>/.config/adguardhome/AdGuardHome.yaml`), leaving
+  the device file to the operator afterwards; `honk` deploys the split per-host
+  configuration from `inventory/host_vars/<host>/.config/honk/*.dae` on every
+  run (managed, `config.dae` is the include manifest); `opennds` injects/commits
+  its config. The hidden `.config/<application>/` layout keeps Ansible from
+  loading these application files as inventory variables. `honk` (with the
+  embedded Doona UI) comes from the signed daeuniverse apk feed and needs
+  OpenWrt 25.12+ and Linux 6.12+.
 - **monitoring** — `prometheus-node-exporter-lua` (the collector the OpenWrt feed
   ships; a Go node_exporter is not packaged) with its single listen address pinned
   to the LAN interface via UCI, for the central Prometheus. The slice uses the

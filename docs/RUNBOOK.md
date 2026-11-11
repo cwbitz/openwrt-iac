@@ -52,9 +52,13 @@ not a reason to skip.
       outside that interface fails.
 - [ ] With `honk_enabled`: the apk feed and `honk`/`luci-app-honk` install and a
       second run reports `changed=0`.
-- [ ] A per-host `inventory/host_vars/<host>/.config/honk/config.dae` is seeded on a device
-      without one (or one that still carries the package default); a re-run
-      after a Doona edit leaves the device file untouched.
+- [ ] A per-host `inventory/host_vars/<host>/.config/honk/*.dae` set is deployed
+      to `/etc/honk/` (converge), a second run reports `changed=0`, and an edit
+      made in Doona/LuCI is overwritten by the next deploy.
+- [ ] A `20-iptv-routing.dae` (or `wifi-call-routing.dae`) fragment copied into
+      `inventory/host_vars/<host>/.config/honk/` is deployed and loaded after
+      `routing.dae`; a routing-only change reloads honk (SIGHUP) without a
+      restart, while a `global.dae`/`experimental.dae` change restarts it.
 - [ ] A domain routed to a proxy group resolves through that group's DoH
       upstream (`dns.routing.request` mirrors `routing`); a direct/CN domain
       resolves through AliDNS.
@@ -71,12 +75,13 @@ not a reason to skip.
       happens in the `config dnsmasq` section's general `list server` entry, and
       a running honk that answers `SERVFAIL` to the watcher's probe moves to
       AliDNS after three probes and back after two good ones.
-- [ ] The operator-owned `config.dae` starts honk, the Doona UI answers on its
-      `native_api.listen` address with the configured token (and refuses an
-      unauthenticated API call), and LAN clients resolve a local zone listed in
-      its DNS routing block.
-- [ ] Restoring the local backup of `config.dae` plus `/etc/config/honk` brings
-      an upgraded/reset device back to the same service state.
+- [ ] The managed `config.dae` and its split files start honk, the Doona UI
+      answers on its `native_api.listen` address with the configured token (and
+      refuses an unauthenticated API call), and LAN clients resolve a local zone
+      listed in `routing.dae`'s DNS routing block.
+- [ ] Restoring the local backup of the per-host `.config/honk/` inventory files
+      plus `/etc/config/honk` brings an upgraded/reset device back to the same
+      service state.
 - [ ] With `suricata_enabled`: the per-host `.config/suricata/suricata.yaml` is
       seeded once, `/etc/suricata/rules` holds the selected tier after a reboot,
       `suricata -T` is clean, the service captures on the declared interface, and

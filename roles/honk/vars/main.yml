@@ -1,4 +1,12 @@
 ---
-honk_config_source: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/honk/config.dae"
-honk_secrets_source: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/honk/secrets.dae"
+honk_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/honk"
+honk_config_entry: "{{ honk_config_dir }}/config.dae"
+honk_config_subscription_source: "{{ honk_config_dir }}/subscription.dae"
+honk_config_routing_source: "{{ honk_config_dir }}/routing.dae"
+honk_config_global_source: "{{ honk_config_dir }}/global.dae"
+honk_config_experimental_source: "{{ honk_config_dir }}/experimental.dae"
+honk_config_reload_sources: >-
+  {{ (query('ansible.builtin.fileglob', honk_config_dir ~ '/*.dae')
+      | difference([honk_config_global_source, honk_config_experimental_source]))
+     | sort }}
 honk_ui_secret: "{{ vault_honk_ui_secret | default('', true) }}"

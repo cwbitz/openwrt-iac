@@ -103,7 +103,7 @@ Consequences to respect when editing:
   its own knobs as fallbacks so the role still runs when a knob is absent.
 - User-owned application configs live under
   `inventory/host_vars/<host>/.config/<application>/` (e.g.
-  `.config/adguardhome/AdGuardHome.yaml`, `.config/honk/config.dae`; template
+  `.config/adguardhome/AdGuardHome.yaml`, `.config/honk/*.dae`; template
   `inventory/host_vars/example/.config/`). The hidden `.config/` directory keeps
   Ansible's host_vars loader from reading them as inventory variables and is
   excluded from YAML linting. Ansible-facing files (`main.yml`, `vault.yml`) stay
@@ -125,12 +125,15 @@ Consequences to respect when editing:
   `vault_opennds_faskey` only when `opennds_enabled`, and
   `vault_honk_ui_secret` only when `honk_enabled` — see
   [docs/wireless.md](docs/wireless.md) and [docs/services.md](docs/services.md).
-- Configuration seeding goes through `roles/helpers/tasks/seed_config.yml`
-  (`seed_config_mode: seed_once`): it copies the per-host file only when the
-  device has none, or still carries the package default recorded in the
-  `seed_config_package_stamp`, then clears that stamp. An edited device file is
-  never overwritten. AdGuard Home, honk (config + secrets), Snort3 and Suricata
-  use it; do not hand-roll stat/copy/stamp blocks in a role.
+- Configuration deployment goes through `roles/helpers/tasks/seed_config.yml`.
+  `seed_config_mode: seed_once` copies the per-host file only when the device has
+  none, or still carries the package default recorded in the
+  `seed_config_package_stamp`, then clears that stamp; an edited device file is
+  never overwritten. `seed_config_mode: converge` rebuilds a control-node-owned
+  artifact on every run (honk's split `*.dae` files, with `format: copy` for the
+  static files and `format: text` for the templated `experimental.dae`). AdGuard
+  Home, Snort3 and Suricata use `seed_once`; honk uses `converge`. Do not
+  hand-roll stat/copy/stamp blocks in a role.
 - Operator-set keys: `vault_root_password`, `vault_pppoe_username` and
   `vault_pppoe_password`. The root SSH key PATHS are non-secret and live in
   `inventory/host_vars/<host>/main.yml` (`root_ssh_pubkey_file`,

@@ -1,129 +1,17 @@
 include {
-    secrets.dae
+    global.dae
+    subscription.dae
+    routing.dae
+    experimental.dae
+    *-routing.dae
 }
 
-# Per-host honk configuration (operator-owned; seeded once, never overwritten).
+# Per-host honk entry configuration. The functional blocks live in sibling
+# files and are composed here; `*-routing.dae` loads after routing.dae, so a
+# generated fragment (22-iptv-routing.dae, wifi-call-routing.dae, ...) can add
+# routing rules without editing the main file.
 #
-# Copy this file to inventory/host_vars/<host>/.config/honk/config.dae and replace every
-# <PLACEHOLDER>. The honk role seeds it into /etc/honk/config.dae when the
-# device has no configuration, or still carries the package's own default; after
-# that the file belongs to the device (the Doona UI may edit it) and a re-run
-# leaves it alone. Keep your own backup and add /etc/honk/config.dae to the
-# sysupgrade keep list.
-#
-#   <SUBSCRIPTION-URL>  the provider subscription URL (a credential)
-#   <LAN-IP>            the interface address the Doona UI/API binds to
-#
-# The name regexes match the provider's own node names, which are often
-# Chinese, so the keywords stay as-is: they filter the informational
-# pseudo-nodes (fetch time, expiry date, traffic left, plan, ...) out of the
-# groups. Those entries share one throwaway endpoint, so they never carry
-# traffic and must not take part in a score or final selection.
-
-# Subscriptions in V2Ray/URL, mihomo/Clash and similar formats are accepted.
-subscription {
-    sub: '<SUBSCRIPTION-URL>' {
-        route: direct
-    }
-}
-
-# A node can also be declared inline instead of (or next to) a subscription:
-# node {
-#     my_vps: 'hysteria2://<PASSWORD>@vps.example.com:443/?sni=vps.example.com'
-# }
-
-# policy: select (pick in the panel, default) | min_moving_avg (lowest latency)
-# | fallback (first alive in order) | loadbalance (round robin) | score (scored
-# by connection quality). final: the group used when the selection is gone.
-group {
-    Proxy {
-        filter: !name(regex: '官网|剩余|流量|套餐|免费|订阅|到期时间|拉取于|直连|Expire Date|Traffic|ExpireDate')
-        final: Final
-        interrupt_connections: true
-    }
-    Final {
-        filter: !name(regex: '官网|剩余|流量|套餐|免费|订阅|到期时间|拉取于|直连|Expire Date|Traffic|ExpireDate')
-        policy: score
-    }
-}
-
-dns {
-    upstream {
-        googledns: 'https://8.8.8.8/dns-query'
-        alidns: 'udp://223.5.5.5:53' -> direct
-        # The local resolver (:53: AdGuard Home when enabled, else dnsmasq).
-        local: 'udp://127.0.0.1:53' -> direct
-    }
-    routing {
-        request {
-            qtype(https, svcb) -> reject
-            # Zones the router answers (DHCP names, local address= overrides):
-            # add one `suffix:` per zone, e.g. suffix: corp.example.
-            qname(suffix: internal, suffix: lan, suffix: local, suffix: localdomain, suffix: home.arpa, suffix: home, suffix: intranet, suffix: corp, suffix: private, suffix: test, suffix: invalid, suffix: localhost) -> local
-            qname(geosite: cn) -> alidns
-            qname(geosite: geolocation-!cn) -> googledns
-            fallback: googledns
-        }
-        response {
-            # A remote answer with a CN address is re-resolved locally so the
-            # client gets the nearest CDN.
-            upstream(googledns) && ip(geoip: cn) -> alidns
-            fallback: accept
-        }
-    }
-}
-
-routing {
-    # `(must)` rules are applied before the ordinary rules, so honk requires
-    # every one of them at the top of the block; an ordinary rule above a
-    # `must` one is rejected and the Doona UI then refuses an outbound-mode
-    # change.
-
-    # The router's own daemons and the LAN resolver never enter the proxy.
-    pname(netifd, sysntpd, odhcpd, dnsmasq) -> direct(must)
-
-    # Private and CN destinations stay native. Port 53 is diverted so LAN
-    # clients are answered by honk's resolver (see the local resolver above).
-    dip(geoip: private, geoip: cn) && !dport(53) -> direct(must)
-
-    # Multicast and broadcast (LAN discovery, mDNS, DHCPv6) never get proxied.
-    dip(224.0.0.0/3, 'ff00::/8') -> direct(must)
-
-    # Keep a macvlan container entirely off the proxy (e.g. a BitTorrent
-    # client): uncomment and set its LAN address. Source matching is decided on
-    # the first packet, so peers, trackers and their HTTP(S) announces all use
-    # the same address. Do not use dscp() for this: libtorrent marks packets
-    # only after its application handshake, so the TCP handshake and the first
-    # connections would still be proxied.
-    # sip(<CONTAINER-IP>) -> direct(must)
-
-    pname(AdGuardHome) -> direct
-
-    l4proto(udp) && dport(443) -> block
-    domain(geosite: cn) -> direct
-    fallback: Proxy
-}
-
-global {
-    # The LAN bridge; check the name with `ip a` on the device.
-    lan_interface: br-lan
-    wan_interface: auto
-    # Panel accounts and node choices live here. OpenWrt mounts /var as tmpfs,
-    # so a reboot loses them unless this points at persistent storage.
-    data_dir: '/etc/honk'
-    tls_implementation: utls
-    bootstrap_resolver: '223.5.5.5:53'
-}
-
-assets {
-    subscription {
-        ua: 'clash.meta/1.19.30'
-        interval: 86400s
-        cache: true
-    }
-    geodata {
-        geosite: 'https://gh-proxy.com/https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/release/geosite.dat'
-        geoip: 'https://gh-proxy.com/https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/release/geoip.dat'
-        route: direct
-    }
-}
+# Copy this directory to inventory/host_vars/<host>/.config/honk/ and replace
+# every <PLACEHOLDER>. The honk role deploys every top-level *.dae file from
+# that directory and overwrites the device copies, so edit the inventory files,
+# not /etc/honk.

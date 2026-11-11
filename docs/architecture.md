@@ -16,7 +16,7 @@ openwrt`:
 | `dhcp` | `dhcp` | `dhcp_enabled` | per-zone dnsmasq instances |
 | `firewall` | `firewall` | `firewall_enabled` | default-deny zones + `firewall_custom_rules` |
 | `adguardhome` | `adguardhome` | `adguardhome_enabled` | seeds the per-host `.config/adguardhome/AdGuardHome.yaml` once |
-| `honk` | `honk` | `honk_enabled` | honk install + geo data; seeds the per-host `.config/honk/config.dae` once |
+| `honk` | `honk` | `honk_enabled` | honk install + geo data; deploys the split per-host `.config/honk/*.dae` configuration (converge) |
 | `opennds` | `opennds` | `opennds_enabled` | captive portal, local/remote FAS |
 | `monitoring` | `monitoring` | `monitoring_enabled` | prometheus-node-exporter-lua |
 | `snort3` | `snort3` | `snort3_enabled` | passive IDS: package, config seed, Snort community rules |

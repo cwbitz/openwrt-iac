@@ -1,0 +1,25 @@
+# Process-wide runtime settings and download defaults.
+global {
+    # The LAN bridge; check the name with `ip a` on the device.
+    lan_interface: br-lan
+    wan_interface: auto
+    # Panel accounts and node choices live here. OpenWrt mounts /var as tmpfs,
+    # so a reboot loses them unless this points at persistent storage.
+    data_dir: '/etc/honk'
+    tls_implementation: utls
+    bootstrap_resolver: '223.5.5.5:53'
+}
+
+# Download defaults for subscriptions and geodata.
+assets {
+    subscription {
+        ua: 'clash.meta/1.19.30'
+        interval: 86400s
+        cache: true
+    }
+    geodata {
+        geosite: 'https://gh-proxy.com/https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/release/geosite.dat'
+        geoip: 'https://gh-proxy.com/https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/release/geoip.dat'
+        route: direct
+    }
+}

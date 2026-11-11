@@ -93,18 +93,12 @@
     argv: [apk, update]
   changed_when: false
 
-- name: Check for an operator-owned honk configuration
-  ansible.builtin.stat:
-    path: /etc/honk/config.dae
-  register: honk_config_preexisting
-
 - name: Install honk and its LuCI app
   community.general.apk:
     name:
       - honk@daeuniverse
       - luci-app-honk@daeuniverse
     state: present
-  register: honk_install
 
 - name: Keep the honk geodata packages on the feed versions
   community.general.apk:
@@ -201,85 +195,109 @@
   loop_control:
     label: "{{ item.item }}"
 
-- name: Record the package default config checksum on first install
-  when:
-    - honk_install.changed | bool
-    - not honk_config_preexisting.stat.exists
-  # noqa: no-handler
-  block:
-    - name: Stat the package default config
-      ansible.builtin.stat:
-        path: /etc/honk/config.dae
-      register: honk_package_config
+- name: Check the per-host honk configuration
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - "{{ honk_config_entry }}"
+    - "{{ honk_config_global_source }}"
+    - "{{ honk_config_subscription_source }}"
+    - "{{ honk_config_routing_source }}"
+    - "{{ honk_config_experimental_source }}"
+  register: honk_config_files
+  delegate_to: localhost
+  become: false
 
-    - name: Write the package default checksum
-      ansible.builtin.copy:
-        content: "{{ honk_package_config.stat.checksum }}\n"
-        dest: /etc/honk/.config.dae.pkg
-        mode: "0600"
-      when: honk_package_config.stat.exists
+- name: Fail when a honk configuration file is missing
+  ansible.builtin.assert:
+    that:
+      - item.stat.exists
+    fail_msg: >-
+      {{ item.item }} is missing; put the complete honk configuration in
+      inventory/host_vars/{{ inventory_hostname }}/.config/honk/ (template:
+      inventory/host_vars/example/.config/honk/).
+    quiet: true
+  loop: "{{ honk_config_files.results }}"
+  loop_control:
+    label: "{{ item.item | basename }}"
 
-- name: Seed the per-host honk configuration on first install
+- name: Assert the native API secret fits the honk template
+  ansible.builtin.assert:
+    that:
+      - honk_ui_secret is match("^(?!.*[',])[!-~]+$")
+    fail_msg: >-
+      experimental.dae uses honk_ui_secret, but vault_honk_ui_secret is empty or
+      contains whitespace, a comma or a single quote. Run the secrets slice
+      (`make deploy`) or set it with `make vault-edit`.
+    quiet: true
+  when: >-
+    (lookup('ansible.builtin.file', honk_config_experimental_source)
+     | regex_search('(?m)^[ \t]*secret:.*honk_ui_secret')) is not none
+
+- name: Render the managed honk experimental configuration
   ansible.builtin.include_role:
     name: helpers
     tasks_from: seed_config
   vars:
     seed_config_tag: honk
-    seed_config_mode: seed_once
-    seed_config_source: "{{ honk_config_source }}"
-    seed_config_dest: /etc/honk/config.dae
+    seed_config_mode: converge
+    seed_config_format: text
+    seed_config_template: "{{ honk_config_experimental_source }}"
+    seed_config_dest: /etc/honk/experimental.dae
     seed_config_owner: root
     seed_config_group: root
     seed_config_file_mode: "0600"
     seed_config_secret: true
-    seed_config_package_stamp: /etc/honk/.config.dae.pkg
-    seed_config_notify: Reload honk
-
-- name: Seed the per-host honk secrets configuration on first install
-  ansible.builtin.include_role:
-    name: helpers
-    tasks_from: seed_config
-  vars:
-    seed_config_tag: honk
-    seed_config_mode: seed_once
-    seed_config_source: "{{ honk_secrets_source }}"
-    seed_config_dest: /etc/honk/secrets.dae
-    seed_config_owner: root
-    seed_config_group: root
-    seed_config_file_mode: "0600"
-    seed_config_secret: true
+    seed_config_comment: ''
+    seed_config_stamp: /etc/honk/.experimental.dae.sha256
     seed_config_notify: Restart honk
 
-- name: Read the native API auth line
-  ansible.builtin.command:
-    argv:
-      - sed
-      - -nE
-      - "s/^[[:space:]]*(secret|password_auth):.*/\\1/p"
-      - /etc/honk/secrets.dae
-  register: honk_auth
-  changed_when: false
-  failed_when: false
-  when: honk_ui_secret | length > 0
+- name: Deploy the managed honk configuration
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: seed_config
+  vars:
+    seed_config_tag: honk
+    seed_config_mode: converge
+    seed_config_format: copy
+    seed_config_sources: "{{ honk_config_reload_sources }}"
+    seed_config_dest: /etc/honk
+    seed_config_owner: root
+    seed_config_group: root
+    seed_config_file_mode: "0600"
+    seed_config_prune: true
+    seed_config_prune_pattern: "*.dae"
+    seed_config_exclude:
+      - global.dae
+      - experimental.dae
+    seed_config_stamp: /etc/honk/.config.dae.sha256
+    seed_config_secret: true
+    seed_config_notify: Reload honk
 
-- name: Keep the native API secret in sync
-  ansible.builtin.replace:
-    path: /etc/honk/secrets.dae
-    regexp: '(?m)^[ \t]*(secret|password_auth):.*$'
-    replace: "        secret: '{{ honk_ui_secret }}'"
-  when:
-    - honk_ui_secret | length > 0
-    - honk_auth is defined
-    - honk_auth.stdout | default('') | trim | length > 0
-  no_log: true
-  notify: Restart honk
+- name: Deploy the managed honk global configuration
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: seed_config
+  vars:
+    seed_config_tag: honk
+    seed_config_mode: converge
+    seed_config_format: copy
+    seed_config_sources:
+      - "{{ honk_config_global_source }}"
+    seed_config_dest: /etc/honk
+    seed_config_owner: root
+    seed_config_group: root
+    seed_config_file_mode: "0600"
+    seed_config_prune: false
+    seed_config_stamp: /etc/honk/.global.dae.sha256
+    seed_config_notify: Restart honk
 
 - name: Create the honk service section
   openwrt_uci:
     key: honk.config
     value: honk
 
-- name: Point the honk service at the operator configuration
+- name: Point the honk service at the managed entry configuration
   openwrt_uci:
     key: honk.config.config_file
     value: /etc/honk/config.dae
