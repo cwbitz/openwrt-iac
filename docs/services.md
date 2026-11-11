@@ -164,13 +164,16 @@ nothing.
 
 `experimental.native_api.config_write: true` is required for Doona to persist
 changes such as the outbound-mode card; with it `false` the native API refuses
-writes. honk's own config provider stores the editable sources on disk and
-reports their state: on the current device `/etc/honk/config.dae` is writable
-and `secrets.dae` is read-only (`listener_secret_source`). After the split,
-check `GET /api/v1/config` and confirm the file that owns the `routing` section
-is listed as writable before relying on the mode switch. If only `config.dae`
-is writable, Doona's rule lands in the entry file, which merges **before**
-`routing.dae` and can place a catch-all ahead of the `(must)` rules.
+writes. honk's config provider stores the editable sources on disk and reports
+their state. With the split deployed, `GET /api/v1/config` lists `config.dae`,
+`global.dae`, `subscription.dae`, `routing.dae` and `22-iptv-routing.dae` as
+writable, and only `experimental.dae` as read-only
+(`listener_secret_source`), so Doona can edit the routing rules directly.
+
+`experimental.native_api.ui` must be `embedded`/`embedded-lite` or an existing
+directory. A stale path such as `/usr/share/doona` makes honk exit with
+`failed to inspect native UI directory: No such file or directory`, which
+crash-loops the service and takes the LAN proxy down with it.
 
 A separate `99-catchall-routing.dae` or `99-fallback-dns.dae` is not needed:
 `fallback` is a field rather than a positional rule, so a `99-*` file would not
