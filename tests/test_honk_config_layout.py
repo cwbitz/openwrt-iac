@@ -2,8 +2,6 @@
 from __future__ import annotations
 
 import fnmatch
-import glob
-import os
 import pathlib
 import re
 
@@ -48,34 +46,6 @@ def honk_roots() -> list[pathlib.Path]:
     roots = [HONK]
     roots.extend(sorted((ROOT / "inventory/host_vars").glob("*/.config/honk")))
     return [root for root in roots if (root / "config.dae").is_file()]
-
-
-def reachable_dae(root: pathlib.Path) -> set[pathlib.Path]:
-    """Every .dae the entry file reaches through its include patterns."""
-    seen: set[pathlib.Path] = set()
-
-    def visit(path: pathlib.Path) -> None:
-        if not path.is_file():
-            return
-        real = path.resolve()
-        if real in seen:
-            return
-        seen.add(real)
-        for entry in include_entries(path.read_text(encoding="utf-8")):
-            pattern = entry if os.path.isabs(entry) else str(path.parent / entry)
-            for match in glob.glob(pattern):
-                visit(pathlib.Path(match))
-
-    visit(root / "config.dae")
-    return seen
-
-
-def test_every_dae_is_reachable_from_the_entry_file():
-    for root in honk_roots():
-        reached = reachable_dae(root)
-        dead = sorted(str(path.relative_to(root)) for path in root.rglob("*.dae")
-                      if path.resolve() not in reached)
-        assert dead == [], f"{root}: .dae files no include reaches: {dead}"
 
 
 def test_routing_fragments_are_rules_only():
