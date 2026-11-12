@@ -139,7 +139,8 @@ Consequences to respect when editing:
   `make vault-init` (exported as `ANSIBLE_VAULT_PASSWORD_FILE` and set in
   `ansible.cfg`). Real `vault*.yml` files are gitignored; only the committed
   examples are not. Use `make vault-edit` / `make vault-view` (`HOST=` or
-  `VAULT_FILE=`; `vault-edit` re-sorts the keys alphabetically on save); if you
+  `VAULT_FILE=`; `vault-edit` re-sorts the keys alphabetically on save and refuses
+  a save when the vault changed while the editor was open); if you
   call `ansible-vault` directly, make sure a globally exported
   `ANSIBLE_VAULT_PASSWORD_FILE` from another project does not override this
   project's `ansible.cfg` (env vars win).

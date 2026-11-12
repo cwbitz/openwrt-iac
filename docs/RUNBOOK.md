@@ -79,8 +79,9 @@ not a reason to skip.
       an upgraded/reset device back to the same service state.
 - [ ] With SSH hardening enabled: password login is refused, keyed login works,
       and a broken key setup keeps the previous config.
-- [ ] The vault is `0600` and encrypted; `make vault-view`/`vault-edit` work and a
-      no-op edit stays sorted; `-vvv` shows no secret value.
+- [ ] The vault is `0600` and encrypted; `make vault-view`/`vault-edit` work, a
+      no-op edit stays sorted, and a save is refused when the vault changed during
+      the edit; `-vvv` shows no secret value.
 - [ ] `make lint` and `make test` are green; `git ls-files` shows only `example/`
       under `inventory/host_vars`.
 
