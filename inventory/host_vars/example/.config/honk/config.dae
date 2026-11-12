@@ -1,17 +1,48 @@
 include {
     global.dae
     subscription.dae
+    *-regional.dae
     routing.dae
     experimental.dae
     *-routing.dae
 }
 
 # Per-host honk entry configuration. The functional blocks live in sibling
-# files and are composed here; `*-routing.dae` loads after routing.dae, so a
-# generated fragment (22-iptv-routing.dae, wifi-call-routing.dae, ...) can add
-# routing rules without editing the main file.
+# files and are composed here. `*-regional.dae` loads before routing.dae: it
+# carries exact per-host rules (for example the generated 22-iptv-regional.dae,
+# with the DNS pairing that keeps each host in its own region), so those rules
+# win over the broad category lists. `*-routing.dae` loads after routing.dae
+# and is for rules that may only append.
+#
+# This entry file owns the mandatory prefix of the routing rules and their
+# fallback: honk merges the entry file's own sections before every included
+# file, and Doona's outbound-mode card can only edit the main source, so it
+# writes its catch-all right below these `(must)` rules. Keep this block to
+# `(must)` rules plus the fallback; ordinary rules belong in routing.dae.
 #
 # Copy this directory to inventory/host_vars/<host>/.config/honk/ and replace
 # every <PLACEHOLDER>. The honk role deploys every top-level *.dae file from
 # that directory and overwrites the device copies, so edit the inventory files,
 # not /etc/honk.
+routing {
+    # The router's own daemons and the LAN resolver never enter the proxy.
+    pname(netifd, sysntpd, odhcpd, dnsmasq) -> direct(must)
+
+    # Private and CN destinations stay native. Port 53 is diverted so LAN
+    # clients are answered by honk's resolver (see the dns block in routing.dae).
+    dip(geoip: private, geoip: cn) && !dport(53) -> direct(must)
+
+    # Multicast and broadcast (LAN discovery, mDNS, DHCPv6) never get proxied.
+    dip(224.0.0.0/3, 'ff00::/8') -> direct(must)
+
+    # Keep a macvlan container entirely off the proxy (e.g. a BitTorrent
+    # client): uncomment and set its LAN address. Source matching is decided on
+    # the first packet, so peers, trackers and their HTTP(S) announces all use
+    # the same address. Do not use dscp() for this: libtorrent marks packets
+    # only after its application handshake, so the TCP handshake and the first
+    # connections would still be proxied.
+    # sip(<CONTAINER-IP>) -> direct(must)
+
+    # The outbound a Doona mode change needs when the mode is Rule.
+    fallback: Proxy
+}

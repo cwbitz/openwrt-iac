@@ -18,20 +18,62 @@ def include_entries(text: str) -> list[str]:
     return [line.strip() for line in match.group(1).splitlines() if line.strip()]
 
 
+def routing_rules(text: str) -> list[str]:
+    """The top-level routing block's rules, without comments or blank lines."""
+    match = re.search(r"^routing\s*\{.*?^\}", text, re.S | re.M)
+    if not match:
+        return []
+    body = match.group(0).splitlines()[1:-1]
+    return [line.strip() for line in body if line.strip() and not line.strip().startswith("#")]
+
+
 def test_example_is_split_into_function_blocks():
     assert not (HONK / "secrets.dae").exists()
-    assert set(include_entries((HONK / "config.dae").read_text(encoding="utf-8"))) == {
+    assert include_entries((HONK / "config.dae").read_text(encoding="utf-8")) == [
         "global.dae",
         "subscription.dae",
+        "*-regional.dae",
         "routing.dae",
         "experimental.dae",
         "*-routing.dae",
-    }
+    ]
     for name in ("global.dae", "subscription.dae", "routing.dae", "experimental.dae"):
         assert (HONK / name).is_file()
     experimental = (HONK / "experimental.dae").read_text(encoding="utf-8")
     assert "experimental {" in experimental
     assert "honk_ui_secret" in experimental
+
+
+def test_regional_fragments_pair_every_host():
+    """A generated exact-host rule must carry its own DNS resolver."""
+    script = ROOT / "scripts/check_honk_pairing.py"
+    namespace = {"__file__": str(script), "__name__": "check_honk_pairing"}
+    exec(compile(script.read_text(encoding="utf-8"), str(script), "exec"), namespace)
+    problems = []
+    for root in namespace["honk_roots"]():
+        problems.extend(namespace["check_root"](root))
+    assert not problems, "\n".join(problems)
+
+
+def test_entry_owns_the_routing_prefix():
+    """Doona writes its outbound-mode catch-all into the main source only.
+
+    The entry file is the main source, so it must carry a routing block, and
+    that block must be a pure `(must)` prefix plus the fallback: Doona inserts
+    the catch-all after the last `(must)` rule, where it stays ahead of every
+    included ordinary rule.
+    """
+    for root in honk_roots():
+        entry = routing_rules((root / "config.dae").read_text(encoding="utf-8"))
+        assert entry, f"{root}/config.dae: the main source has no routing block"
+        assert all(rule.endswith("(must)") for rule in entry if "->" in rule), \
+            f"{root}/config.dae: the entry routing block keeps only (must) rules"
+        assert any(rule.startswith("fallback:") for rule in entry), \
+            f"{root}/config.dae: the entry routing block declares no fallback"
+
+        rules = routing_rules((root / "routing.dae").read_text(encoding="utf-8"))
+        assert not any("(must)" in rule or rule.startswith("fallback:") for rule in rules), \
+            f"{root}/routing.dae: (must) rules and the fallback belong to config.dae"
 
 
 def test_extension_glob_covers_generated_fragments():
@@ -57,6 +99,38 @@ def test_routing_fragments_are_rules_only():
             lowered = text.lower()
             assert not any(token in lowered for token in forbidden), \
                 f"{path}: fragments may only add routing rules"
+
+
+def test_dns_upstreams_are_encrypted_or_local():
+    pattern = re.compile(r"^\s*[A-Za-z0-9_-]+:\s*'(udp|tcp)://([^'/]+)")
+    for root in honk_roots():
+        for path in root.glob("*.dae"):
+            for line in path.read_text(encoding="utf-8").splitlines():
+                match = pattern.match(line)
+                if not match:
+                    continue
+                host = match.group(2).split(":")[0].strip("[]")
+                assert host == "localhost" or host.startswith("127.") or host == "::1", \
+                    f"{path}: public DNS upstream is not encrypted: {line.strip()}"
+
+
+def test_dns_region_resolvers_are_declared():
+    upstream = re.compile(r"^\s*([a-z0-9_]+):\s*'", re.M)
+    used = re.compile(r"->\s*(googledns_[a-z0-9]+)\b")
+    for root in honk_roots():
+        text = (root / "routing.dae").read_text(encoding="utf-8")
+        block = re.search(r"^\s*upstream\s*\{(.*?)^\s*\}", text, re.S | re.M)
+        assert block, f"{root}/routing.dae: no upstream block"
+        declared = set(upstream.findall(block.group(1)))
+        missing = set(used.findall(text)) - declared
+        assert not missing, f"{root}/routing.dae: undeclared region resolver {missing}"
+
+
+def test_dns_has_no_response_requery():
+    for root in honk_roots():
+        text = (root / "routing.dae").read_text(encoding="utf-8")
+        assert "response {" not in text, \
+            f"{root}/routing.dae: a response requery re-resolves country-routed answers"
 
 
 def test_role_deploys_the_managed_tree():

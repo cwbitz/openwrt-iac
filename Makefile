@@ -347,6 +347,7 @@ lint: vault-init validate-knobs
 	fi
 	python3 scripts/audit_example_knobs.py
 	python3 scripts/check_host_keys.py
+	python3 scripts/check_honk_pairing.py
 	python3 scripts/check_repo_privacy.py
 	python3 scripts/check_script_modes.py
 	@tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \

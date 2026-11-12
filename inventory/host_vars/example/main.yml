@@ -236,8 +236,9 @@ adguardhome_enabled: false
 # every top-level *.dae file from inventory/host_vars/<host>/.config/honk/
 # (template: example/.config/honk/) as managed configuration: config.dae is the
 # include manifest and a deploy overwrites the device copies. Edit the inventory
-# files, not /etc/honk. A generated *-routing.dae fragment extends the routing
-# rules without touching routing.dae.
+# files, not /etc/honk. A *-regional.dae fragment adds exact host
+# rules and their DNS pairing before routing.dae; a *-routing.dae fragment only
+# appends rules after it.
 honk_enabled: false
 # Where the geosite/geoip assets are downloaded from when the v2ray packages
 # ship none (one `geosite.dat` / `geoip.dat` per directory).

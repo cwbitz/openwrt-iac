@@ -2,7 +2,7 @@
 dns {
     upstream {
         googledns: 'https://8.8.8.8/dns-query'
-        alidns: 'udp://223.5.5.5:53' -> direct
+        alidns: 'https://223.5.5.5/dns-query?tls_server_name=dns.alidns.com' -> direct
         # The local resolver (:53: AdGuard Home when enabled, else dnsmasq).
         local: 'udp://127.0.0.1:53' -> direct
     }
@@ -16,42 +16,15 @@ dns {
             qname(geosite: geolocation-!cn) -> googledns
             fallback: googledns
         }
-        response {
-            # A remote answer with a CN address is re-resolved locally so the
-            # client gets the nearest CDN.
-            upstream(googledns) && ip(geoip: cn) -> alidns
-            fallback: accept
-        }
     }
 }
 
+# Ordinary routing rules. The `(must)` prefix they run after, and the fallback
+# behind them, live in config.dae: honk merges the entry file's sections first,
+# and that block is what the Doona outbound-mode card edits.
 routing {
-    # `(must)` rules are applied before the ordinary rules, so honk requires
-    # every one of them at the top of the block; an ordinary rule above a
-    # `must` one is rejected and the Doona UI then refuses an outbound-mode
-    # change.
-
-    # The router's own daemons and the LAN resolver never enter the proxy.
-    pname(netifd, sysntpd, odhcpd, dnsmasq) -> direct(must)
-
-    # Private and CN destinations stay native. Port 53 is diverted so LAN
-    # clients are answered by honk's resolver (see the local resolver above).
-    dip(geoip: private, geoip: cn) && !dport(53) -> direct(must)
-
-    # Multicast and broadcast (LAN discovery, mDNS, DHCPv6) never get proxied.
-    dip(224.0.0.0/3, 'ff00::/8') -> direct(must)
-
-    # Keep a macvlan container entirely off the proxy (e.g. a BitTorrent
-    # client): uncomment and set its LAN address. Source matching is decided on
-    # the first packet, so peers, trackers and their HTTP(S) announces all use
-    # the same address. Do not use dscp() for this: libtorrent marks packets
-    # only after its application handshake, so the TCP handshake and the first
-    # connections would still be proxied.
-    # sip(<CONTAINER-IP>) -> direct(must)
-
     pname(AdGuardHome) -> direct
 
     l4proto(udp) && dport(443) -> block
     domain(geosite: cn) -> direct
-    fallback: Proxy
 }
