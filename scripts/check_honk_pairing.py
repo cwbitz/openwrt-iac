@@ -55,12 +55,33 @@ def routing_hosts(text: str) -> dict[str, str]:
 
 def dns_hosts(text: str) -> dict[str, str]:
     hosts: dict[str, str] = {}
+    pending: list[str] = []
+    inside = False
     for line in text.splitlines():
-        match = re.match(r"\s*qname\((.*)\)\s*->\s*(\S+)\s*$", line)
-        if not match:
+        value = line.strip()
+        if value.startswith("qname("):
+            rest = value[len("qname("):]
+            single = re.match(r"(.*)\)\s*->\s*(\S+)\s*$", rest)
+            if single:
+                for host in re.findall(r'full:\s*"([^"]+)"', single.group(1)):
+                    hosts[host] = single.group(2)
+                pending = []
+                inside = False
+                continue
+            pending = re.findall(r'full:\s*"([^"]+)"', rest)
+            inside = True
             continue
-        for host in re.findall(r'full:\s*"([^"]+)"', match.group(1)):
-            hosts[host] = match.group(2)
+        if not inside:
+            continue
+        host = re.match(r'full:\s*"([^"]+)"', value)
+        if host:
+            pending.append(host.group(1))
+            continue
+        target = re.match(r"\)\s*->\s*(\S+)\s*$", value)
+        if target:
+            hosts.update({item: target.group(1) for item in pending})
+            pending = []
+            inside = False
     return hosts
 
 
