@@ -1,24 +1,24 @@
 include {
     global.dae
-    subscription.dae
-    *-regional.dae
-    routing.dae
     experimental.dae
-    *-routing.dae
+    subscription.dae
+    00-default-routing.dae
+    2*-routing.dae
+    99-custom-routing.dae
 }
 
 # Per-host honk entry configuration. The functional blocks live in sibling
-# files and are composed here. `*-regional.dae` loads before routing.dae: it
-# carries exact per-host rules (for example the generated 22-iptv-regional.dae,
-# with the DNS pairing that keeps each host in its own region), so those rules
-# win over the broad category lists. `*-routing.dae` loads after routing.dae
-# and is for rules that may only append.
+# files and are composed here. experimental.dae is the restart-owned native API
+# block; 00-default-routing.dae holds the DNS base and the safety rules;
+# 2*-routing.dae is the operator's exact-host slot (DNS is optional and merges
+# when present); 99-custom-routing.dae holds the operator catch-alls and loads
+# last, so a custom exact-host rule can override them.
 #
 # This entry file owns the mandatory prefix of the routing rules and their
 # fallback: honk merges the entry file's own sections before every included
 # file, and Doona's outbound-mode card can only edit the main source, so it
 # writes its catch-all right below these `(must)` rules. Keep this block to
-# `(must)` rules plus the fallback; ordinary rules belong in routing.dae.
+# `(must)` rules plus the fallback; ordinary rules belong in 99-custom-routing.dae.
 #
 # Copy this directory to inventory/host_vars/<host>/.config/honk/ and replace
 # every <PLACEHOLDER>. The honk role deploys every top-level *.dae file from
@@ -29,7 +29,7 @@ routing {
     pname(netifd, sysntpd, odhcpd, dnsmasq) -> direct(must)
 
     # Private and CN destinations stay native. Port 53 is diverted so LAN
-    # clients are answered by honk's resolver (see the dns block in routing.dae).
+    # clients are answered by honk's resolver (see 00-default-routing.dae).
     dip(geoip: private, geoip: cn) && !dport(53) -> direct(must)
 
     # Multicast and broadcast (LAN discovery, mDNS, DHCPv6) never get proxied.

@@ -31,21 +31,21 @@ def test_example_is_split_into_function_blocks():
     assert not (HONK / "secrets.dae").exists()
     assert include_entries((HONK / "config.dae").read_text(encoding="utf-8")) == [
         "global.dae",
-        "subscription.dae",
-        "*-regional.dae",
-        "routing.dae",
         "experimental.dae",
-        "*-routing.dae",
+        "subscription.dae",
+        "00-default-routing.dae",
+        "2*-routing.dae",
+        "99-custom-routing.dae",
     ]
-    for name in ("global.dae", "subscription.dae", "routing.dae", "experimental.dae"):
+    for name in ("global.dae", "subscription.dae", "00-default-routing.dae", "experimental.dae"):
         assert (HONK / name).is_file()
     experimental = (HONK / "experimental.dae").read_text(encoding="utf-8")
     assert "experimental {" in experimental
     assert "honk_ui_secret" in experimental
 
 
-def test_regional_fragments_pair_every_host():
-    """A generated exact-host rule must carry its own DNS resolver."""
+def test_pre_routing_fragments_pair_every_host():
+    """A pre-routing exact-host rule must carry its own DNS resolver."""
     script = ROOT / "scripts/check_honk_pairing.py"
     namespace = {"__file__": str(script), "__name__": "check_honk_pairing"}
     exec(compile(script.read_text(encoding="utf-8"), str(script), "exec"), namespace)
@@ -71,16 +71,16 @@ def test_entry_owns_the_routing_prefix():
         assert any(rule.startswith("fallback:") for rule in entry), \
             f"{root}/config.dae: the entry routing block declares no fallback"
 
-        rules = routing_rules((root / "routing.dae").read_text(encoding="utf-8"))
+        rules = routing_rules((root / "00-default-routing.dae").read_text(encoding="utf-8"))
         assert not any("(must)" in rule or rule.startswith("fallback:") for rule in rules), \
-            f"{root}/routing.dae: (must) rules and the fallback belong to config.dae"
+            f"{root}/00-default-routing.dae: (must) rules and the fallback belong to config.dae"
 
 
-def test_extension_glob_covers_generated_fragments():
-    pattern = "*-routing.dae"
-    assert fnmatch.fnmatch("20-iptv-routing.dae", pattern)
-    assert fnmatch.fnmatch("wifi-call-routing.dae", pattern)
-    assert not fnmatch.fnmatch("routing.dae", pattern)
+def test_extension_globs_cover_generated_fragments():
+    assert fnmatch.fnmatch("22-iptv-routing.dae", "2*-routing.dae")
+    assert fnmatch.fnmatch("20-iptv-routing.dae", "2*-routing.dae")
+    assert fnmatch.fnmatch("99-custom-routing.dae", "*-routing.dae")
+    assert not fnmatch.fnmatch("00-default-routing.dae", "2*-routing.dae")
 
 
 def honk_roots() -> list[pathlib.Path]:
@@ -90,12 +90,13 @@ def honk_roots() -> list[pathlib.Path]:
     return [root for root in roots if (root / "config.dae").is_file()]
 
 
-def test_routing_fragments_are_rules_only():
-    forbidden = ("fallback:", "(must)", "dns {", "group {", "global {", "subscription {")
+def test_append_only_routing_fragments_are_rules_only():
+    forbidden = ("fallback:", "(must)", "group {", "global {", "subscription {")
     for root in honk_roots():
-        for path in root.glob("*-routing.dae"):
+        for path in root.glob("99-custom-routing.dae"):
             text = path.read_text(encoding="utf-8")
-            assert text.count("routing {") <= 1, f"{path}: more than one routing block"
+            assert sum(1 for line in text.splitlines() if line.startswith("routing {")) <= 1, \
+                f"{path}: more than one top-level routing block"
             lowered = text.lower()
             assert not any(token in lowered for token in forbidden), \
                 f"{path}: fragments may only add routing rules"
@@ -118,19 +119,19 @@ def test_dns_region_resolvers_are_declared():
     upstream = re.compile(r"^\s*([a-z0-9_]+):\s*'", re.M)
     used = re.compile(r"->\s*(googledns_[a-z0-9]+)\b")
     for root in honk_roots():
-        text = (root / "routing.dae").read_text(encoding="utf-8")
+        text = (root / "00-default-routing.dae").read_text(encoding="utf-8")
         block = re.search(r"^\s*upstream\s*\{(.*?)^\s*\}", text, re.S | re.M)
-        assert block, f"{root}/routing.dae: no upstream block"
+        assert block, f"{root}/00-default-routing.dae: no upstream block"
         declared = set(upstream.findall(block.group(1)))
         missing = set(used.findall(text)) - declared
-        assert not missing, f"{root}/routing.dae: undeclared region resolver {missing}"
+        assert not missing, f"{root}/00-default-routing.dae: undeclared region resolver {missing}"
 
 
 def test_dns_has_no_response_requery():
     for root in honk_roots():
-        text = (root / "routing.dae").read_text(encoding="utf-8")
+        text = (root / "00-default-routing.dae").read_text(encoding="utf-8")
         assert "response {" not in text, \
-            f"{root}/routing.dae: a response requery re-resolves country-routed answers"
+            f"{root}/00-default-routing.dae: a response requery re-resolves country-routed answers"
 
 
 def test_role_deploys_the_managed_tree():

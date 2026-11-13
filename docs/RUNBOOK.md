@@ -57,8 +57,8 @@ not a reason to skip.
       made in Doona/LuCI is overwritten by the next deploy.
 - [ ] A `20-iptv-routing.dae` (or `wifi-call-routing.dae`) fragment copied into
       `inventory/host_vars/<host>/.config/honk/` is deployed and loaded after
-      `routing.dae`; a routing-only change reloads honk (SIGHUP) without a
-      restart, while a `global.dae`/`experimental.dae` change restarts it.
+      `00-default-routing.dae` and before `99-custom-routing.dae`; a routing-only
+      change reloads honk (SIGHUP) without a restart, while a `global.dae`/`experimental.dae` change restarts it.
 - [ ] A domain routed to a proxy group resolves through that group's DoH
       upstream (`dns.routing.request` mirrors `routing`); a direct/CN domain
       resolves through AliDNS.
@@ -78,7 +78,7 @@ not a reason to skip.
 - [ ] The managed `config.dae` and its split files start honk, the Doona UI
       answers on its `native_api.listen` address with the configured token (and
       refuses an unauthenticated API call), and LAN clients resolve a local zone
-      listed in `routing.dae`'s DNS routing block.
+      listed in `00-default-routing.dae`'s DNS routing block.
 - [ ] Restoring the local backup of the per-host `.config/honk/` inventory files
       plus `/etc/config/honk` brings an upgraded/reset device back to the same
       service state.

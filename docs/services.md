@@ -77,10 +77,11 @@ catch-all lands directly below them.
 ```dae
 include {
     global.dae
-    subscription.dae
-    routing.dae
     experimental.dae
-    *-routing.dae
+    subscription.dae
+    00-default-routing.dae
+    2*-routing.dae
+    99-custom-routing.dae
 }
 
 routing {
@@ -92,66 +93,78 @@ routing {
 
 - `global.dae` — `global` (interfaces, `data_dir`, resolver) and `assets`
   (subscription/geodata download defaults).
-- `subscription.dae` — `subscription` sources and the `group` definitions built
-  from their nodes.
-- `routing.dae` — `dns` and the ordinary `routing` rules; the fallback they run
-  into belongs to the entry file.
 - `experimental.dae` — `experimental` (native API, cache). The role renders this
   file from the inventory copy, filling `secret` from `vault_honk_ui_secret`, so
   it is mode 0600 and honk treats it as a credential-bearing source (read-only in
   Doona). Leave `secret` out only when `password_auth: true` or an explicitly
   anonymous loopback listener is used.
+- `subscription.dae` — `subscription` sources and the `group` definitions built
+  from their nodes.
+- `00-default-routing.dae` — `dns` and the safety rules that must run before every
+  fragment (`ipversion(6) -> block`, the router's own daemons). The broad
+  domain/geoip catch-alls live in `99-custom-routing.dae`.
+- `2*-routing.dae` — the operator's exact-host slot. It loads after the safety
+  rules and before the broad rules, so a measured host wins even when it is also
+  in `geosite:cn`. DNS is optional: a `dns` block in this file is merged by
+  honk; a `domain(full:)` without a `qname` is only a warning.
+- `99-custom-routing.dae` — the broad catch-alls. It loads last, so an exact-host
+  rule in a `2*` fragment overrides it. DNS is allowed here too; if omitted, the
+  name follows the regular DNS fallback.
 
 The role fails with an actionable message when a required file is missing;
-`*-regional.dae` and `*-routing.dae` extension files are optional.
+`2*-routing.dae` and `99-custom-routing.dae` extension files are optional.
 
 ### Routing extensions
 
 honk merges the entry file's own sections first, then the includes in
-declaration order. Two extension slots use that order:
+declaration order. Every routing-rule fragment ends in `-routing.dae`:
 
-- `*-regional.dae` loads **before** `routing.dae`. It carries exact per-host
-  rules, so they win over the broad category lists, together with the DNS
-  pairing for those hosts. The per-host `22-iptv-regional.dae` belongs here.
-- `*-routing.dae` loads **after** `routing.dae` and may only append routing
-  rules; use it for a rule that must sit behind the broad lists.
+- `2*-routing.dae` is the operator's exact-host slot. It may contain any
+  routing rules, and it may carry a `dns` block or not. The operator chooses:
+  if the DNS pairing is written, honk merges it and the name resolves through
+  that region; if it is omitted, the name uses the normal DNS fallback. The
+  checker only warns about a missing pairing.
+- `99-custom-routing.dae` is the broad catch-all slot. It loads after every `2*`
+  fragment, so those exact rules override it. It may also carry DNS; the
+  checker only verifies that any resolver named there is declared in
+  `00-default-routing.dae`.
 
 Both are copied into `inventory/host_vars/<host>/.config/honk/` and deployed
-like any other file.
+like any other file. A new operator fragment starts with `2` (for example
+`22-iptv-routing.dae`); a new broad fragment starts with `99` (for example
+`99-custom-routing.dae`).
 
-The IPTV fragment (`22-iptv-regional.dae`) is a per-host maintenance artifact
+The IPTV fragment (`22-iptv-routing.dae`) is a per-host maintenance artifact
 derived from measured probe runs: a measured stream host uses its best egress,
 an unmeasured host owned by one country uses that country's group, and every
-other stream host keeps the routing fallback. Each `domain(full:)` host needs a
-`qname(full:) -> googledns_<group>` rule too, so the name resolves through the
-region that carries it; a host routed `direct` resolves through `alidns`.
-`scripts/check_honk_pairing.py` (run by `make lint`) rejects a fragment with a
-missing, extra or mismatched pairing, or one that names a resolver
-`routing.dae` does not declare. honk rejects a configuration that routes to an
-unknown group, so add the resolver first when a new group appears.
+other stream host keeps the routing fallback. Writing a
+`qname(full:) -> googledns_<group>` rule for a host keeps its GeoDNS/CDN answer
+in the region that carries the traffic; a host routed `direct` typically
+resolves through `alidns`. This pairing is recommended, not mandatory:
+`scripts/check_honk_pairing.py` (run by `make lint`) warns when a
+`domain(full:)` has no `qname`, and fails only when a fragment names a resolver
+that `00-default-routing.dae` does not declare, declares a `fallback`/`(must)`, or adds a
+functional section. honk rejects a configuration that routes to an unknown
+group, so add the resolver first when a new group appears.
 
-The pre-`routing.dae` slot is what makes a measured host stick: a host the
-catalog assigns to `TW` still wins even when its name is also listed in
-`geosite: cn` (the fragment runs before `domain(geosite: cn) -> direct`).
+The `2*` slot is what makes a measured host stick: a host the catalog assigns
+to `TW` still wins even when its name is also listed in `geosite: cn` (the
+fragment runs before `99-custom-routing.dae`).
 
-`*-regional.dae` has a hard contract: exact host rules only, plus their DNS
-pairing.
+`2*-routing.dae` has a short contract:
 
 - No `fallback`. It is a field, so a fragment's `fallback` silently replaces the
   one in `config.dae`.
 - No `(must)` rule. A `(must)` outside the entry file cannot restore precedence,
   and it makes Doona refuse an outbound-mode change because its catch-all would
   sit above it.
-- DNS only as `qname(...) -> <resolver>` request rules in a `dns { routing {
-  request { } } }` block: one target per host, no `response` requery, no
-  upstream declarations. A `response` rule would send a country-routed answer
-  back through a domestic resolver.
 - No `group`, `global`, `subscription` or `include` section.
 - Every `.dae` file must be reachable from `config.dae`. A copy under
   `config.d/` is not included by the current entry file and never takes effect.
 
-`*-routing.dae` keeps the older append-only contract: routing rules only, no
-`dns` section (its rules would land after the CN catch-alls and never match).
+`99-custom-routing.dae` keeps the same no-fallback/no-must/no-functional-section
+contract. It is the place for `geosite`/`geoip` catch-alls; a DNS block is
+allowed but unnecessary unless the operator wants a region-specific answer.
 
 ### DNS and routing must agree
 
@@ -163,10 +176,11 @@ services all behave this way. Resolving those names through a different country
 than the one carrying the traffic yields the wrong edge, the wrong catalogue,
 or a rejected token.
 
-`routing.dae` pairs every group that carries domain-routed traffic with a DoH
-upstream through that same group (`googledns_hk/us/uk/de/tw/sg`) and mirrors the
-routing list in `dns.routing.request`. When adding a rule for such a site, add
-both:
+`00-default-routing.dae` declares the DoH upstreams and the DNS fallback;
+`99-custom-routing.dae` pairs every broad group that carries domain-routed
+traffic with its upstream (`googledns_hk/us/uk/de/tw/sg/br/in/kr/my/ph/th/tr/ua`)
+and mirrors the routing list in `dns.routing.request`. When adding a rule for
+such a site, add both:
 
 ```dae
 qname(geosite:n26) -> googledns_de
@@ -207,8 +221,8 @@ honk never resolves that name through another region.
 changes such as the outbound-mode card; with it `false` the native API refuses
 writes. honk's config provider stores the editable sources on disk and reports
 their state. With the split deployed, `GET /api/v1/config` lists `config.dae`
-as `kind: main`, `global.dae`, `subscription.dae`, `22-iptv-regional.dae`,
-`routing.dae` and `22-iptv-routing.dae` as `kind: include`, with only
+as `kind: main`, `global.dae`, `subscription.dae`, `00-default-routing.dae`,
+`22-iptv-routing.dae` and `99-custom-routing.dae` as `kind: include`, with only
 `experimental.dae` read-only (`listener_secret_source`).
 
 `experimental.native_api.ui` must be `embedded`/`embedded-lite` or an existing
@@ -216,20 +230,19 @@ directory. A stale path such as `/usr/share/doona` makes honk exit with
 `failed to inspect native UI directory: No such file or directory`, which
 crash-loops the service and takes the LAN proxy down with it.
 
-A separate `99-catchall-routing.dae` or `99-fallback-dns.dae` is not needed:
-`fallback` is a field rather than a positional rule, so a `99-*` file would not
-change evaluation order, and every extra `routing` block is another place a
-duplicate fallback or a `(must)` can appear. Keep the fallback in the entry
-file's routing block and ordinary catch-alls in `routing.dae`. Splitting `dns`
-into its own file is reasonable for readability, but a `99-fallback-dns.dae` is
-pointless for the same reason: the qname catch-alls must stay in the same `dns`
-section, ahead of the fallback.
+The broad routing catch-alls and their `qname` pairs live in
+`99-custom-routing.dae`, which loads after every operator fragment. The
+upstreams, local-zone qnames and the DNS fallback stay in
+`00-default-routing.dae`. The `fallback` is still a field in the entry file, not
+a positional rule. Do not split the DNS fallback into a separate
+`99-fallback-dns.dae`; a DNS block in `99-custom-routing.dae` is for the broad
+rules it carries, not a substitute for the DNS catch-alls or the fallback.
 
-Reload semantics: `config.dae`, `subscription.dae`, `routing.dae` and every
+Reload semantics: `config.dae`, `subscription.dae`, `00-default-routing.dae` and every
 `*-routing.dae` change notifies `Reload honk` (`/etc/init.d/honk reload` runs
 `honk-core reload`/SIGHUP, which hot-reloads routing rules and groups).
 `global.dae` and `experimental.dae` notify `Restart honk` because honk makes
-their settings restart-owned. A restart-owned field inside `routing.dae` (for
+their settings restart-owned. A restart-owned field inside `00-default-routing.dae` (for
 example `dns.bind`) is rejected by SIGHUP and needs a manual restart; route rule
 changes hot-reload.
 
@@ -247,7 +260,7 @@ device-local: the next deploy restores the inventory copy.
 LuCI's **Configuration** tab edits the main file and every file it pulls in with
 `include` — one tab per file, each saved to its own file — so a `.dae` file that
 is not included gets no tab. The tab labels are the paths relative to
-`/etc/honk` (`config.dae`, `routing.dae`, `22-iptv-regional.dae`, ...). Saving
+`/etc/honk` (`config.dae`, `00-default-routing.dae`, `22-iptv-routing.dae`, ...). Saving
 while the service is on reloads it, but the next deploy overwrites the device
 copies, so treat the inventory files as the source of truth.
 
@@ -332,7 +345,7 @@ A leak appears only when one of these is changed:
 For an IPv4-only node pool, keep LAN IPv6 off (`network_vlans.*.ipv6: false`)
 and set AdGuard Home's `aaaa_disabled: true` so the first resolver never returns
 an AAAA answer. If LAN IPv6 is handed out while the pool stays IPv4-only, add
-`ipversion(6) -> block` to `routing.dae` as a fail-closed guard; it is an
+`ipversion(6) -> block` to `00-default-routing.dae` as a fail-closed guard; it is an
 ordinary rule, so it runs below the entry file's `(must)` prefix.
 `dns.ipversion_prefer: 4` only prefers A when an A answer is already known and
 is not a hard guarantee. IPv6-only destinations need at least one IPv6-capable
@@ -422,7 +435,7 @@ when `adguardhome_enabled`, else dnsmasq):
 
 There is no "all local domains" form: suffix matching needs every zone spelled
 out, so add one `suffix:` per zone the router answers. This is an edit to
-`routing.dae` in the per-host inventory directory; the template ships `internal`
+`00-default-routing.dae` in the per-host inventory directory; the template ships `internal`
 and `lan` and expects your extra zones to be added there.
 
 Upgrades arrive through the feed (`apk upgrade honk`); the LuCI page is

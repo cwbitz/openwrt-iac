@@ -24,7 +24,4 @@ dns {
 # and that block is what the Doona outbound-mode card edits.
 routing {
     pname(AdGuardHome) -> direct
-
-    l4proto(udp) && dport(443) -> block
-    domain(geosite: cn) -> direct
 }
