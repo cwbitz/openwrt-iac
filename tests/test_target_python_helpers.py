@@ -63,6 +63,15 @@ def test_wireless_selects_sections_by_type():
     assert wireless.section_ids(show, "wifi-iface") == ["default_radio0"]
 
 
+def test_wireless_requires_a_configured_network_device(monkeypatch):
+    wireless = load("wireless", "roles/wireless/files/wireless.py")
+    monkeypatch.setattr(wireless, "uci_get", lambda key: "")
+
+    assert wireless.network_device("lan") == "lan"
+    assert wireless.interface_exists("lo")
+    assert not wireless.interface_exists("definitely-not-a-network-device")
+
+
 def test_uci_list_read_handles_spaces_in_values():
     uci = load("openwrt_uci", "library/openwrt_uci.py")
     module = FakeModule("opennds.setup.users_to_router='allow tcp port 2080' '443'\n")

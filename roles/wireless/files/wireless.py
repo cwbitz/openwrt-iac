@@ -25,6 +25,14 @@ def uci_show(prefix):
     return uci("show", prefix, check=False).stdout
 
 
+def network_device(iface):
+    return uci_get(f"network.{iface}.device") or iface
+
+
+def interface_exists(iface):
+    return os.path.exists(f"/sys/class/net/{network_device(iface)}")
+
+
 def export_hash(config):
     output = uci("export", config, check=False).stdout
     return hashlib.md5(output.encode()).hexdigest()
@@ -140,6 +148,12 @@ def main():
     for iface in enabled:
         vlan = vlans.get(iface)
         if not vlan or not vlan["wifi"]:
+            continue
+        if not interface_exists(iface):
+            print(
+                f"WARNING: network interface '{iface}' is not configured on this device; skipping its SSIDs.",
+                file=sys.stderr,
+            )
             continue
         if first["2g"]:
             create_ap(f"w{iface}_2g", first["2g"], iface)
