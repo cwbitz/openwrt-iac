@@ -326,3 +326,13 @@ Topic guides under `docs/`; the mandatory rules above win on conflict.
   Suricata; the package-vs-service toggle rule.
 - [docs/firmware.md](docs/firmware.md) — what the image bakes vs what Ansible
   owns.
+
+## Rebuilt hosts
+
+A reinstalled host changes its SSH host key, and the cached facts belong to the
+old machine. Run the first deploy with `REBUILD=1`: `deploy` and `dry-run` then accept the
+changed key (printing the fingerprint), drop `.cache/facts` and print the reminder
+to delete host-returned secrets (tokens, setup keys) from `vault.yml`. The vault is
+never touched, and `REBUILD` is not a replacement for `FORCE` (the single,
+fingerprint-verified override). The convention is documented in
+`ansible-scaffold/docs/rebuild.md`.

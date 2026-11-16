@@ -13,6 +13,7 @@ HOST ?=
 HOST_LIMIT_ARG := $(if $(HOST),--limit $(HOST):localhost,)
 
 HOST_IP ?=
+REBUILD ?=
 
 $(foreach v,HOST HOST_IP,$(if $(filter environment,$(origin $(v))),$(warning $(v) is inherited from the environment; pass $(v)=... explicitly if unintended)))
 
@@ -339,8 +340,16 @@ lint: vault-init validate-knobs
 	PYTHONPYCACHEPREFIX="$$tmp" python3 -m py_compile library/*.py roles/*/files/*.py
 	gitleaks dir . --config .gitleaks.toml --no-banner --redact
 
+.PHONY: rebuild-reset
+rebuild-reset:
+	@if [ -n "$(REBUILD)" ]; then \
+		echo "REBUILD=1: a changed host key will be accepted, cached facts and generated state are dropped"; \
+		echo "           delete host-returned secrets from vault.yml (tokens, setup keys) before the first run"; \
+		rm -rf .cache/facts; \
+	fi
+
 .PHONY: hostkey-init
-hostkey-init: vault-init ## Trust/refresh every inventory host's SSH host key in known_hosts (FORCE=1 replaces a changed key)
+hostkey-init: vault-init ## Trust/refresh every inventory host's SSH host key in known_hosts (FORCE=1 or REBUILD=1 replaces a changed key)
 	@set -e; \
 	test -f $(INV) || { echo "ERROR: $(INV) missing — copy inventory/hosts.yml.example to inventory/hosts.yml first." >&2; exit 1; }; \
 	nh="$(KNOWN_HOSTS)"; mkdir -p "$$(dirname "$$nh")"; targets=$$(mktemp); tmp=$$(mktemp); pub=$$(mktemp); failures=0; \
@@ -360,8 +369,11 @@ hostkey-init: vault-init ## Trust/refresh every inventory host's SSH host key in
 		new=$$(printf '%s\n' "$$keys" | awk '{print $$2" "$$3}' | sort); \
 	printf '%s\n' "$$keys" | awk '{print $$2" "$$3}' > "$$pub"; \
 	ssh-keygen -lf "$$pub" 2>/dev/null | sed 's/^/  fingerprint: /' >&2 || true; \
-		if [ -n "$$old" ] && [ -n "$$(comm -23 <(printf '%s\n' "$$old") <(printf '%s\n' "$$new"))" ] && [ "$(FORCE)" != "1" ]; then \
-			echo "ERROR: host key changed for $$key; verify the fingerprint, then re-run with FORCE=1" >&2; failures=1; continue; \
+		if [ -n "$$old" ] && [ -n "$$(comm -23 <(printf '%s\n' "$$old") <(printf '%s\n' "$$new"))" ]; then \
+			if [ "$(FORCE)" != "1" ] && [ "$(REBUILD)" != "1" ]; then \
+				echo "ERROR: host key changed for $$key; verify the fingerprint, then re-run with FORCE=1 (or REBUILD=1 after a host rebuild)" >&2; failures=1; continue; \
+			fi; \
+			echo "  changed: replacing the recorded key" >&2; \
 		fi; \
 		ssh-keygen -R "$$key" -f "$$tmp" >/dev/null 2>&1 || true; \
 		printf '%s\n' "$$keys" >> "$$tmp"; \
@@ -372,13 +384,13 @@ hostkey-init: vault-init ## Trust/refresh every inventory host's SSH host key in
 	[ "$$failures" -eq 0 ] || { echo "some host keys were not refreshed; known_hosts updated for the rest" >&2; exit 1; }; \
 	echo "host keys refreshed in $$nh"
 
-dry-run: vault-init hostkey-init validate-knobs agent-fallback ## Dry-run (--check --diff; bootstrap and Python service helpers are skipped; ANSIBLE_ARGS=<extra ansible args>)
+dry-run: vault-init rebuild-reset hostkey-init validate-knobs agent-fallback ## Dry-run (--check --diff; bootstrap and Python service helpers are skipped; ANSIBLE_ARGS=<extra ansible args>)
 	@test -f $(INV) || { echo "ERROR: $(INV) missing — copy inventory/hosts.yml.example to inventory/hosts.yml first."; exit 1; }
 	@echo "WARNING: bootstrap (raw) and the state-changing Python helpers are skipped in check mode;" >&2
 	@echo "         templates and UCI modules preview normally; install the Python runtime first." >&2
 	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/openwrt.yml $(HOST_LIMIT_ARG) $(ANSIBLE_ARGS) --check --diff
 
-deploy: install vault-init hostkey-init validate-knobs agent-fallback ## Configure the OpenWrt device(s); HOST=<host> to target one; ANSIBLE_ARGS=<extra ansible args>
+deploy: install vault-init rebuild-reset hostkey-init validate-knobs agent-fallback ## Configure the OpenWrt device(s); HOST=<host> to target one; ANSIBLE_ARGS=<extra ansible args>
 	@test -f $(INV) || { echo "ERROR: $(INV) missing — copy inventory/hosts.yml.example to inventory/hosts.yml first."; exit 1; }
 	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/openwrt.yml $(HOST_LIMIT_ARG) $(ANSIBLE_ARGS)
 
