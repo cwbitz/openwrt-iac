@@ -191,6 +191,22 @@ fragment runs before `99-custom-routing.dae`).
 contract. It is the place for `geosite`/`geoip` catch-alls; a DNS block is
 allowed but unnecessary unless the operator wants a region-specific answer.
 
+### Proxied QUIC (UDP/443)
+
+A subscription node that carries no UDP makes a proxied QUIC flow stall until
+the client's own QUIC timer expires, which looks like "the whole network is
+down" to a browser or app that tries HTTP/3 first. The node health exposes this
+directly (`data`/`udp` unavailable in `/api/v1/nodes`), so when the pool has no
+usable proxied UDP, block proxied QUIC ahead of the domain rules:
+
+```dae
+l4proto(udp) && dport(443) && !dip(geoip:cn) -> block
+```
+
+Clients then use TCP immediately, and CN destinations keep their native QUIC
+because they are already direct. Do not block UDP/443 unconditionally when the
+router itself carries CN QUIC (Douyin, live video) that works fine.
+
 ### DNS and routing must agree
 
 Some services resolve a regional edge through GeoDNS and then authorize the
