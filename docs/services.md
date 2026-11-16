@@ -531,10 +531,16 @@ exclusive; the knob validation gate rejects a host that enables both.
 ## openNDS (`opennds_enabled`)
 
 A guest captive portal on `opennds_interface` (must be an enabled VLAN): the
-`packages` slice installs `opennds` (plus `lighttpd` with `lighttpd-mod-cgi`,
-`-access`, `-accesslog`, `php8-cgi` + `php8-cli` for a local
-FAS), and the `opennds` slice rebuilds the UCI options, deploys the local FAS
-assets and restarts only when the rendered config changed. `opennds_fas_mode` is
+`packages` slice installs `opennds` with `apk add --scripts=no` (plus
+`lighttpd` with `lighttpd-mod-cgi`, `-access`, `-accesslog`, `php8-cgi` +
+`php8-cli` for a local FAS), and the `opennds` slice rebuilds the UCI options,
+deploys the local FAS assets and restarts only when the rendered config changed.
+The package's post-install script otherwise enables and starts openNDS with the
+default `br-lan` config before the guest interface exists, which blocks HTTP for
+clients outside its DHCP leases (LuCI included); skipping the script keeps it
+stopped until the slice has set `gatewayinterface` and the firewall hook. The
+slice requires `network_enabled`, `firewall_enabled` and `dhcp_enabled`, and
+asserts the guest kernel device exists before it starts the service. `opennds_fas_mode` is
 `local` (a PHP FAS on the router, `fas_secure 2`) or `remote` (an external HTTPS
 FAS, `fas_secure 3`; also set `opennds_fas_host`, `opennds_fas_port: 443`).
 `vault_opennds_faskey` is auto-generated when the slice is enabled, and the

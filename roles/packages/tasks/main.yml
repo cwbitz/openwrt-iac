@@ -13,7 +13,7 @@
   ansible.builtin.set_fact:
     packages_install: >-
       {{ (['adguardhome', 'luci-app-adguardhome'] if adguardhome_enabled | bool else [])
-         + (['opennds', 'coreutils-sha256sum'] if opennds_enabled | bool else [])
+         + (['coreutils-sha256sum'] if opennds_enabled | bool else [])
          + (['lighttpd', 'lighttpd-mod-cgi', 'lighttpd-mod-access',
              'lighttpd-mod-accesslog', 'php8-cgi', 'php8-cli', 'php8-mod-openssl']
             if (opennds_enabled | bool and opennds_fas_mode == 'local') else [])
@@ -25,6 +25,50 @@
     name: "{{ packages_install }}"
     state: present
   when: packages_install | length > 0
+
+- name: Install openNDS without running its post-install service enable
+  ansible.builtin.command:
+    argv: [apk, add, --scripts=no, opennds]
+  register: packages_opennds_install
+  changed_when: "'Installing opennds' in packages_opennds_install.stdout"
+  when: opennds_enabled | bool
+
+- name: Check whether openNDS is installed
+  ansible.builtin.command:
+    argv: [apk, info, -e, opennds]
+  register: packages_opennds_present
+  changed_when: false
+  failed_when: false
+  when: opennds_enabled | bool
+
+- name: Read the openNDS gateway interface
+  ansible.builtin.command:
+    argv: [uci, -q, get, "opennds.@opennds[0].gatewayinterface"]
+  register: packages_opennds_gateway
+  changed_when: false
+  failed_when: false
+  when:
+    - opennds_enabled | bool
+    - packages_opennds_present.rc | default(1) == 0
+
+- name: Stop openNDS until the guest interface is configured
+  community.general.openwrt_init:
+    name: opennds
+    enabled: false
+    state: stopped
+  failed_when: false
+  when:
+    - opennds_enabled | bool
+    - packages_opennds_present.rc | default(1) == 0
+    - packages_opennds_gateway.stdout | default('') | trim | length == 0
+
+- name: Stop openNDS when its slice is disabled
+  community.general.openwrt_init:
+    name: opennds
+    enabled: false
+    state: stopped
+  failed_when: false
+  when: not (opennds_enabled | bool)
 
 - name: Enable AdGuard Home when its slice is on
   community.general.openwrt_init:

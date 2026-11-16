@@ -1,4 +1,17 @@
 ---
+- name: Assert the captive portal prerequisites are enabled
+  ansible.builtin.assert:
+    that:
+      - network_enabled | default(true) | bool
+      - firewall_enabled | default(true) | bool
+      - dhcp_enabled | default(true) | bool
+    fail_msg: >-
+      openNDS needs network_enabled, firewall_enabled and dhcp_enabled: the
+      guest VLAN interface, its firewall zone and the DHCP leases it authorises
+      clients from must exist on the device. Apply those slices first, or set
+      opennds_enabled: false.
+    quiet: true
+
 - name: Assert the captive-portal interface is an enabled VLAN
   ansible.builtin.assert:
     that:
@@ -74,6 +87,22 @@
   ansible.builtin.set_fact:
     opennds_iface_dev: >-
       {{ opennds_iface_dev_raw.stdout | default('') | trim or opennds_interface }}
+
+- name: Check the captive-portal kernel device
+  ansible.builtin.stat:
+    path: "/sys/class/net/{{ opennds_iface_dev }}"
+  register: opennds_iface_stat
+
+- name: Fail when the captive-portal kernel device is absent
+  ansible.builtin.assert:
+    that:
+      - opennds_iface_stat.stat.exists
+    fail_msg: >-
+      opennds_interface '{{ opennds_interface }}' resolves to kernel device
+      '{{ opennds_iface_dev }}', which does not exist on {{ inventory_hostname }}.
+      Run the network slice (and keep network_enabled: true) before enabling the
+      captive portal.
+    quiet: true
 
 - name: Deploy the local FAS assets
   when: opennds_fas_mode == 'local'
@@ -166,6 +195,17 @@
   when:
     - opennds_lighttpd_init.stat.exists
     - opennds_fas_mode != 'local'
+
+- name: Register the openNDS firewall hook
+  openwrt_uci:
+    key: "{{ item.key }}"
+    value: "{{ item.value }}"
+  loop:
+    - { key: "firewall.opennds", value: "include" }
+    - { key: "firewall.opennds.type", value: "script" }
+    - { key: "firewall.opennds.path", value: "/usr/lib/opennds/restart.sh" }
+  loop_control:
+    label: "{{ item.key }}"
 
 - name: Configure the openNDS core options
   openwrt_uci:
