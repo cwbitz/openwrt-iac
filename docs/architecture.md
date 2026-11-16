@@ -9,7 +9,7 @@ openwrt`:
 | --- | --- | --- | --- |
 | `bootstrap` | `always` | — | installs the minimal Python runtime and records it for rollback |
 | `secrets` | `always` | — | provisions the per-host vault through `roles/helpers` |
-| `network` | `network` | always | link/switch preflight, VLAN bridge, WAN, IPv4/IPv6 |
+| `network` | `network` | `network_enabled` | link/switch preflight, VLAN bridge, WAN, IPv4/IPv6 |
 | `system` | `system` | `system_enabled` | hostname, timezone, NTP, dropbear, root key, LuCI theme |
 | `packages` | `packages` | `packages_enabled` | apk mirror, AdGuard Home/extra packages, SQM shaping |
 | `wireless` | `wireless` | `wireless_enabled` | radios, regulatory domain, SSIDs, roaming |

@@ -50,6 +50,7 @@ operator_knob_schema:
     suricata_rule_base_url is not defined or
     (suricata_update_rules | default(true) | bool) == false or
     ((suricata_rule_base_url | string | trim) is match('^https?://[^\s]+$'))
+  network_enabled: "network_enabled is not defined or network_enabled is boolean"
   network_mode: "network_mode is not defined or (network_mode | string) in [\"router\", \"ap\"]"
   network_vlans: "network_vlans is not defined or network_vlans is mapping"
   network_netmask: "network_netmask is not defined or network_netmask is string"
