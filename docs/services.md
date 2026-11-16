@@ -479,6 +479,12 @@ The snapshot must match the installed `snort3` version. `snort3_enabled` and
 `suricata_enabled` are mutually exclusive: the knob validation gate rejects a
 host that enables both.
 
+The official 25.12 feed has no `luci-app-snort`, so Snort3 has no LuCI page.
+The seeded configuration enables `alert_json` (`/var/log/alert_json.txt`) and
+`alert_syslog` (LuCI Status -> System Log), and the slice installs
+`coreutils-sort` so `snort-mgr report` summarises incidents. A graphical view
+needs an external collector or a third-party LuCI app.
+
 ## Suricata IDS (`suricata_enabled`)
 
 Requires the `suricata` package built into the firmware from the
