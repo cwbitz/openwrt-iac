@@ -35,7 +35,7 @@
 - name: Assert the installed Suricata supports AF_PACKET
   ansible.builtin.assert:
     that:
-      - suricata_build_info.stdout is search('(?m)^Features:.*\bAF_PACKET\b')
+      - suricata_build_info.stdout is search('(?m)^Features:.*AF_PACKET')
     fail_msg: >-
       The installed Suricata was built without AF_PACKET support, so the
       passive IDS slice cannot capture traffic. Rebuild the gromfeeds package
@@ -162,11 +162,21 @@
   changed_when: false
   failed_when: false
 
+- name: Read the Suricata validation log
+  ansible.builtin.command:
+    argv: [tail, -n, "40", /var/log/suricata/suricata.log]
+  register: suricata_validation_log
+  changed_when: false
+  failed_when: false
+  when: suricata_validate.rc | default(0) != 0
+
 - name: Fail when the Suricata configuration is invalid
   ansible.builtin.fail:
     msg: >-
       Suricata rejected /etc/suricata/suricata.yaml:
-      {{ ((suricata_validate.stderr | default('')) ~ '\n' ~ (suricata_validate.stdout | default(''))) | trim }}
+      {{ ((suricata_validate.stderr | default('')) ~ '\n'
+          ~ (suricata_validate.stdout | default('')) ~ '\n'
+          ~ (suricata_validation_log.stdout | default(''))) | trim }}
   when: suricata_validate.rc | default(0) != 0
 
 - name: Configure the Suricata service

@@ -507,9 +507,9 @@ such as `br-lan`. The slice runs passively (`af-packet`) on that device; IPS /
 NFQUEUE is not wired.
 
 `suricata_rules_tier` selects the rule set: `0` built-in event rules only, `1`
-minimal (exploit, malware, trojan, mobile malware, web server), `2` standard
-(adds DoS, DNS, scan, worm, user-agent, compromised and botnet rules), `3` the
-full ET Open archive. Tier 1 is the default. `suricata_update_rules` refreshes
+minimal (exploit, malware, mobile malware, web server, coinminer), `2` standard
+(adds DoS, DNS, scan, worm, user-agent, attack-response and adware/PUP rules),
+`3` the full ET Open archive. Tier 1 is the default. `suricata_update_rules` refreshes
 the set from `suricata_rule_base_url` on every run; the base path must match the
 installed Suricata major.minor (`.../open/suricata-8.0` for this package).
 Tier 3 needs overlay space for the full archive, so keep tier 1 or 2 on a device

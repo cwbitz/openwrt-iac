@@ -47,117 +47,87 @@ vars:
 default-log-dir: /var/log/suricata
 
 stats:
-  enabled: yes
+  enabled: true
   interval: 60
 
 outputs:
   # EVE JSON — main structured output, consumed by log shippers / Grafana
   - eve-log:
-      enabled: yes
+      enabled: true
       filetype: syslog
       pcap-file: false
       community-id: true
       community-id-seed: 0
       xff:
-        enabled: no
+        enabled: false
         mode: extra-data
         deployment: reverse
         header: X-Forwarded-For
       types:
         - alert:
-            payload: no
+            payload: false
             payload-buffer-size: 4kb
-            payload-printable: no
-            packet: yes
-            metadata: yes
-            http-body: no
-            http-body-printable: no
-            tagged-packets: yes
+            payload-printable: false
+            packet: true
+            metadata: true
+            http-body: false
+            http-body-printable: false
+            tagged-packets: true
         - anomaly:
-            enabled: yes
+            enabled: true
             types:
-              decode: yes
-              stream: yes
-              applayer: yes
-        - http:
-            extended: yes
-        - dns:
-            version: 2
-        - tls:
-            extended: yes
-        - files:
-            force-magic: no
-        - smtp: {}
-        - ftp: {}
-        - rdp: {}
-        - nfs: {}
-        - smb: {}
-        - tftp: {}
-        - ikev2: {}
-        - krb5: {}
-        - snmp: {}
-        - rfb: {}
-        - sip: {}
-        - dhcp:
-            enabled: yes
-            extended: no
-        - ssh: {}
-        - tunnel: {}
-        - quic: {}
-        - flow:
-            # Reduce storage footprint — log flows with alerts only
-            # Set to "all" if you want full netflow-style logging
-            cork: yes
-        - netflow: {}
+              decode: true
+              stream: true
+              applayer: true
         - stats:
-            totals: yes
-            threads: no
-            deltas: no
+            totals: true
+            threads: false
+            deltas: false
 
   # Human-readable alert log (useful for quick tailing)
   - fast:
-      enabled: no
+      enabled: false
       filename: fast.log
-      append: yes
+      append: true
 
   # Stats log
   - stats:
-      enabled: no
+      enabled: false
       filename: stats.log
-      totals: yes
-      threads: no
-      null-values: no
+      totals: true
+      threads: false
+      null-values: false
 
   # Syslog — send alerts to OpenWrt's syslog (logread)
   - syslog:
-      enabled: yes
+      enabled: true
       facility: local5
       level: Info
 
   # Packet logging — disabled by default (flash storage)
   - pcap-log:
-      enabled: no
+      enabled: false
       filename: log.pcap
       limit: 32mb
       max-files: 4
       compression: none
       mode: normal
-      use-stream-depth: no
-      honor-pass-rules: no
+      use-stream-depth: false
+      honor-pass-rules: false
 
   # File extraction — disabled by default (flash storage)
   - file-store:
       version: 2
-      enabled: no
+      enabled: false
       dir: /var/log/suricata/filestore
-      write-fileinfo: yes
+      write-fileinfo: true
       stream-depth: 0
       max-open-files: 0
-      force-magic: no
+      force-magic: false
 
   # Lua output — requires SURICATA_ENABLE_LUA
   - lua:
-      enabled: no
+      enabled: false
       scripts-dir: /usr/share/suricata/lua/
       scripts: []
 
@@ -171,16 +141,16 @@ af-packet:
     threads: auto
     cluster-id: 99
     cluster-type: cluster_flow
-    defrag: yes
-    use-mmap: yes
-    mmap-locked: no
-    tpacket-v3: yes
+    defrag: true
+    use-mmap: true
+    mmap-locked: false
+    tpacket-v3: true
     ring-size: 2048
     block-size: 32768
     block-timeout: 10
-    use-emergency-flush: no
+    use-emergency-flush: false
     buffer-size: 0
-    disable-promisc: no
+    disable-promisc: false
     checksum-checks: kernel
     bpf-filter: ""
     copy-mode: none
@@ -193,7 +163,7 @@ af-packet:
 nfq:
   mode: accept
   batchcount: 20
-  fail-open: yes
+  fail-open: true
 
 # PCAP (offline/testing only)
 pcap:
@@ -226,7 +196,7 @@ mpm-algo: auto
 spm-algo: auto
 
 threading:
-  set-cpu-affinity: no
+  set-cpu-affinity: false
   cpu-affinity:
     - management-cpu-set:
         cpu: [0]
@@ -241,7 +211,7 @@ threading:
           high: ["3"]
           default: "medium"
   detect-thread-ratio: 1.0
-  unset-default-affinity: no
+  unset-default-affinity: false
 
 # ---------------------------------------------------------------------------
 # Rules
@@ -272,46 +242,46 @@ threshold-file: /etc/suricata/threshold.config
 app-layer:
   protocols:
     rfb:
-      enabled: yes
+      enabled: true
       detection-ports:
         dp: 5900, 5901, 5902, 5903, 5904, 5905, 5906, 5907, 5908, 5909
     mqtt:
-      enabled: yes
+      enabled: true
     krb5:
-      enabled: yes
+      enabled: true
     snmp:
-      enabled: yes
+      enabled: true
     ikev2:
-      enabled: yes
+      enabled: true
     tls:
-      enabled: yes
+      enabled: true
       detection-ports:
         dp: 443
       ja3-fingerprints: auto
       ja4-fingerprints: auto
     dcerpc:
-      enabled: yes
+      enabled: true
     ftp:
-      enabled: yes
+      enabled: true
       memcap: 64mb
     rdp:
-      enabled: yes
+      enabled: true
     ssh:
-      enabled: yes
-      hassh: yes
+      enabled: true
+      hassh: true
     http2:
-      enabled: yes
-      http1-rules: no
+      enabled: true
+      http1-rules: false
     smtp:
-      enabled: yes
-      raw-extraction: no
+      enabled: true
+      raw-extraction: false
       mime:
-        decode-mime: yes
-        decode-base64: yes
-        decode-quoted-printable: yes
+        decode-mime: true
+        decode-base64: true
+        decode-quoted-printable: true
         header-value-depth: 2000
-        extract-urls: yes
-        body-md5: no
+        extract-urls: true
+        body-md5: false
       inspected-tracker:
         content-limit: 100000
         content-inspect-min-size: 32768
@@ -320,38 +290,38 @@ app-layer:
       enabled: detection-only
     dns:
       tcp:
-        enabled: yes
+        enabled: true
         detection-ports:
           dp: 53
       udp:
-        enabled: yes
+        enabled: true
         detection-ports:
           dp: 53
     http:
-      enabled: yes
+      enabled: true
       memcap: 64mb
     modbus:
-      enabled: no
+      enabled: false
       detection-ports:
         dp: 502
       stream-depth: 0
     dnp3:
-      enabled: no
+      enabled: false
       detection-ports:
         dp: 20000
     enip:
-      enabled: no
+      enabled: false
       detection-ports:
         dp: 44818
         sp: 44818
     nfs:
-      enabled: yes
+      enabled: true
     tftp:
-      enabled: yes
+      enabled: true
     sip:
-      enabled: yes
+      enabled: true
     quic:
-      enabled: yes
+      enabled: true
 
 # ---------------------------------------------------------------------------
 # Flow, stream, and memory settings (tuned for embedded)
@@ -361,7 +331,7 @@ defrag:
   hash-size: 65536
   trackers: 65535
   max-frags: 65535
-  prealloc: yes
+  prealloc: true
   timeout: 60
 
 flow:
@@ -406,15 +376,15 @@ flow-timeouts:
 
 stream:
   memcap: 64mb
-  checksum-validation: no
+  checksum-validation: false
   inline: auto
-  drop-invalid: no
+  drop-invalid: false
   reassembly:
     memcap: 32mb
     depth: 1mb
     toserver-chunk-size: 2560
     toclient-chunk-size: 2560
-    randomize-chunk-size: yes
+    randomize-chunk-size: true
 
 host:
   hash-size: 4096
@@ -429,13 +399,13 @@ logging:
   default-output-filter:
   outputs:
     - console:
-        enabled: no
+        enabled: false
     - file:
-        enabled: yes
+        enabled: true
         level: info
         filename: /var/log/suricata/suricata.log
     - syslog:
-        enabled: yes
+        enabled: true
         facility: local5
         format: "[%i] <%d> -- "
 
@@ -470,38 +440,38 @@ luajit:
 
 profiling:
   rules:
-    enabled: no
+    enabled: false
     filename: rule_perf.log
-    append: yes
+    append: true
     limit: 10
-    json: yes
+    json: true
   keywords:
-    enabled: no
+    enabled: false
     filename: keyword_perf.log
-    append: yes
+    append: true
   prefilter:
-    enabled: no
+    enabled: false
     filename: prefilter_perf.log
-    append: yes
+    append: true
   rulegroups:
-    enabled: no
+    enabled: false
     filename: rule_group_perf.log
-    append: yes
+    append: true
   packets:
-    enabled: no
+    enabled: false
     filename: packet_stats.log
-    append: yes
+    append: true
     csv:
-      enabled: no
+      enabled: false
       filename: packet_stats.csv
   locks:
-    enabled: no
+    enabled: false
     filename: lock_stats.log
-    append: yes
+    append: true
   pcap-log:
-    enabled: no
+    enabled: false
     filename: pcaplog_stats.log
-    append: yes
+    append: true
 
 nflog:
   - group: 2

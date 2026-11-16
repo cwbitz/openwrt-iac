@@ -9,15 +9,15 @@ suricata_rule_base_url_clean: "{{ suricata_rule_base_url | regex_replace('/+$', 
 suricata_tier1_rules:
   - emerging-exploit
   - emerging-malware
-  - emerging-trojan
   - emerging-mobile_malware
-  - emerging-web-server
+  - emerging-web_server
+  - emerging-coinminer
 
 suricata_tier2_rules: >-
   {{ suricata_tier1_rules
      + ['emerging-dos', 'emerging-dns', 'emerging-scan', 'emerging-worm',
-        'emerging-user-agents', 'emerging-compromised', 'emerging-botcc',
-        'emerging-botcc.portgrouped'] }}
+        'emerging-user_agents', 'emerging-attack_response',
+        'emerging-adware_pup'] }}
 
 suricata_rule_names: >-
   {{ suricata_tier1_rules if (suricata_rules_tier | int) == 1

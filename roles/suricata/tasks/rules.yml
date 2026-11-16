@@ -41,10 +41,8 @@
   when: (suricata_rules_tier | int) == 3
 
 - name: Extract the full rule archive
-  ansible.builtin.unarchive:
-    src: "{{ suricata_staging_dir }}/emerging.rules.tar.gz"
-    dest: "{{ suricata_staging_dir }}/extracted"
-    remote_src: true
+  ansible.builtin.command:
+    argv: [tar, -xzf, "{{ suricata_staging_dir }}/emerging.rules.tar.gz", -C, "{{ suricata_staging_dir }}/extracted"]
   changed_when: false
   when: (suricata_rules_tier | int) == 3
 
