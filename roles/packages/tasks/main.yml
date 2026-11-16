@@ -43,6 +43,7 @@
     - { key: "attendedsysupgrade.client.auto_search", value: "1" }
     - { key: "attendedsysupgrade.client.advanced_mode", value: "1" }
     - { key: "attendedsysupgrade.client.upgrade_packages", value: "1" }
+    - { key: "attendedsysupgrade.client.login_check_for_upgrades", value: "{{ 1 if attendedsysupgrade_check_for_upgrades | bool else 0 }}" }
   loop_control:
     label: "{{ item.key }}"
   when: install_attendedsysupgrade | bool

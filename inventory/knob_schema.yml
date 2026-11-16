@@ -27,6 +27,9 @@ operator_knob_schema:
     openwrt_extra_packages is not defined or ((openwrt_extra_packages is sequence) and
     not (openwrt_extra_packages is string) and not (openwrt_extra_packages is mapping))
   install_attendedsysupgrade: "install_attendedsysupgrade is not defined or install_attendedsysupgrade is boolean"
+  attendedsysupgrade_check_for_upgrades: >-
+    attendedsysupgrade_check_for_upgrades is not defined or
+    attendedsysupgrade_check_for_upgrades is boolean
   monitoring_enabled: "monitoring_enabled is not defined or monitoring_enabled is boolean"
   monitoring_listen_interface: "monitoring_listen_interface is not defined or monitoring_listen_interface is string"
   monitoring_collectors: >-

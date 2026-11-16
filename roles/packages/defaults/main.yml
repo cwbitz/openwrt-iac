@@ -1,6 +1,7 @@
 ---
 packages_enabled: true
 install_attendedsysupgrade: true
+attendedsysupgrade_check_for_upgrades: true
 openwrt_extra_packages: []
 
 sqm_enabled: true
