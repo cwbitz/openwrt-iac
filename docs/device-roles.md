@@ -25,6 +25,9 @@ only in the values shown. Ready template: `inventory/host_vars/example/`
   `network_wan_proto` is forced to `none` and the firewall slice applies a
   permissive LAN-only firewall. An AP MUST use DIFFERENT management IPs than the
   main router (`192.168.x.2`). See [network.md](network.md) for the port topology.
+  With `dhcp_enabled: false` the `dhcp` slice still runs on a pure AP to stop
+  and disable `dnsmasq` and `odhcpd` and to disable DHCPv4, DHCPv6, RA and NDP
+  on the LAN; the main router is the only DHCP/DNS server.
 
 ## Slice toggles
 

@@ -2,24 +2,33 @@
 - name: Stop AdGuard Home before dnsmasq takes port 53
   ansible.builtin.import_tasks: adguardhome_port.yml
 
-- name: Check the DHCP config backup
-  ansible.builtin.stat:
-    path: /etc/config/dhcp.orig
-  register: openwrt_dhcp_orig
+- name: Disable DHCP and DNS on a pure AP
+  ansible.builtin.include_tasks: disable_ap_dhcp_dns.yml
+  when:
+    - network_mode | default('router') == 'ap'
+    - not (dhcp_enabled | default(true) | bool)
 
-- name: Keep the original DHCP config once
-  ansible.builtin.command:
-    argv: [cp, -p, /etc/config/dhcp, /etc/config/dhcp.orig]
-  when: not openwrt_dhcp_orig.stat.exists
-  changed_when: true
+- name: Configure DHCP and DNS
+  when: dhcp_enabled | default(true) | bool
+  block:
+    - name: Check the DHCP config backup
+      ansible.builtin.stat:
+        path: /etc/config/dhcp.orig
+      register: openwrt_dhcp_orig
 
-- name: Render the DHCP and DNS configuration
-  ansible.builtin.template:
-    src: dhcp.j2
-    dest: /etc/config/dhcp
-    owner: root
-    group: root
-    mode: "0600"
-  notify:
-    - Restart odhcpd
-    - Restart dnsmasq
+    - name: Keep the original DHCP config once
+      ansible.builtin.command:
+        argv: [cp, -p, /etc/config/dhcp, /etc/config/dhcp.orig]
+      when: not openwrt_dhcp_orig.stat.exists
+      changed_when: true
+
+    - name: Render the DHCP and DNS configuration
+      ansible.builtin.template:
+        src: dhcp.j2
+        dest: /etc/config/dhcp
+        owner: root
+        group: root
+        mode: "0600"
+      notify:
+        - Restart odhcpd
+        - Restart dnsmasq

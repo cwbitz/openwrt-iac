@@ -51,7 +51,9 @@
 
     - role: dhcp
       tags: [dhcp]
-      when: dhcp_enabled | default(true) | bool
+      when: >-
+        (dhcp_enabled | default(true) | bool)
+        or (network_mode | default('router')) == 'ap'
 
     - role: firewall
       tags: [firewall]
