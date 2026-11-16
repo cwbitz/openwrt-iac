@@ -420,6 +420,14 @@ answers, DNS still follows the proxy groups, and a proxied name resolved through
 the fallback can return a direct (possibly polluted) answer, so it does not
 replace the proxy path.
 
+Because AGH serves its own cache, honk does not see every query and cannot rely
+on a DNS-derived domain. Keep `global.dial_mode` at `domain++` in this layout:
+`domain` verifies each sniffed name against its own DNS answer first, and once
+AGH answers from cache or a GeoDNS/CDN answer differs from the address the
+client connected to, that reality check rejects the name and the service rules
+silently fall back to the IP route (everything non-CN then exits the fallback
+group). `domain++` routes on the sniffed SNI/Host instead.
+
 ### LAN resolver failover
 
 `honk-dns-failover` is a procd watcher installed with `honk_enabled`. It

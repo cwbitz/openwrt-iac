@@ -6,6 +6,11 @@ global {
     # Panel accounts and node choices live here. OpenWrt mounts /var as tmpfs,
     # so a reboot loses them unless this points at persistent storage.
     data_dir: '/etc/honk'
+    # Route on the sniffed SNI/Host. The default `domain` mode verifies the
+    # sniffed name against its own DNS answer first, which a caching first
+    # resolver (AdGuard Home) and GeoDNS/CDN answers make fail, so every service
+    # rule would silently lose to the IP route.
+    dial_mode: domain++
     tls_implementation: utls
     bootstrap_resolver: '223.5.5.5:53'
 }
