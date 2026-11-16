@@ -207,6 +207,29 @@ Clients then use TCP immediately, and CN destinations keep their native QUIC
 because they are already direct. Do not block UDP/443 unconditionally when the
 router itself carries CN QUIC (Douyin, live video) that works fine.
 
+### Port-22 egress (SSH)
+
+Not every subscription node carries outbound SSH. The `SSH` group in
+`subscription.dae` holds the nodes verified to reach an HTTP service on port 22
+(PortQuiz, `http://portquiz.net:22/`) plus the self-built `ColoCrossing-*`
+nodes, and `99-custom-routing.dae` routes port 22 to it last:
+
+```dae
+l4proto(tcp) && dport(22) -> SSH
+```
+
+The rule sits after the CN direct rules, so domestic SSH keeps the native path;
+private destinations stay direct through the `(must)` rules in `config.dae`.
+`SSH` uses manual selection (`policy: select` with `default:` on one verified
+node) and `final: direct`: honk never auto-switches to a node that starts
+blocking port 22, and a missing selection degrades to a direct connection
+instead of the HK fallback. Re-verify membership when the subscription's node
+names change by probing through a temporary group whose `check_url` is
+`http://portquiz.net:22/` and keeping the healthy leaves.
+
+Doona's outbound-mode catch-all lands above every include, so an active Doona
+mode overrides this rule together with the rest of the routing table.
+
 ### DNS and routing must agree
 
 Some services resolve a regional edge through GeoDNS and then authorize the
