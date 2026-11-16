@@ -6,6 +6,10 @@ exclude_paths:
   - inventory/
   - .cache/
 
+kinds:
+  - yaml: "**/.config/**/*.yaml"
+  - yaml: "**/.config/**/*.yml"
+
 skip_list:
   - yaml[comments]
   - yaml[braces]
