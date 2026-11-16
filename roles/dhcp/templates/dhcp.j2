@@ -16,7 +16,7 @@ config dnsmasq 'dnsmasq_{{ iface }}'
 {% else %}
 	list notinterface 'loopback'
 {% endif %}
-	option port '{{ network_dnsmasq_port }}'
+	option port '{{ dhcp_dnsmasq_port }}'
 	option authoritative '1'
 	option leasefile '/tmp/dhcp.leases.{{ iface }}'
 	option dhcpleasemax '512'
@@ -49,7 +49,7 @@ config dnsmasq 'dnsmasq_{{ iface }}'
 	option filterwin2k '0'
 	option filter_aaaa '0'
 {% for other, ovlan in openwrt_vlans_active.items() if other != 'lan' %}
-	list server '/{{ other }}.{{ network_domain_suffix }}/{{ ovlan.ipv4 }}#{{ network_dnsmasq_port }}'
+	list server '/{{ other }}.{{ network_domain_suffix }}/{{ ovlan.ipv4 }}#{{ dhcp_dnsmasq_port }}'
 {% endfor %}
 {% else %}
 	option localservice '0'

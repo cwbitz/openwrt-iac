@@ -1,4 +1,7 @@
 ---
+- name: Stop AdGuard Home before dnsmasq takes port 53
+  ansible.builtin.import_tasks: adguardhome_port.yml
+
 - name: Check the DHCP config backup
   ansible.builtin.stat:
     path: /etc/config/dhcp.orig

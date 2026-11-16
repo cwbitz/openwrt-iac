@@ -395,9 +395,9 @@ position in an upstream list is assumed. It manages the LAN resolver:
   entry in each `config dnsmasq` section, added when the section has none and
   replaced when it matches the endpoint or the marker (`127.0.0.1#5353` /
   `223.5.5.5#53`). This is the path when `adguardhome_enabled` is false and the
-  LAN resolves through dnsmasq alone (set `network_dnsmasq_port: 53` so dnsmasq
-  owns the LAN port); a section with a different general upstream is left
-  alone.
+  LAN resolves through dnsmasq alone: the `dhcp` role stops AdGuard Home and
+  binds dnsmasq to 53 automatically; a section with a different general
+  upstream is left alone.
 
 The watcher probes the discovered endpoint with a foreign DNS query
 (`www.gstatic.com`) every 5 seconds. A running honk that answers `SERVFAIL` for

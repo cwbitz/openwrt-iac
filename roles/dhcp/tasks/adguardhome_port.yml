@@ -1,0 +1,11 @@
+---
+- name: Stop AdGuard Home before dnsmasq takes port 53
+  community.general.openwrt_init:
+    name: adguardhome
+    enabled: false
+    state: stopped
+  when:
+    - dhcp_enabled | default(true) | bool
+    - not (adguardhome_enabled | default(false) | bool)
+    - network_mode | default('router') != 'ap'
+  failed_when: false
