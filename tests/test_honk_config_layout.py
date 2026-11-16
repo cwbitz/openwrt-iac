@@ -78,6 +78,7 @@ def test_entry_owns_the_routing_prefix():
 
 def test_extension_globs_cover_generated_fragments():
     assert fnmatch.fnmatch("22-iptv-routing.dae", "2*-routing.dae")
+    assert fnmatch.fnmatch("23-iptv-routing.dae", "2*-routing.dae")
     assert fnmatch.fnmatch("20-iptv-routing.dae", "2*-routing.dae")
     assert fnmatch.fnmatch("99-custom-routing.dae", "*-routing.dae")
     assert not fnmatch.fnmatch("00-default-routing.dae", "2*-routing.dae")
