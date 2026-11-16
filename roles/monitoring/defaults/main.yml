@@ -7,6 +7,7 @@ monitoring_collectors:
   - netstat
   - filesystem
   - openwrt
+  - ethtool
 
 monitoring_syslog_target: ""
 monitoring_syslog_port: 5514

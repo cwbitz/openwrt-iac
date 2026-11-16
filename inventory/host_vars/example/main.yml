@@ -283,6 +283,7 @@ monitoring_collectors:
   - netstat
   - filesystem
   - openwrt
+  - ethtool
 # Forward logd to the central syslog receiver; empty = no forwarding.
 monitoring_syslog_target: ""
 monitoring_syslog_proto: "udp"

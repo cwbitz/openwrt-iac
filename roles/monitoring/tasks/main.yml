@@ -1,30 +1,4 @@
 ---
-- name: Install the node exporter and its configured collectors
-  community.general.apk:
-    name: >-
-      {{ ['prometheus-node-exporter-lua']
-         + (monitoring_collectors | map('regex_replace', '^', 'prometheus-node-exporter-lua-') | list) }}
-    state: present
-
-- name: Configure the node exporter listener
-  openwrt_uci:
-    key: "{{ item.key }}"
-    value: "{{ item.value }}"
-  loop:
-    - { key: "prometheus-node-exporter-lua.main", value: "prometheus-node-exporter-lua" }
-    - { key: "prometheus-node-exporter-lua.main.listen_interface", value: "{{ monitoring_listen_interface }}" }
-    - { key: "prometheus-node-exporter-lua.main.listen_port", value: "{{ monitoring_listen_port }}" }
-  loop_control:
-    label: "{{ item.key }}"
-  notify: Restart node exporter
-
-- name: Enable the node exporter
-  community.general.openwrt_init:
-    name: prometheus-node-exporter-lua
-    enabled: true
-    state: started
-  failed_when: false
-
 - name: Forward syslog to the central collector
   openwrt_uci:
     key: "{{ item.key }}"
@@ -58,6 +32,120 @@
   when:
     - not (ansible_check_mode | default(false))
     - monitoring_syslog_target | length > 0
+
+- name: Install the node exporter and its configured collectors
+  community.general.apk:
+    name: >-
+      {{ ['prometheus-node-exporter-lua']
+         + (monitoring_collectors | map('regex_replace', '^', 'prometheus-node-exporter-lua-') | list) }}
+    state: present
+  notify: Restart node exporter
+
+- name: Configure the node exporter listener
+  openwrt_uci:
+    key: "{{ item.key }}"
+    value: "{{ item.value }}"
+  loop:
+    - { key: "prometheus-node-exporter-lua.main", value: "prometheus-node-exporter-lua" }
+    - { key: "prometheus-node-exporter-lua.main.listen_interface", value: "{{ monitoring_listen_interface }}" }
+    - { key: "prometheus-node-exporter-lua.main.listen_port", value: "{{ monitoring_listen_port }}" }
+  loop_control:
+    label: "{{ item.key }}"
+  notify: Restart node exporter
+
+- name: Point the apk feeds at the configured mirror
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: apk_mirror
+
+- name: Refresh the apk index before aligning uhttpd
+  ansible.builtin.command:
+    argv: [apk, update]
+  changed_when: false
+  when: not (ansible_check_mode | default(false))
+
+- name: Read the installed package versions
+  ansible.builtin.command:
+    argv: [apk, info, -v]
+  register: monitoring_packages
+  changed_when: false
+  failed_when: false
+  when: not (ansible_check_mode | default(false))
+
+- name: Align the installed uhttpd packages to one feed build
+  ansible.builtin.command:
+    argv: "{{ ['apk', 'upgrade'] + (monitoring_packages.stdout_lines | default([])
+             | select('match', '^uhttpd(-mod-[a-z0-9]+)?-[0-9]')
+             | map('regex_replace', '^(uhttpd(-mod-[a-z0-9]+)?)-[0-9].*$', '\\1')
+             | list) }}"
+  register: monitoring_uhttpd_align
+  changed_when: "'Upgrading ' in (monitoring_uhttpd_align.stdout | default(''))"
+  when: not (ansible_check_mode | default(false))
+
+- name: Read the installed uhttpd versions
+  ansible.builtin.command:
+    argv: [apk, info, -v]
+  register: monitoring_uhttpd
+  changed_when: false
+  failed_when: false
+  when: not (ansible_check_mode | default(false))
+
+- name: Probe the uhttpd Lua handler the exporter depends on
+  ansible.builtin.shell: |
+    set -eu
+    log=$(mktemp)
+    /usr/sbin/uhttpd -f -c /dev/null -l / \
+      -L /usr/bin/prometheus-node-exporter-lua -k 5 -p 127.0.0.1:19101 \
+      >"$log" 2>&1 &
+    pid=$!
+    trap 'kill "$pid" 2>/dev/null; rm -f "$log"' EXIT
+    attempt=0
+    while [ "$attempt" -lt 5 ]; do
+      attempt=$((attempt + 1))
+      if body=$(curl -fsS --max-time 2 http://127.0.0.1:19101/metrics 2>/dev/null); then
+        case "$body" in
+          *'# TYPE '*)
+            echo "uhttpd Lua handler served /metrics on 127.0.0.1:19101"
+            exit 0
+            ;;
+        esac
+      fi
+      sleep 1
+    done
+    tr -cd '\40-\176\n' <"$log" >&2
+    echo "no metrics from http://127.0.0.1:19101/metrics" >&2
+    exit 1
+  register: monitoring_lua_probe
+  changed_when: false
+  failed_when: false
+  when: not (ansible_check_mode | default(false))
+  # noqa: command-instead-of-shell
+
+- name: Fail when uhttpd cannot load the exporter's Lua handler
+  ansible.builtin.assert:
+    that:
+      - monitoring_lua_probe.rc | default(1) | int == 0
+    fail_msg: |-
+      uhttpd cannot serve the node exporter's Lua handler: uhttpd loads its
+      modules in-process, so the core and every uhttpd-mod-* must come from the
+      same build. Installed:
+      {{ monitoring_uhttpd.stdout_lines | default([])
+         | select('match', '^uhttpd(-mod-[a-z0-9]+)?-[0-9]') | join(', ') }}
+      Probe output:
+      {{ monitoring_lua_probe.stderr | default('') | trim }}
+      The slice upgrades uhttpd and every installed uhttpd-mod-* before the
+      probe; when that did not align them, the feed has no matching build.
+      Rebuild the image with uhttpd and every uhttpd-mod-* from one feed
+      snapshot.
+    quiet: true
+  when: not (ansible_check_mode | default(false))
+
+- name: Enable the node exporter
+  community.general.openwrt_init:
+    name: prometheus-node-exporter-lua
+    enabled: true
+    state: started
+  failed_when: false
 
 - name: Wait for the node exporter to listen
   ansible.builtin.command:

@@ -23,6 +23,18 @@ Baked values are static and survive `sysupgrade` with "keep configuration";
 ASU/`owut` upgrades preserve `/etc/config` and the overlay. Do NOT add per-device
 service configuration back into the image.
 
+## uhttpd ships with its modules
+
+`uhttpd` loads its modules in-process, so the core and every `uhttpd-mod-*` must
+come from the same build. The monitoring slice installs
+`prometheus-node-exporter-lua`, whose `uhttpd-mod-lua` dependency otherwise
+arrives from a feed that may be newer than the image's `uhttpd`; the plugin then
+fails to register and the exporter crash-loops. The same skew breaks
+`uhttpd-mod-ubus`, which serves LuCI's ubus endpoint. `roles/monitoring`
+upgrades the uhttpd core and every installed `uhttpd-mod-*` to the feed build
+before it probes the Lua handler, and fails with the installed versions when they
+still differ; an image built from the current feed snapshot avoids that upgrade.
+
 ## Suricata is an image package
 
 `suricata` is not in the official OpenWrt package feeds. The
