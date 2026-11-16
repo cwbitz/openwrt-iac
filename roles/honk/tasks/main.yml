@@ -88,6 +88,11 @@
     dest: /etc/apk/repositories.d/daeuniverse.list
     mode: "0644"
 
+- name: Point the apk feeds at the configured mirror
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: apk_mirror
+
 - name: Refresh the apk index with the daeuniverse feed
   ansible.builtin.command:
     argv: [apk, update]

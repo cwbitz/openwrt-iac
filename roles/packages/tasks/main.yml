@@ -1,17 +1,8 @@
 ---
-- name: Check the apk feed list
-  ansible.builtin.stat:
-    path: /etc/apk/repositories.d/distfeeds.list
-  register: packages_feeds
-
 - name: Point the apk feeds at the configured mirror
-  ansible.builtin.replace:
-    path: /etc/apk/repositories.d/distfeeds.list
-    regexp: 'https://downloads\.openwrt\.org'
-    replace: "{{ openwrt_package_mirror }}"
-  when:
-    - openwrt_package_mirror | length > 0
-    - packages_feeds.stat.exists
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: apk_mirror
 
 - name: Refresh the apk index
   ansible.builtin.command:

@@ -11,7 +11,7 @@ openwrt`:
 | `secrets` | `always` | — | provisions the per-host vault through `roles/helpers` |
 | `network` | `network` | `network_enabled` | link/switch preflight, VLAN bridge, WAN, IPv4/IPv6 |
 | `system` | `system` | `system_enabled` | hostname, timezone, NTP, dropbear, root key, LuCI theme |
-| `packages` | `packages` | `packages_enabled` | apk mirror, AdGuard Home/extra packages, SQM shaping |
+| `packages` | `packages` | `packages_enabled` | AdGuard Home/extra packages, SQM shaping |
 | `wireless` | `wireless` | `wireless_enabled` | radios, regulatory domain, SSIDs, roaming |
 | `dhcp` | `dhcp` | `dhcp_enabled` | per-zone dnsmasq instances |
 | `firewall` | `firewall` | `firewall_enabled` | default-deny zones + `firewall_custom_rules` |
@@ -55,6 +55,17 @@ Adding a slice = create `roles/<name>/` with `defaults/main.yml` and
 to `inventory/host_vars/example/main.yml` and `inventory/knob_schema.yml`, and
 add one role entry (`role`, `tags`, `when: <name>_enabled`) to
 `playbooks/openwrt.yml`.
+
+## apk mirror
+
+`openwrt_package_mirror` points the device feeds at a local mirror. The
+`helpers` task `apk_mirror` rewrites `/etc/apk/repositories.d/distfeeds.list`
+and is included by every slice that touches apk (`packages`, `honk`,
+`monitoring`) before it refreshes an index, upgrades, or installs. The default
+`https://mirrors.ustc.edu.cn/openwrt` measured fastest from the control LAN
+(lowest time-to-first-byte and ~3 MB/s on the 25.12 package index); NJU and
+Tencent were the runners-up. Set the knob per host to override it; an empty
+value leaves the feeds untouched.
 
 ## Convergence contract
 

@@ -1,6 +1,5 @@
 ---
 packages_enabled: true
-openwrt_package_mirror: https://mirrors.ustc.edu.cn/openwrt
 install_attendedsysupgrade: true
 openwrt_extra_packages: []
 
