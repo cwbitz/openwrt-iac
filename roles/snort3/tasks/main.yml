@@ -76,7 +76,7 @@
     fail_msg: >-
       snort3_rule_url points at the snort.org VRT rules but
       vault_snort3_oinkcode is empty. Set it in the vault
-      (`make vault-edit HOST={{ inventory_hostname }}`) or use the free
+      (`make edit HOST={{ inventory_hostname }}`) or use the free
       community rules.
     quiet: true
   when: snort3_update_rules | bool

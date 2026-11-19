@@ -83,7 +83,7 @@ Each concern is a slice with its own enable toggle and `--tags` value:
 ```sh
 mise install                     # pinned toolchain
 
-make vault-init                  # vault password, kept outside the repo
+make prep                  # vault password, kept outside the repo
 
 cp inventory/hosts.yml.example inventory/hosts.yml
 cp -r inventory/host_vars/example \
@@ -91,13 +91,13 @@ cp -r inventory/host_vars/example \
 
 # Fill in hosts.yml and host_vars/<host>/main.yml, then set vault_root_password
 # and (for PPPoE) vault_pppoe_username / vault_pppoe_password:
-make vault-edit VAULT_FILE=inventory/host_vars/<host>/vault.yml
+make edit HOST=<host>
 
 make deploy                      # configure the device(s)
 make deploy HOST=<host>          # ...or a single device
 ```
 
-`make host-init HOST=<host> HOST_IP=<ip>` scaffolds `host_vars/<host>/` from
+`make prep HOST=<host> IP=<ip>` scaffolds `host_vars/<host>/` from
 the example and registers the host, as an alternative to copying it by hand.
 
 Wi-Fi keys are generated on the first run and printed once; they are then stored
@@ -140,7 +140,7 @@ files through its own `roles/<name>/vars/main.yml` bridge (e.g. `wifi_*_key` in
 role generates missing secrets with `openssl` on the control node and never
 rotates existing values. The vault password lives outside the repo at
 `~/.config/projects/openwrt-iac/ansible_vault_password` (created by
-`make vault-init`). See `AGENTS.md` for the full contract.
+`make prep`). See `AGENTS.md` for the full contract.
 
 ## SSH access
 
@@ -155,7 +155,7 @@ See [docs/control-node.md](docs/control-node.md).
 SSH host keys are verified. The first connection to a device trusts its key and
 records it in `~/.ssh/known_hosts`; a key that changes afterwards is rejected.
 `make deploy` and `make dry-run` refresh the trusted entry first, or run `make
-hostkey-init` alone; it prints the scanned fingerprints and refuses a changed
+hostkeys` alone; it prints the scanned fingerprints and refuses a changed
 key until `FORCE=1` is passed, so verify them before overriding.
 
 ## Firmware vs Ansible
@@ -177,14 +177,11 @@ Home, honk, openNDS and extra packages — is owned by the slice roles. See
 | Target | Purpose |
 | --- | --- |
 | `make install` | Install the pinned toolchain, prerequisites and collections |
-| `make deploy` | Configure the device(s); `HOST=<host>`, `TAGS=<tags>` |
+| `make deploy` | Configure the device(s); `HOST=<name>`, `TAGS=<tags>` |
 | `make dry-run` | `--check --diff` preview (templates and modules; bootstrap/Python service helpers are skipped) |
-| `make python-install` | Provision only the target Python runtime |
-| `make python-remove` | Remove only the Python packages the bootstrap role installed (rollback) |
-| `make vault-init` | Generate the vault password (idempotent) |
-| `make vault-edit` / `make vault-view` | Edit / view a per-host vault (`HOST=` or `VAULT_FILE=`) |
-| `make host-init` | Scaffold `host_vars/<HOST>` from `example/` and its inventory entry (`HOST_IP=`) |
-| `make hostkey-init` | Trust/refresh every inventory host's SSH host key in `~/.ssh/known_hosts` |
+| `make prep` | Scaffold `host_vars/<HOST>` from `example/` and its inventory entry (`IP=`); creates the vault password on first use |
+| `make edit` / `make view` | Edit / view a per-host vault (`HOST=`) |
+| `make hostkeys` | Trust/refresh every inventory host's SSH host key in `~/.ssh/known_hosts` |
 | `make print` | Print the resolved host vars (vault decrypted); `HOST=` if not single-host |
 
 Validation is the internal `make lint` (playbook syntax check + `ansible-lint`
@@ -250,7 +247,7 @@ zones) and `system` can disable SSH password auth, so each can lock you out.
 The `network` slice applies `network_vlans.lan.ipv4` and does **not** follow a
 changed LAN management IP: the run fails with an actionable message, you set
 `ansible_host` in the gitignored `inventory/hosts.yml` and re-run (`make
-hostkey-init` then trusts the new address). The roles never edit the
+hostkeys` then trusts the new address). The roles never edit the
 inventory. An initial run is disruptive by design; the `network` slice always
 runs, so for test devices keep `dhcp_enabled` and `firewall_enabled` off until
 you have physical or console access.

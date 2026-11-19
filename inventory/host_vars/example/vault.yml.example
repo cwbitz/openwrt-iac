@@ -1,9 +1,9 @@
 # ==============================================================================
 # Per-host secrets schema (inventory/host_vars/example/vault.yml.example)
 # ==============================================================================
-# `make host-init HOST=<host>` copies this schema into <host>/vault.yml,
+# `make prep HOST=<host>` copies this schema into <host>/vault.yml,
 # sorts the top-level keys alphabetically and encrypts it; edit it with
-# `make vault-edit HOST=<host>`. Never commit the real vault.yml (even
+# `make edit HOST=<host>`. Never commit the real vault.yml (even
 # encrypted); `make vault-init` creates the password file.
 #
 # Values left empty are generated on the first run when their consumer is

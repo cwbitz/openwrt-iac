@@ -18,7 +18,7 @@
           '{ hostvars[item].ansible_host | default('<unset>', true) }', which is not a
           usable management address. Set the real address in the gitignored
           inventory/hosts.yml, or re-scaffold the host:
-            make host-init HOST={{ item }} HOST_IP=<management-ip>
+            make prep HOST={{ item }} IP=<management-ip>
         quiet: true
       loop: "{{ groups['openwrt'] | default([]) }}"
       loop_control:
@@ -101,7 +101,7 @@
           a 'root' SSH-agent key and the 'root' password (vault_root_password).
           Load the key with `make ssh-agent-load` (or `ssh-add`), or set
           vault_root_password in host_vars/{{ probe_result.probe_host }}/vault.yml
-          (`make vault-edit`), then re-run.
+          (`make edit`), then re-run.
         success_msg: "{{ probe_result.probe_host }}: connecting as {{ probe_result.stdout | trim }}"
       loop: "{{ openwrt_probe.results }}"
       loop_control:

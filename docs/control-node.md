@@ -59,7 +59,7 @@ After a firmware reflash or a deliberate host-key change, refresh the entry
 before deploying:
 
 ```sh
-make hostkey-init
+make hostkeys
 ```
 
 The target reads every host and its `ansible_port` from

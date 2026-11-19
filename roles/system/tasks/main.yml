@@ -116,7 +116,7 @@
       - vault_root_password | default('', true) | length >= 8
     fail_msg: >-
       The device has no root password and vault_root_password is empty or
-      shorter than 8 characters. Set it with `make vault-edit`, then re-run.
+      shorter than 8 characters. Set it with `make edit`, then re-run.
     quiet: true
   when:
     - not (ansible_check_mode | default(false))

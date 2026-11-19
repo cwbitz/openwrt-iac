@@ -15,7 +15,7 @@ not a reason to skip.
 
 ### Bootstrap and convergence
 
-- [ ] `make host-init HOST=<device> HOST_IP=<addr>`: inventory entry, comment-free
+- [ ] `make prep HOST=<device> IP=<addr>`: inventory entry, comment-free
       `host_vars`, encrypted vault; the `CHANGE_ME_HOST_IP` placeholder is refused
       until replaced.
 - [ ] `make dry-run` (check mode) previews templates and modules without touching
@@ -42,7 +42,7 @@ not a reason to skip.
       (PPPoE/DHCP/static/none) comes up and IPv6 follows `network_ipv6_enabled`.
 - [ ] The LAN management address behaves as documented: a change away from
       `ansible_host` fails the run with one actionable message, then
-      `ansible_host` is updated and the next run converges; `make hostkey-init`
+      `ansible_host` is updated and the next run converges; `make hostkeys`
       trusts the new address.
 - [ ] dnsmasq answers DHCP and DNS on the LAN, odhcpd announces RAs, and AdGuard
       Home answers on its port when enabled.
@@ -95,7 +95,7 @@ not a reason to skip.
       a second run with `suricata.update_rules: false` reports `changed=0`.
 - [ ] With SSH hardening enabled: password login is refused, keyed login works,
       and a broken key setup keeps the previous config.
-- [ ] The vault is `0600` and encrypted; `make vault-view`/`vault-edit` work and a
+- [ ] The vault is `0600` and encrypted; `make view`/`edit` work and a
       no-op edit stays sorted; `-vvv` shows no secret value.
 - [ ] `make lint` and `make test` are green; `git ls-files` shows only `example/`
       under `inventory/host_vars`.

@@ -233,7 +233,7 @@
     fail_msg: >-
       experimental.dae uses honk_ui_secret, but vault_honk_ui_secret is empty or
       contains whitespace, a comma or a single quote. Run the secrets slice
-      (`make deploy`) or set it with `make vault-edit`.
+      (`make deploy`) or set it with `make edit`.
     quiet: true
   when: >-
     (lookup('ansible.builtin.file', honk_config_experimental_source)

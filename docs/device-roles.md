@@ -4,7 +4,7 @@ One inventory can drive three kinds of device; the difference is the per-host
 knobs, not a separate role. Every device keeps its complete
 knob set in `inventory/host_vars/<host>/main.yml`; the three roles below differ
 only in the values shown. Ready template: `inventory/host_vars/example/`
-(`make host-init` copies it).
+(`make prep` copies it).
 
 | Setting | Main router | Bypass router | Pure AP |
 | --- | --- | --- | --- |

@@ -109,5 +109,5 @@ the gitignored `inventory/hosts.yml`, then re-run. The controller needs a route
 to the new subnet.
 
 `known_hosts` is keyed by host and port, so the new address needs its own entry
-even though the device key does not change: run `make hostkey-init` once the
+even though the device key does not change: run `make hostkeys` once the
 inventory carries the new address.
