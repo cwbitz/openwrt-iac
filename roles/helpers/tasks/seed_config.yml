@@ -21,11 +21,12 @@
     that:
       - seed_config_dest | default('', true) | length > 0
       - (seed_config_mode | default('converge')) in ['converge', 'seed_once']
-      - (seed_config_format | default('yaml')) in ['yaml', 'text', 'copy']
+      - (seed_config_format | default('yaml')) in ['yaml', 'text', 'copy', 'file']
       - (seed_config_mode | default('converge')) != 'seed_once' or (seed_config_source | default('', true) | length > 0)
       - (seed_config_format | default('yaml')) != 'copy'
         or (seed_config_fragments_glob | default('', true) | length > 0)
         or (seed_config_sources | default([]) | length > 0)
+      - (seed_config_format | default('yaml')) != 'file' or (seed_config_source | default('', true) | length > 0)
     fail_msg: >-
       seed_config needs seed_config_dest and a supported mode
       (converge|seed_once) / format (yaml|text|copy). seed_once also needs
@@ -263,7 +264,8 @@
   ansible.builtin.set_fact:
     seed_config_seed_required: >-
       {{ (seed_config_source_stat.stat.exists | default(false))
-         and (not (seed_config_dest_stat.stat.exists | default(false))
+         and ((seed_config_force | default(false) | bool)
+              or not (seed_config_dest_stat.stat.exists | default(false))
               or (seed_config_package_stamp | default('', true) | length > 0
                   and (seed_config_dest_stat.stat.checksum | default(''))
                       == (seed_config_package_default.content | default('') | b64decode | trim))) }}
@@ -271,14 +273,9 @@
       {{ (lookup('ansible.builtin.file', seed_config_source) | hash('sha256'))
          if (seed_config_source_stat.stat.exists | default(false)) else '' }}
     seed_config_changed: >-
-      {{ (seed_config_source_stat.stat.exists | default(false))
-         and (not (seed_config_dest_stat.stat.exists | default(false))
-              or (seed_config_package_stamp | default('', true) | length > 0
-                  and (seed_config_dest_stat.stat.checksum | default(''))
-                      == (seed_config_package_default.content | default('') | b64decode | trim)))
+      {{ (seed_config_seed_required | default(false) | bool)
          and ((seed_config_dest_stat.stat.checksum | default(''))
-              != ((lookup('ansible.builtin.file', seed_config_source) | hash('sha256'))
-                  if (seed_config_source_stat.stat.exists | default(false)) else '')) }}
+              != (lookup('ansible.builtin.file', seed_config_source) | hash('sha256'))) }}
 
 # --- applied fingerprint ---------------------------------------------------
 
@@ -359,6 +356,67 @@
   loop: "{{ seed_config_fragments | default([]) }}"
   loop_control:
     label: "{{ item | basename }}"
+  notify: "{{ seed_config_notify | default(omit) }}"
+  no_log: "{{ seed_config_secret | default(false) }}"
+
+- name: "[SeedConfig] Check the single-file source"
+  tags: "{{ seed_config_tag | default('config') }}"
+  when:
+    - (seed_config_mode | default('converge')) == 'converge'
+    - (seed_config_format | default('yaml')) == 'file'
+  delegate_to: localhost
+  become: false
+  ansible.builtin.stat:
+    path: "{{ seed_config_source }}"
+    checksum_algorithm: sha256
+  register: seed_config_file_source
+
+- name: "[SeedConfig] Decide the single-file change"
+  tags: "{{ seed_config_tag | default('config') }}"
+  when:
+    - (seed_config_mode | default('converge')) == 'converge'
+    - (seed_config_format | default('yaml')) == 'file'
+  ansible.builtin.set_fact:
+    seed_config_changed: >-
+      {{ (seed_config_file_source.stat.exists | default(false))
+         and ((seed_config_applied.content | default('') | b64decode | trim)
+              != (seed_config_file_source.stat.checksum | default(''))) }}
+    seed_config_fingerprint: "{{ seed_config_file_source.stat.checksum | default('') }}"
+
+- name: "[SeedConfig] Stat the single-file destination directory"
+  tags: "{{ seed_config_tag | default('config') }}"
+  when:
+    - (seed_config_mode | default('converge')) == 'converge'
+    - (seed_config_format | default('yaml')) == 'file'
+  ansible.builtin.stat:
+    path: "{{ seed_config_dest | dirname }}"
+  register: seed_config_file_dir
+
+- name: "[SeedConfig] Ensure the single-file destination directory exists"
+  tags: "{{ seed_config_tag | default('config') }}"
+  when:
+    - (seed_config_mode | default('converge')) == 'converge'
+    - (seed_config_format | default('yaml')) == 'file'
+    - not seed_config_file_dir.stat.exists
+  ansible.builtin.file:
+    path: "{{ seed_config_dest | dirname }}"
+    state: directory
+    owner: "{{ seed_config_owner_final | default(omit, true) }}"
+    group: "{{ seed_config_group_final | default(omit, true) }}"
+    mode: "0755"
+
+- name: "[SeedConfig] Write the converged single file"
+  tags: "{{ seed_config_tag | default('config') }}"
+  when:
+    - (seed_config_mode | default('converge')) == 'converge'
+    - (seed_config_format | default('yaml')) == 'file'
+    - seed_config_changed | default(false) | bool
+  ansible.builtin.copy:
+    src: "{{ seed_config_source }}"
+    dest: "{{ seed_config_dest }}"
+    owner: "{{ seed_config_owner_final | default(omit, true) }}"
+    group: "{{ seed_config_group_final | default(omit, true) }}"
+    mode: "{{ seed_config_file_mode | default('0644') }}"
   notify: "{{ seed_config_notify | default(omit) }}"
   no_log: "{{ seed_config_secret | default(false) }}"
 

@@ -5,7 +5,8 @@
     tasks_from: seed_config
   vars:
     seed_config_tag: adguardhome
-    seed_config_mode: seed_once
+    seed_config_mode: converge
+    seed_config_format: file
     seed_config_source: "{{ adguardhome_config_source }}"
     seed_config_dest: /etc/adguardhome/adguardhome.yaml
     seed_config_owner: root

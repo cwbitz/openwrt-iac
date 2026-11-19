@@ -26,11 +26,11 @@ degrades with an explicit warning instead of hard-failing.
 
 ## AdGuard Home (`adguardhome_enabled`)
 
-Installs AdGuard Home and **seeds** `/etc/adguardhome/adguardhome.yaml` from
-`inventory/host_vars/<host>/.config/adguardhome/AdGuardHome.yaml` once (template:
-`inventory/host_vars/example/.config/adguardhome/AdGuardHome.yaml`). A file the device already has
-is never overwritten, so the UI owns it afterwards: upstreams, private PTR
-resolver, filters, rewrites and the admin account all live in that file. The
+Installs AdGuard Home and **converges** `/etc/adguardhome/adguardhome.yaml` from
+`inventory/host_vars/<host>/.config/adguardhome/AdGuardHome.yaml` on every run
+(template: `inventory/host_vars/example/.config/adguardhome/AdGuardHome.yaml`).
+The project owns the file, so upstreams, the private PTR resolver, filters,
+rewrites and the admin account are edited in the per-host source, not in the UI. The
 seeded YAML's `schema_version` MUST be >= the schema the installed AGH ships, or
 it crash-loops on startup. Enable it together with `dhcp_enabled` (the dhcp
 slice moves dnsmasq off `:53`).

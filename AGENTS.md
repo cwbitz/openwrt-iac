@@ -145,15 +145,13 @@ families (`network`, `dhcp`, `wireless`, `monitoring`) are migrated incrementall
   `vault_opennds_faskey` only when `opennds.enabled`, and
   `vault_honk_ui_secret` only when `honk_enabled` — see
   [docs/wireless.md](docs/wireless.md) and [docs/services.md](docs/services.md).
-- Configuration deployment goes through `roles/helpers/tasks/seed_config.yml`.
-  `seed_config_mode: seed_once` copies the per-host file only when the device has
-  none, or still carries the package default recorded in the
-  `seed_config_package_stamp`, then clears that stamp; an edited device file is
-  never overwritten. `seed_config_mode: converge` rebuilds a control-node-owned
-  artifact on every run (honk's split `*.dae` files, with `format: copy` for the
-  static files and `format: text` for the templated `experimental.dae`). AdGuard
-  Home, Snort3 and Suricata use `seed_once`; honk uses `converge`. Do not
-  hand-roll stat/copy/stamp blocks in a role.
+- Configuration deployment goes through `roles/helpers/tasks/seed_config.yml` in
+  one mode, `converge`: every managed artifact is rebuilt from the per-host
+  source on every run, so the project owns it and device/UI edits are overwritten.
+  Use `format: file` for a single file (AdGuard Home, Snort3, Suricata), `format:
+  copy` for a directory of operator files (honk's split `*.dae`), and `format:
+  text`/`yaml` for a rendered artifact (`experimental.dae`). Do not hand-roll
+  stat/copy/stamp blocks in a role.
 - Operator-set keys: `vault_root_password`, `vault_pppoe_username` and
   `vault_pppoe_password`. The root SSH key PATHS are non-secret and live in
   `inventory/host_vars/<host>/main.yml` (`root_ssh_pubkey_file`,

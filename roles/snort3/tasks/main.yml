@@ -41,7 +41,8 @@
     tasks_from: seed_config
   vars:
     seed_config_tag: snort3
-    seed_config_mode: seed_once
+    seed_config_mode: converge
+    seed_config_format: file
     seed_config_source: "{{ snort3_config_source }}"
     seed_config_dest: /etc/snort/snort.lua
     seed_config_owner: root
