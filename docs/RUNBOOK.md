@@ -26,8 +26,15 @@ not a reason to skip.
 - [ ] `/etc/openwrt-iac/python-packages` lists only the packages the bootstrap
       added; `make python-remove` removes exactly those, leaves `/etc/config/*.orig`
       intact, and the next `make deploy` reinstalls the runtime.
-- [ ] Disabling one slice (`packages_enabled`, `wireless_enabled`, …) converges
-      that slice off without touching the rest, and re-enabling restores it.
+- [ ] Disabling a service slice (`adguardhome_enabled`, `honk_enabled`,
+      `opennds.enabled`, `snort3.enabled`, `suricata.enabled`,
+      `monitoring_enabled`) stops and disables its service(s) without touching
+      the rest; re-enabling starts them again.
+- [ ] Disabling a core slice (`network_enabled`, `system_enabled`,
+      `packages_enabled`, `wireless_enabled`, `dhcp_enabled`,
+      `firewall_enabled`) stops managing it: the last applied state keeps
+      running (the documented way to keep a network while migrating), and
+      re-enabling converges it again.
 
 ### Network, DHCP/DNS and wireless
 

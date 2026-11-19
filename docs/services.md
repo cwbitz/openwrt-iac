@@ -3,6 +3,11 @@
 Opt-in services are `<service>_enabled` toggles (default off) whose slice
 installs the package and injects/commits its config.
 
+A disabled service slice is converged off: the `teardown` role stops and
+disables its service(s) without deleting their data or configuration, so a
+listener cannot stay behind after the operator turns the slice off. Re-enabling
+the slice starts it again.
+
 ## Package vs service toggle (MANDATORY)
 
 `openwrt_extra_packages` is ONLY for packages installed via `apk` and used

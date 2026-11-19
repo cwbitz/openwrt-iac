@@ -82,3 +82,5 @@
     - role: suricata
       tags: [suricata]
       when: suricata_enabled | default(false) | bool and not (ansible_check_mode | default(false))
+
+    - role: teardown

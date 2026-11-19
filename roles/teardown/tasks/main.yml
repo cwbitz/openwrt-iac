@@ -1,0 +1,54 @@
+---
+- name: "Teardown: converge a disabled AdGuard Home slice off"
+  ansible.builtin.import_tasks: off.yml
+  vars:
+    teardown_services: [adguardhome]
+  when:
+    - not (adguardhome_enabled | default(false) | bool)
+    - not (ansible_check_mode | default(false))
+  tags: [adguardhome]
+
+- name: "Teardown: converge a disabled honk slice off"
+  ansible.builtin.import_tasks: off.yml
+  vars:
+    teardown_services: [honk, honk-dns-failover, honk-nfqueue-guard]
+  when:
+    - not (honk_enabled | default(false) | bool)
+    - not (ansible_check_mode | default(false))
+  tags: [honk]
+
+- name: "Teardown: converge a disabled openNDS slice off"
+  ansible.builtin.import_tasks: off.yml
+  vars:
+    teardown_services: [opennds]
+  when:
+    - not (opennds_enabled | default(false) | bool)
+    - not (ansible_check_mode | default(false))
+  tags: [opennds]
+
+- name: "Teardown: converge a disabled Snort3 slice off"
+  ansible.builtin.import_tasks: off.yml
+  vars:
+    teardown_services: [snort]
+  when:
+    - not (snort3_enabled | default(false) | bool)
+    - not (ansible_check_mode | default(false))
+  tags: [snort3]
+
+- name: "Teardown: converge a disabled Suricata slice off"
+  ansible.builtin.import_tasks: off.yml
+  vars:
+    teardown_services: [suricata]
+  when:
+    - not (suricata_enabled | default(false) | bool)
+    - not (ansible_check_mode | default(false))
+  tags: [suricata]
+
+- name: "Teardown: converge a disabled monitoring slice off"
+  ansible.builtin.import_tasks: off.yml
+  vars:
+    teardown_services: [prometheus-node-exporter-lua]
+  when:
+    - not (monitoring_enabled | default(true) | bool)
+    - not (ansible_check_mode | default(false))
+  tags: [monitoring]
