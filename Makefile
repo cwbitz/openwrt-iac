@@ -1,7 +1,8 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-ANSIBLE_ARGS ?=
+TAGS ?=
+TAGS_ARG := $(if $(TAGS),--tags $(TAGS),)
 
 ANS_PLAY := ansible-playbook
 INV      := inventory/hosts.yml
@@ -384,24 +385,24 @@ hostkey-init: vault-init ## Trust/refresh every inventory host's SSH host key in
 	[ "$$failures" -eq 0 ] || { echo "some host keys were not refreshed; known_hosts updated for the rest" >&2; exit 1; }; \
 	echo "host keys refreshed in $$nh"
 
-dry-run: vault-init rebuild-reset hostkey-init validate-knobs agent-fallback ## Dry-run (--check --diff; bootstrap and Python service helpers are skipped; ANSIBLE_ARGS=<extra ansible args>)
+dry-run: vault-init rebuild-reset hostkey-init validate-knobs agent-fallback ## Dry-run (--check --diff; bootstrap and Python service helpers are skipped; HOST=<host>, TAGS=<tags>)
 	@test -f $(INV) || { echo "ERROR: $(INV) missing — copy inventory/hosts.yml.example to inventory/hosts.yml first."; exit 1; }
 	@echo "WARNING: bootstrap (raw) and the state-changing Python helpers are skipped in check mode;" >&2
 	@echo "         templates and UCI modules preview normally; install the Python runtime first." >&2
-	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/openwrt.yml $(HOST_LIMIT_ARG) $(ANSIBLE_ARGS) --check --diff
+	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/openwrt.yml $(HOST_LIMIT_ARG) $(TAGS_ARG) --check --diff
 
-deploy: install vault-init rebuild-reset hostkey-init validate-knobs agent-fallback ## Configure the OpenWrt device(s); HOST=<host> to target one; ANSIBLE_ARGS=<extra ansible args>
+deploy: install vault-init rebuild-reset hostkey-init validate-knobs agent-fallback ## Configure the OpenWrt device(s); HOST=<host> to target one; TAGS=<tags>
 	@test -f $(INV) || { echo "ERROR: $(INV) missing — copy inventory/hosts.yml.example to inventory/hosts.yml first."; exit 1; }
-	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/openwrt.yml $(HOST_LIMIT_ARG) $(ANSIBLE_ARGS)
+	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/openwrt.yml $(HOST_LIMIT_ARG) $(TAGS_ARG)
 
 python-install: vault-init hostkey-init agent-fallback ## Provision only the Python runtime used by the target-side modules; HOST=<host> to target one
 	@test -f $(INV) || { echo "ERROR: $(INV) missing — copy inventory/hosts.yml.example to inventory/hosts.yml first."; exit 1; }
-	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/python_bootstrap.yml $(HOST_LIMIT_ARG) $(ANSIBLE_ARGS)
+	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/python_bootstrap.yml $(HOST_LIMIT_ARG)
 
 python-remove: vault-init hostkey-init agent-fallback ## Roll back the Python runtime installed by this project; HOST=<host> to target one
 	@test -f $(INV) || { echo "ERROR: $(INV) missing — copy inventory/hosts.yml.example to inventory/hosts.yml first."; exit 1; }
 	@echo "WARNING: removing the Python runtime makes the target-side Ansible modules unusable until 'make deploy' reinstalls it." >&2
-	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/python_remove.yml $(HOST_LIMIT_ARG) $(ANSIBLE_ARGS)
+	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/python_remove.yml $(HOST_LIMIT_ARG)
 
 print: vault-init ## Print resolved host vars (incl. decrypted vault)
 	@test -f $(INV) || { echo "ERROR: $(INV) missing — copy inventory/hosts.yml.example to inventory/hosts.yml first."; exit 1; }

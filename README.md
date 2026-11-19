@@ -177,7 +177,7 @@ Home, honk, openNDS and extra packages — is owned by the slice roles. See
 | Target | Purpose |
 | --- | --- |
 | `make install` | Install the pinned toolchain, prerequisites and collections |
-| `make deploy` | Configure the device(s); `HOST=<host>`, `ANSIBLE_ARGS=<args>` |
+| `make deploy` | Configure the device(s); `HOST=<host>`, `TAGS=<tags>` |
 | `make dry-run` | `--check --diff` preview (templates and modules; bootstrap/Python service helpers are skipped) |
 | `make python-install` | Provision only the target Python runtime |
 | `make python-remove` | Remove only the Python packages the bootstrap role installed (rollback) |
