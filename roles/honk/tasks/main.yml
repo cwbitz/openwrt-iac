@@ -1,4 +1,9 @@
 ---
+- name: Converge the LAN resolver state
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: dns_resolver
+
 - name: Read the OpenWrt release metadata
   ansible.builtin.slurp:
     src: /etc/openwrt_release

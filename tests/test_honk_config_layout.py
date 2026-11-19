@@ -76,6 +76,16 @@ def test_entry_owns_the_routing_prefix():
             f"{root}/00-default-routing.dae: (must) rules and the fallback belong to config.dae"
 
 
+def test_entry_owns_the_dns_listener():
+    """The restart-owned loopback listener stays in the entry file."""
+    for root in honk_roots():
+        entry = (root / "config.dae").read_text(encoding="utf-8")
+        assert "bind:" in entry, f"{root}/config.dae: the entry file owns dns.bind"
+        default = (root / "00-default-routing.dae").read_text(encoding="utf-8")
+        assert "bind:" not in default, \
+            f"{root}/00-default-routing.dae: dns.bind belongs in config.dae"
+
+
 def test_extension_globs_cover_generated_fragments():
     assert fnmatch.fnmatch("22-iptv-routing.dae", "2*-routing.dae")
     assert fnmatch.fnmatch("23-iptv-routing.dae", "2*-routing.dae")

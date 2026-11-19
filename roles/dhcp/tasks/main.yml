@@ -1,6 +1,8 @@
 ---
-- name: Stop AdGuard Home before dnsmasq takes port 53
-  ansible.builtin.import_tasks: adguardhome_port.yml
+- name: Converge the LAN resolver state
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: dns_resolver
 
 - name: Disable DHCP and DNS on a pure AP
   ansible.builtin.include_tasks: disable_ap_dhcp_dns.yml

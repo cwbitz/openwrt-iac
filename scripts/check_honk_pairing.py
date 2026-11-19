@@ -114,6 +114,11 @@ def check_root(root: pathlib.Path) -> list[str]:
                 f"and {CUSTOM_GLOB} before {CUSTOM_FILE}"
             )
     declared = declared_resolvers((root / DEFAULT_FILE).read_text(encoding="utf-8"))
+    for path in sorted(root.glob("*.dae")):
+        if path.name == "config.dae":
+            continue
+        if re.search(r"(?m)^\s*bind\s*:", path.read_text(encoding="utf-8")):
+            problems.append(f"{path}: dns.bind belongs in {root}/config.dae")
     fragments = []
     for path in sorted(root.glob(CUSTOM_GLOB)):
         fragments.append((path, "custom", path.read_text(encoding="utf-8")))

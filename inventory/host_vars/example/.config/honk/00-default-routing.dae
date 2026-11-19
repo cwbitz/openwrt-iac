@@ -3,8 +3,8 @@ dns {
     upstream {
         googledns: 'https://8.8.8.8/dns-query'
         alidns: 'https://223.5.5.5/dns-query?tls_server_name=dns.alidns.com' -> direct
-        # The local resolver (:53: AdGuard Home when enabled, else dnsmasq).
-        local: 'udp://127.0.0.1:53' -> direct
+        # The local resolver (dnsmasq on :54 while AdGuard Home owns :53).
+        local: 'udp://127.0.0.1:54' -> direct
     }
     routing {
         request {

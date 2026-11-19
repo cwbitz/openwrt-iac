@@ -74,10 +74,11 @@ inventory copies; a Doona/LuCI edit to `/etc/honk/*.dae` does not survive the
 next deploy.
 
 `config.dae` is the entry file (`honk.config.config_file`). It composes the
-functional blocks and owns the routing prefix: honk merges the entry file's own
-sections before every included file, and Doona can only write the main source,
-so the `(must)` rules and the `fallback` live here and Doona's outbound-mode
-catch-all lands directly below them.
+functional blocks, owns the loopback `dns.bind` listener, and owns the routing
+prefix: honk merges the entry file's own sections before every included file,
+and Doona can only write the main source, so the `(must)` rules and the
+`fallback` live here and Doona's outbound-mode catch-all lands directly below
+them.
 
 ```dae
 include {
@@ -87,6 +88,10 @@ include {
     00-default-routing.dae
     2*-routing.dae
     99-custom-routing.dae
+}
+
+dns {
+    bind: '127.0.0.1:53535'
 }
 
 routing {
@@ -311,8 +316,8 @@ Reload semantics: `config.dae`, `subscription.dae`, `00-default-routing.dae` and
 `*-routing.dae` change notifies `Reload honk` (`/etc/init.d/honk reload` runs
 `honk-core reload`/SIGHUP, which hot-reloads routing rules and groups).
 `global.dae` and `experimental.dae` notify `Restart honk` because honk makes
-their settings restart-owned. A restart-owned field inside `00-default-routing.dae` (for
-example `dns.bind`) is rejected by SIGHUP and needs a manual restart; route rule
+their settings restart-owned. A restart-owned field such as `dns.bind` (kept in
+the entry file) is rejected by SIGHUP and needs a manual restart; route rule
 changes hot-reload.
 
 Doona's outbound-mode card appends its catch-all
@@ -422,31 +427,34 @@ node per group; dual-stack destinations do not.
 
 ### AdGuard Home as the first resolver
 
-By default the example intercepts port 53, so honk answers the LAN directly. To
-keep the router's AdGuard Home as the first resolver (its ad-blocking and query
-log see every client), let private destinations stay native:
+The example keeps the router's AdGuard Home as the first resolver, so its
+ad-blocking and query log see every client. Private destinations stay native:
 
 ```
 dip(geoip:private) -> direct(must)
 ```
 
-`must` is what keeps :53 away from honk's DNS module. honk then gets a loopback
-listener (`dns { bind: '127.0.0.1:5353' }`) and AGH uses it as the
-upstream for non-local names (`adguardhome_upstream_dns: [127.0.0.1:5353]`),
-while `*.<domain_suffix>` keeps going to dnsmasq on
-`network_dnsmasq_port`. Any local zone that still reaches honk (e.g. `lan` when
-AGH has no explicit server for it) must point at dnsmasq, not AGH, or the query
-loops AGH -> honk -> AGH. AGH therefore depends on honk for external
-resolution, so its `fallback_dns` carries direct resolvers (`223.5.5.5`,
-`119.29.29.29`): a stopped or crashed honk (a refused connection) then degrades
-to direct resolution instead of taking DNS down for the whole LAN. AGH only
-uses the fallback when the upstream does not answer at all, so a honk that
-answers `SERVFAIL` because every proxy node is down still fails closed;
+`must` is what keeps :53 away from honk's DNS module. honk listens on a loopback
+address (`dns { bind: '127.0.0.1:53535' }`) and AGH forwards non-local names to
+it (`dns.upstream_dns: [127.0.0.1:53535]`), while `*.<domain_suffix>` keeps
+going to dnsmasq on `network_dnsmasq_port`. Any local zone that still reaches
+honk (e.g. `lan` when AGH has no explicit server for it) must point at dnsmasq,
+not AGH, or the query loops AGH -> honk -> AGH. The watcher also keeps dnsmasq
+free of a general public upstream, so it resolves only the zones AGH forwards
+to it. The `adguardhome` and `honk` roles converge the switch: AGH enabled
+keeps dnsmasq on `network_dnsmasq_port` and starts AGH; AGH disabled stops it
+and moves dnsmasq to 53, whether or not the `dhcp` slice is enabled. AGH
+therefore depends on honk for external resolution, so its `fallback_dns`
+carries direct resolvers (`223.5.5.5`, `119.29.29.29`): a stopped or crashed
+honk (a refused connection) then degrades to direct resolution instead of
+taking DNS down for the whole LAN. AGH only uses the
+fallback when the upstream does not answer at all, so a honk that answers
+`SERVFAIL` because every proxy node is down still fails closed;
 `honk-dns-failover` treats that as unavailable and moves the resolver to AliDNS
 after three failed probes. The fallback is a liveness net only — while honk
-answers, DNS still follows the proxy groups, and a proxied name resolved through
-the fallback can return a direct (possibly polluted) answer, so it does not
-replace the proxy path.
+answers, DNS still follows the proxy groups, and a proxied name resolved
+through the fallback can return a direct (possibly polluted) answer, so it
+does not replace the proxy path.
 
 Because AGH serves its own cache, honk does not see every query and cannot rely
 on a DNS-derived domain. Keep `global.dial_mode` at `domain++` in this layout:
@@ -466,15 +474,23 @@ a wildcard bind normalized to loopback. That address+port is persisted in
 position in an upstream list is assumed. It manages the LAN resolver:
 
 - AdGuard Home: the matching entry in `dns.upstream_dns`
-  (`127.0.0.1:5353`), replaced by the direct marker `223.5.5.5:53` while honk
+  (`127.0.0.1:53535`), replaced by the direct marker `223.5.5.5:53` while honk
   is unavailable.
-- dnsmasq, only while AdGuard Home is not running: a general `list server`
-  entry in each `config dnsmasq` section, added when the section has none and
-  replaced when it matches the endpoint or the marker (`127.0.0.1#5353` /
-  `223.5.5.5#53`). This is the path when `adguardhome_enabled` is false and the
-  LAN resolves through dnsmasq alone: the `dhcp` role stops AdGuard Home and
-  binds dnsmasq to 53 automatically; a section with a different general
-  upstream is left alone.
+- dnsmasq: while AdGuard Home runs, dnsmasq is local-only — the watcher removes
+  a general `list server` entry that matches the endpoint or the marker
+  (`127.0.0.1#53535` / `223.5.5.5#53`) and sets `noresolv`, so a public name
+  cannot bypass honk. While AdGuard Home does not run, the watcher adds the
+  endpoint, or the marker when honk is unavailable, as a general `list server`
+  entry in each `config dnsmasq` section (added when the section has none,
+  replaced when it matches) and sets `noresolv`; this is the path when
+  `adguardhome_enabled` is false. A section with a different general upstream is
+  left alone.
+
+The `dhcp`, `adguardhome` and `honk` roles share the resolver task
+(`roles/helpers/tasks/dns_resolver.yml`): it stops AGH when the slice is
+disabled and, without the `dhcp` slice owning `/etc/config/dhcp`, moves dnsmasq
+between 53 and `network_dnsmasq_port`. The `dhcp` role renders the same port
+when it manages the file.
 
 The watcher probes the discovered endpoint with a foreign DNS query
 (`www.gstatic.com`) every 5 seconds. A running honk that answers `SERVFAIL` for
@@ -498,22 +514,27 @@ at a reverse proxy before exposing it beyond that.
 ### DNS for local zones
 
 The shipped configuration sends CN names to AliDNS and non-CN names to Google or
-Cloudflare over the HK group, and routing keeps port 53 out of `direct` so LAN
-clients are answered by honk. Names the router itself answers (dnsmasq DHCP
+Cloudflare over the HK group. LAN clients are answered by AdGuard Home, which
+forwards non-local names to honk. Names the router itself answers (dnsmasq DHCP
 hosts, local `address=` overrides) are not in public DNS, so they need an
-explicit route back to the local resolver (`udp://127.0.0.1:53` — AdGuard Home
-when `adguardhome_enabled`, else dnsmasq):
+explicit route back to dnsmasq (`udp://127.0.0.1:54` while AdGuard Home owns :53;
+with AdGuard Home disabled, dnsmasq takes :53):
 
 ```
-        local: 'udp://127.0.0.1:53' -> direct
+        local: 'udp://127.0.0.1:54' -> direct
         ...
-        qname(suffix: internal, suffix: lan) -> local
+        qname(suffix: internal, suffix: lan, suffix: home.arpa, ...) -> local
 ```
 
 There is no "all local domains" form: suffix matching needs every zone spelled
 out, so add one `suffix:` per zone the router answers. This is an edit to
-`00-default-routing.dae` in the per-host inventory directory; the template ships `internal`
-and `lan` and expects your extra zones to be added there.
+`00-default-routing.dae` in the per-host inventory directory; the template
+forwards `corp`, `home`, `home.arpa`, `internal`, `intranet`, `lan` and
+`private` to dnsmasq in AdGuard Home, and routes the special-use suffixes
+(`local`, `localdomain`, `localhost`, `invalid`, `test`) there as well without
+claiming them in AdGuard Home. A query for a special-use name that reaches honk
+therefore stays with dnsmasq instead of going to a public resolver; AdGuard Home
+answers only the private zones it explicitly forwards.
 
 Upgrades arrive through the feed (`apk upgrade honk`); the LuCI page is
 `Services → honk`.

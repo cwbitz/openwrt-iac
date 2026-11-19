@@ -2,15 +2,16 @@
 # Keep the LAN resolver in step with honk. The honk endpoint is discovered from
 # the kernel's socket-to-process mapping (`netstat -lnup -p`), never guessed from
 # a position in an upstream list. While honk answers a foreign DNS probe, AdGuard
-# Home and dnsmasq point at that endpoint; while it is down or fails the probe,
-# the entry that matched it is replaced by AliDNS.
+# Home points at that endpoint and dnsmasq stays local-only; while honk is down
+# or fails the probe, AdGuard Home uses AliDNS and a dnsmasq that is the LAN
+# resolver uses the same marker.
 
 cfg=${AGH_CONFIG:-/etc/adguardhome/adguardhome.yaml}
 agh_init=${AGH_INIT:-/etc/init.d/adguardhome}
 dnsmasq_cfg=${DNSMASQ_CONFIG:-/etc/config/dhcp}
 dnsmasq_init=${DNSMASQ_INIT:-/etc/init.d/dnsmasq}
 state=${HONK_FAILOVER_STATE:-/etc/honk/dns-upstream.endpoints}
-honk_cfg=${HONK_CONFIG:-/etc/honk/00-default-routing.dae}
+honk_cfg=${HONK_CONFIG:-/etc/honk/config.dae}
 direct_agh=223.5.5.5:53
 direct_dnsmasq=223.5.5.5#53
 agh_aliases='223.5.5.5 223.5.5.5:53 119.29.29.29 119.29.29.29:53'
@@ -116,17 +117,27 @@ render() {
 }
 
 render_dnsmasq() {
-    awk -v target="$1" -v known="$2" '
-        function add_server() {
-            if (in_dnsmasq && general == 0 && target != "")
+    awk -v mode="$1" -v target="$2" -v known="$3" '
+        function section_end() {
+            if (!in_dnsmasq)
+                return
+            if (!saw_noresolv)
+                print "\toption noresolv " sq "1" sq
+            if (mode == "add" && general == 0 && target != "")
                 print "\tlist server " sq target sq
         }
-        BEGIN { sq = sprintf("%c", 39); in_dnsmasq = 0; general = 0 }
+        BEGIN { sq = sprintf("%c", 39); in_dnsmasq = 0; general = 0; saw_noresolv = 0 }
         /^[[:space:]]*config[[:space:]]/ {
-            add_server()
+            section_end()
             in_dnsmasq = ($0 ~ /^[[:space:]]*config[[:space:]]+dnsmasq([[:space:]]|$)/)
             general = 0
+            saw_noresolv = 0
             print
+            next
+        }
+        in_dnsmasq && /^[[:space:]]*option[[:space:]]+noresolv([[:space:]]|$)/ {
+            print "\toption noresolv " sq "1" sq
+            saw_noresolv = 1
             next
         }
         in_dnsmasq && /^[[:space:]]*list[[:space:]]+server[[:space:]]/ {
@@ -144,10 +155,12 @@ render_dnsmasq() {
             if (substr(value, 1, 1) != "/") {
                 general++
                 if (index(" " known " ", " " value " ")) {
-                    if (quote != "")
-                        print prefix quote target quote
-                    else
-                        print prefix target
+                    if (mode == "add" && target != "") {
+                        if (quote != "")
+                            print prefix quote target quote
+                        else
+                            print prefix target
+                    }
                     next
                 }
             }
@@ -155,7 +168,7 @@ render_dnsmasq() {
             next
         }
         { print }
-        END { add_server() }
+        END { section_end() }
     ' "$dnsmasq_cfg" > "$tmp"
 }
 
@@ -184,11 +197,29 @@ switch_agh() {
 switch_dnsmasq() {
     [ -f "$dnsmasq_cfg" ] || return 1
     tmp="$dnsmasq_cfg.new.$$"
-    render_dnsmasq "$1" "$2" || { rm -f "$tmp"; return 1; }
+    render_dnsmasq "$1" "$2" "$3" || { rm -f "$tmp"; return 1; }
     cmp -s "$dnsmasq_cfg" "$tmp" && { rm -f "$tmp"; return 1; }
     replace_file "$dnsmasq_cfg" || return 1
-    logger -t honk-dns-failover "dnsmasq upstream set to $1"
+    if [ "$1" = "remove" ]; then
+        logger -t honk-dns-failover "dnsmasq general upstream removed"
+    else
+        logger -t honk-dns-failover "dnsmasq upstream set to $2"
+    fi
     return 0
+}
+
+clean_dnsmasq() {
+    clean_known=$dnsmasq_aliases
+    if [ -n "$previous_endpoint" ]; then
+        clean_known="$clean_known $(dnsmasq_form "$previous_endpoint")"
+    fi
+    if [ -n "$live_endpoint" ]; then
+        clean_known="$clean_known $(dnsmasq_form "$live_endpoint")"
+    fi
+    if [ -n "$1" ] && [ "$1" != "$direct_agh" ]; then
+        clean_known="$clean_known $(dnsmasq_form "$1")"
+    fi
+    switch_dnsmasq remove "" "$clean_known" && restart_dnsmasq
 }
 
 agh_running() {
@@ -219,12 +250,14 @@ apply_target() {
             known="$known $live_endpoint"
         fi
         switch_agh "$target" "$known" && restart_agh
-        if ! agh_running; then
+        if agh_running; then
+            clean_dnsmasq "$target"
+        else
             dns_known=$(dnsmasq_form "$previous_endpoint")
             if [ -n "$live_endpoint" ] && [ "$live_endpoint" != "$previous_endpoint" ]; then
                 dns_known="$dns_known $(dnsmasq_form "$live_endpoint")"
             fi
-            switch_dnsmasq "$direct_dnsmasq" "$dns_known" && restart_dnsmasq
+            switch_dnsmasq add "$direct_dnsmasq" "$dns_known" && restart_dnsmasq
         fi
     else
         agh_known=$agh_aliases
@@ -234,8 +267,10 @@ apply_target() {
             dnsmasq_known="$dnsmasq_known $(dnsmasq_form "$previous_endpoint")"
         fi
         switch_agh "$target" "$agh_known" && restart_agh
-        if ! agh_running; then
-            switch_dnsmasq "$(dnsmasq_form "$target")" "$dnsmasq_known" && restart_dnsmasq
+        if agh_running; then
+            clean_dnsmasq "$target"
+        else
+            switch_dnsmasq add "$(dnsmasq_form "$target")" "$dnsmasq_known" && restart_dnsmasq
         fi
     fi
 }

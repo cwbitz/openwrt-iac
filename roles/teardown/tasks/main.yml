@@ -8,6 +8,15 @@
     - not (ansible_check_mode | default(false))
   tags: [adguardhome]
 
+- name: "Teardown: converge the LAN resolver when AdGuard Home is disabled"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: dns_resolver
+  when:
+    - not (adguardhome_enabled | default(false) | bool)
+    - not (ansible_check_mode | default(false))
+  tags: [adguardhome]
+
 - name: "Teardown: converge a disabled honk slice off"
   ansible.builtin.import_tasks: off.yml
   vars:

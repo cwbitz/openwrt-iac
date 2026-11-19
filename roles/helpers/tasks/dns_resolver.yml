@@ -1,0 +1,41 @@
+---
+- name: Derive the dnsmasq port for the resolver state
+  ansible.builtin.set_fact:
+    dns_resolver_port: >-
+      {{ network_dnsmasq_port | default(54)
+         if adguardhome_enabled | default(false) | bool else 53 }}
+
+- name: Stop AdGuard Home when it is disabled
+  community.general.openwrt_init:
+    name: adguardhome
+    enabled: false
+    state: stopped
+  when:
+    - network_mode | default('router') != 'ap'
+    - not (adguardhome_enabled | default(false) | bool)
+  failed_when: false
+
+- name: Read the DHCP configuration
+  ansible.builtin.command:
+    argv: [uci, show, dhcp]
+  register: dns_resolver_uci
+  changed_when: false
+  check_mode: false
+
+- name: Point the dnsmasq instances at the resolver port
+  openwrt_uci:
+    key: "dhcp.{{ item }}.port"
+    value: "{{ dns_resolver_port }}"
+  loop: >-
+    {{ dns_resolver_uci.stdout | default('')
+       | regex_findall('(?m)^dhcp\.([^.]+)=dnsmasq$') }}
+  when: not (dhcp_enabled | default(true) | bool)
+  register: dns_resolver_port_result
+
+- name: Restart dnsmasq after the resolver port change
+  ansible.builtin.command:
+    argv: [/etc/init.d/dnsmasq, restart]
+  when:
+    - not (dhcp_enabled | default(true) | bool)
+    - dns_resolver_port_result is changed
+  changed_when: true

@@ -13,10 +13,10 @@ openwrt`:
 | `system` | `system` | `system_enabled` | hostname, timezone, NTP, dropbear, root key, LuCI theme |
 | `packages` | `packages` | `packages_enabled` | AdGuard Home/extra packages, SQM shaping |
 | `wireless` | `wireless` | `wireless_enabled` | radios, regulatory domain, SSIDs, roaming |
-| `dhcp` | `dhcp` | `dhcp_enabled` | per-zone dnsmasq instances |
+| `dhcp` | `dhcp` | `dhcp_enabled` | per-zone dnsmasq instances; renders the resolver port when it owns `/etc/config/dhcp` |
 | `firewall` | `firewall` | `firewall_enabled` | default-deny zones + `firewall_custom_rules` |
-| `adguardhome` | `adguardhome` | `adguardhome_enabled` | seeds the per-host `.config/adguardhome/AdGuardHome.yaml` once |
-| `honk` | `honk` | `honk_enabled` | honk install + geo data; deploys the split per-host `.config/honk/*.dae` configuration (converge) |
+| `adguardhome` | `adguardhome` | `adguardhome_enabled` | seeds the per-host `.config/adguardhome/AdGuardHome.yaml` once; owns the AGH service state and the resolver switch |
+| `honk` | `honk` | `honk_enabled` | honk install + geo data; deploys the split per-host `.config/honk/*.dae` configuration (converge); runs the shared resolver switch and the DNS failover watcher |
 | `opennds` | `opennds` | `opennds.enabled` | captive portal, local/remote FAS |
 | `monitoring` | `monitoring` | `monitoring_enabled` | prometheus-node-exporter-lua |
 | `snort3` | `snort3` | `snort3.enabled` | passive IDS: package, config seed, Snort community rules |
@@ -29,6 +29,11 @@ The enable toggle is the `when:` of the role entry in `playbooks/openwrt.yml`, s
 disabling a slice skips every task it owns; the `network` role's topology
 preflight carries the tag `always` and therefore still runs when other tags are
 selected.
+
+The `dhcp`, `adguardhome` and `honk` roles share
+`roles/helpers/tasks/dns_resolver.yml`, so the `adguardhome_enabled` switch (AGH
+service state and the dnsmasq 53/54 port) stays correct even when the `dhcp`
+slice is disabled.
 
 Roles are listed statically in the play, so every role's `defaults/` and `vars/`
 load before the first task and the knob namespace stays flat: a role may consume

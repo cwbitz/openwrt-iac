@@ -24,6 +24,13 @@ include {
 # every <PLACEHOLDER>. The honk role deploys every top-level *.dae file from
 # that directory and overwrites the device copies, so edit the inventory files,
 # not /etc/honk.
+
+# Loopback listener AdGuard Home forwards non-local names to. Restart-owned, so
+# keep it in the entry file rather than a routing fragment.
+dns {
+    bind: '127.0.0.1:53535'
+}
+
 routing {
     # The router's own daemons and the LAN resolver never enter the proxy.
     pname(netifd, sysntpd, odhcpd, dnsmasq) -> direct(must)
