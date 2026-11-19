@@ -241,8 +241,8 @@ connecting. Do not edit the inventory automatically.
   mirror of every knob) + `scripts/check_host_keys.py` (rejects disabled SSH
   host-key verification) + `scripts/check_repo_privacy.py` and a `gitleaks` tree
   scan (CI repeats it over the full history); run by CI; hidden from `make help`.
-  `make test` runs the helper unit suite (`tests/`, pytest); CI runs it as its own
-  step.
+- The internal `make test` — helper unit suite (`tests/`, pytest); CI runs it as
+  its own step; hidden from `make help`.
 - `sh -n roles/*/files/*.sh` — shell syntax check for the remaining device-side
   runtime helpers (`wifi-autotune`, `nfqueue-guard`, `php-cgi`).
 - `python3 -m py_compile library/*.py roles/*/files/*.py` — target-side Python
@@ -251,9 +251,11 @@ connecting. Do not edit the inventory automatically.
   standard modules preview normally; bootstrap (raw) and the state-changing
   Python helpers (`wireless`, `honk`, `opennds`, `adguardhome`) are skipped, so
   the first Python runtime must already be installed.
-- `make python-install` — provision only the target Python runtime.
-- `make python-remove` — rollback: remove only the Python packages recorded by
-  the bootstrap role (`HOST=<host>` targets one or more comma-separated devices).
+- The internal `make python-install` — provision only the target Python runtime;
+  hidden from `make help`.
+- The internal `make python-remove` — rollback: remove only the Python packages
+  recorded by the bootstrap role (`HOST=<host>` targets one or more
+  comma-separated devices); hidden from `make help`.
 - `make deploy` — configure the device(s); `HOST=<name>` (or `HOST=a,b`) targets a
   subset. It is
   self-contained: the shared `scripts/run-with-ssh-agent.sh` prepares the
@@ -265,10 +267,10 @@ connecting. Do not edit the inventory automatically.
 
 Two layers, and only one of them is executable:
 
-- **Automated** — `make lint` (playbook syntax check, `ansible-lint`, the
-  knob-schema/example audit, the host-key and repository-privacy checks,
-  `gitleaks`) and `make test` (the helper suite under `tests/`). Both run in CI on
-  every change.
+- **Automated** — the internal `make lint` (playbook syntax check,
+  `ansible-lint`, the knob-schema/example audit, the host-key and
+  repository-privacy checks, `gitleaks`) and the internal `make test` (the helper
+  suite under `tests/`). Both run in CI on every change.
 - **Manual** — the cases that need a disposable host and destructive steps; they
   are a checklist in `docs/RUNBOOK.md` and are re-run when a role, the bootstrap
   or the backup path changes. `tests/` covers the helpers, not a live SSH session
@@ -314,7 +316,7 @@ Two layers, and only one of them is executable:
 
 ### Definition of done
 
-- `make lint` and `make test` green;
+- the internal `make lint` and `make test` green;
 - the manual checklist passes on the disposable host, and a second run at the
   same desired state reports `changed=0` outside the documented non-idempotent
   steps;

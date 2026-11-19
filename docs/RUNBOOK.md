@@ -19,13 +19,15 @@ not a reason to skip.
       `host_vars`, encrypted vault; the `CHANGE_ME_HOST_IP` placeholder is refused
       until replaced.
 - [ ] `make dry-run` (check mode) previews templates and modules without touching
-      the device; with the Python runtime absent, provision it first with `make python-install`.
+      the device; with the Python runtime absent, provision it first with the
+      internal `make python-install`.
 - [ ] `make deploy` installs the Python runtime on first use and converges every
       enabled slice; a second run reports `changed=0` outside the documented
       non-idempotent steps.
 - [ ] `/etc/openwrt-iac/python-packages` lists only the packages the bootstrap
-      added; `make python-remove` removes exactly those, leaves `/etc/config/*.orig`
-      intact, and the next `make deploy` reinstalls the runtime.
+      added; the internal `make python-remove` removes exactly those, leaves
+      `/etc/config/*.orig` intact, and the next `make deploy` reinstalls the
+      runtime.
 - [ ] Disabling a service slice (`adguardhome_enabled`, `honk_enabled`,
       `opennds.enabled`, `snort3.enabled`, `suricata.enabled`,
       `monitoring_enabled`) stops and disables its service(s) without touching
@@ -98,8 +100,8 @@ not a reason to skip.
       and a broken key setup keeps the previous config.
 - [ ] The vault is `0600` and encrypted; `make view`/`edit` work and a
       no-op edit stays sorted; `-vvv` shows no secret value.
-- [ ] `make lint` and `make test` are green; `git ls-files` shows only `example/`
-      under `inventory/host_vars`.
+- [ ] the internal `make lint` and `make test` are green; `git ls-files` shows
+      only `example/` under `inventory/host_vars`.
 
 ### Recovery and contracts
 

@@ -185,9 +185,9 @@ Home, honk, openNDS and extra packages — is owned by the slice roles. See
 | `make print` | Print the resolved host vars (vault decrypted); `HOST=` if not single-host |
 
 Validation is the internal `make lint` (playbook syntax check + `ansible-lint`
-in the production profile + `yamllint`), the helper unit suite (`make test`),
-`sh -n roles/*/files/*.sh` and `python3 -m py_compile library/*.py
-roles/*/files/*.py`. CI
+in the production profile + `yamllint`) and the internal `make test` (the helper
+unit suite), plus `sh -n roles/*/files/*.sh` and `python3 -m py_compile
+library/*.py roles/*/files/*.py`. CI
 (`.github/workflows/ci.yml`) installs the same `.tool-versions` with
 `jdx/mise-action` and runs the same checks plus `make verify-keychain-pin`,
 against the vault-free `ci/` inventory, so local and CI share one toolchain and
