@@ -29,11 +29,75 @@
     - name: Reject two IDS engines on the same device
       ansible.builtin.assert:
         that:
-          - not ((snort3_enabled | default(false) | bool) and (suricata_enabled | default(false) | bool))
+          - not (((snort3 | default({})).enabled | default(false) | bool) and ((suricata | default({})).enabled | default(false) | bool))
         fail_msg: >-
-          {{ inventory_hostname }}: snort3_enabled and suricata_enabled are both
+          {{ inventory_hostname }}: snort3.enabled and suricata.enabled are both
           true. Enable exactly one IDS engine in
           inventory/host_vars/{{ inventory_hostname }}/main.yml.
+        quiet: true
+
+    - name: Validate the openNDS knobs
+      ansible.builtin.assert:
+        that:
+          - (opennds | default({})).enabled | default(false) is boolean
+          - (opennds | default({})).interface | default('guest') is string
+          - (opennds | default({})).fas_mode | default('local') in ['local', 'remote']
+          - (opennds | default({})).fas_secure_enabled | default(2) | int in [2, 3]
+          - (opennds | default({})).fas_port | default(2080) | int >= 1
+          - (opennds | default({})).fas_port | default(2080) | int <= 65535
+          - (opennds | default({})).walled_garden_fqdn | default([]) is sequence
+          - (opennds | default({})).walled_garden_fqdn | default([]) is not string
+          - (opennds | default({})).walled_garden_ports | default([]) is sequence
+          - (opennds | default({})).walled_garden_ports | default([]) is not string
+        fail_msg: "{{ inventory_hostname }}: invalid opennds mapping"
+        quiet: true
+
+    - name: Validate the AdGuard Home knob
+      ansible.builtin.assert:
+        that:
+          - adguardhome_enabled | default(false) is boolean
+        fail_msg: "{{ inventory_hostname }}: invalid adguardhome_enabled"
+        quiet: true
+
+    - name: Validate the Snort3 knobs
+      ansible.builtin.assert:
+        that:
+          - (snort3 | default({})).enabled | default(false) is boolean
+          - (snort3 | default({})).metrics | default(false) is boolean
+          - (snort3 | default({})).update_rules | default(true) is boolean
+          - (snort3 | default({})).rule_url | default('') | string | trim == ''
+            or ((snort3 | default({})).rule_url | string) is match('^https?://[^\s]+$')
+        fail_msg: "{{ inventory_hostname }}: invalid snort3 mapping"
+        quiet: true
+
+    - name: Validate the Suricata knobs
+      ansible.builtin.assert:
+        that:
+          - (suricata | default({})).enabled | default(false) is boolean
+          - (suricata | default({})).metrics | default(false) is boolean
+          - (suricata | default({})).interface | default('lan') is string
+          - ((suricata | default({})).rules_tier | default(1) | string) is match('^[0-9]+$')
+          - (suricata | default({})).rules_tier | default(1) | int >= 0
+          - (suricata | default({})).rules_tier | default(1) | int <= 3
+          - (suricata | default({})).update_rules | default(true) is boolean
+          - (suricata | default({})).rule_base_url | default('') | string | trim == ''
+            or ((suricata | default({})).rule_base_url | string) is match('^https?://[^\s]+$')
+        fail_msg: "{{ inventory_hostname }}: invalid suricata mapping"
+        quiet: true
+
+    - name: Validate the SQM knobs
+      ansible.builtin.assert:
+        that:
+          - (sqm | default({})).enabled | default(false) is boolean
+          - (sqm | default({})).download_mbps | default([]) is sequence
+          - (sqm | default({})).download_mbps | default([]) is not string
+          - (sqm | default({})).upload_mbps | default([]) is sequence
+          - (sqm | default({})).upload_mbps | default([]) is not string
+          - (sqm | default({})).shaping_factor | default(0.95) | float > 0
+          - (sqm | default({})).shaping_factor | default(0.95) | float <= 1
+          - (sqm | default({})).link_type | default('ftth') in ['ftth', 'vdsl2', 'adsl']
+          - (sqm | default({})).isp_vlan | default('single') in ['none', 'single', 'qinq']
+        fail_msg: "{{ inventory_hostname }}: invalid sqm mapping"
         quiet: true
 
     - name: Validate network VLANs

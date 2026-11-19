@@ -95,6 +95,26 @@ Consequences to respect when editing:
 - Rollback: `make python-remove` removes only the packages recorded in the
   marker; the per-slice `/etc/config/<name>.orig` backups remain untouched.
 
+## Operator Knob Layout (Mandatory)
+
+Group operator knobs by the UCI package they configure, as one nested mapping per
+category, not as flat `<package>_<key>` names:
+
+- `system:` — `/etc/config/system` and dropbear (`hostname`, `timezone`,
+  `timezone_code`, `ntp_servers`, `luci_mediaurlbase`, `manage_dropbear`,
+  `password_auth`, `enabled`).
+- `firewall:` — `enabled`, `custom_rules`, `custom_redirects`.
+- Service slices — `opennds`, `snort3`, `suricata`, `sqm`, each with `enabled`
+  plus its own keys.
+
+The defaults and the `combine()` merge live in a committed
+`inventory/group_vars/all/<category>.yml`; the flat names the roles already use
+(`system_enabled`, `firewall_custom_rules`, ...) are derived there, so a role
+keeps its stable internals while the operator only edits the nested mapping.
+Every sub-knob of a service takes effect only through that service's
+`enabled: true` gate. New knobs MUST follow this layout; the remaining flat
+families (`network`, `dhcp`, `wireless`, `monitoring`) are migrated incrementally.
+
 ## Secrets & Local Files (Mandatory)
 
 - Operator knobs live in `inventory/host_vars/<host>/main.yml` (template
@@ -122,7 +142,7 @@ Consequences to respect when editing:
   node, never rotates existing values and loads them into the run. Generate a
   secret only when its consumer is active: a VLAN's `vault_wifi_key.<vlan>` only
   when that VLAN is `enabled` and `wireless_enabled` (lan is always on),
-  `vault_opennds_faskey` only when `opennds_enabled`, and
+  `vault_opennds_faskey` only when `opennds.enabled`, and
   `vault_honk_ui_secret` only when `honk_enabled` — see
   [docs/wireless.md](docs/wireless.md) and [docs/services.md](docs/services.md).
 - Configuration deployment goes through `roles/helpers/tasks/seed_config.yml`.

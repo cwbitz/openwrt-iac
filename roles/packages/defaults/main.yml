@@ -3,11 +3,3 @@ packages_enabled: true
 install_attendedsysupgrade: true
 attendedsysupgrade_check_for_upgrades: true
 openwrt_extra_packages: []
-
-sqm_enabled: true
-sqm_speedtest_download_mbps: []
-sqm_speedtest_upload_mbps: []
-sqm_shaping_factor: 0.95
-sqm_link_type: ftth
-sqm_isp_vlan: single
-sqm_overhead_override: ""

@@ -17,10 +17,10 @@ openwrt`:
 | `firewall` | `firewall` | `firewall_enabled` | default-deny zones + `firewall_custom_rules` |
 | `adguardhome` | `adguardhome` | `adguardhome_enabled` | seeds the per-host `.config/adguardhome/AdGuardHome.yaml` once |
 | `honk` | `honk` | `honk_enabled` | honk install + geo data; deploys the split per-host `.config/honk/*.dae` configuration (converge) |
-| `opennds` | `opennds` | `opennds_enabled` | captive portal, local/remote FAS |
+| `opennds` | `opennds` | `opennds.enabled` | captive portal, local/remote FAS |
 | `monitoring` | `monitoring` | `monitoring_enabled` | prometheus-node-exporter-lua |
-| `snort3` | `snort3` | `snort3_enabled` | passive IDS: package, config seed, Snort community rules |
-| `suricata` | `suricata` | `suricata_enabled` | passive IDS: config seed, Emerging Threats rules |
+| `snort3` | `snort3` | `snort3.enabled` | passive IDS: package, config seed, Snort community rules |
+| `suricata` | `suricata` | `suricata.enabled` | passive IDS: config seed, Emerging Threats rules |
 
 `snort3` and `suricata` are mutually exclusive: `playbooks/validate_knobs.yml`
 rejects a host that enables both.

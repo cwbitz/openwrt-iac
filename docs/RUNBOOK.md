@@ -82,10 +82,10 @@ not a reason to skip.
 - [ ] Restoring the local backup of the per-host `.config/honk/` inventory files
       plus `/etc/config/honk` brings an upgraded/reset device back to the same
       service state.
-- [ ] With `suricata_enabled`: the per-host `.config/suricata/suricata.yaml` is
+- [ ] With `suricata.enabled`: the per-host `.config/suricata/suricata.yaml` is
       seeded once, `/etc/suricata/rules` holds the selected tier after a reboot,
       `suricata -T` is clean, the service captures on the declared interface, and
-      a second run with `suricata_update_rules: false` reports `changed=0`.
+      a second run with `suricata.update_rules: false` reports `changed=0`.
 - [ ] With SSH hardening enabled: password login is refused, keyed login works,
       and a broken key setup keeps the previous config.
 - [ ] The vault is `0600` and encrypted; `make vault-view`/`vault-edit` work and a

@@ -532,23 +532,23 @@ honk is still alpha and attaches TC/cgroup hooks to the forwarding path on its
 first start, so keep console or LuCI access available while enabling it on a
 router that carries the management path.
 
-## Snort3 IDS (`snort3_enabled`)
+## Snort3 IDS (`snort3.enabled`)
 
 Installs the `snort3` and `libdaq3` packages, seeds
 `inventory/host_vars/<host>/.config/snort3/snort.lua` into
 `/etc/snort/snort.lua` once (operator-owned afterwards), optionally refreshes
-the Snort rules from `snort3_rule_url` into the assembled
+the Snort rules from `snort3.rule_url` into the assembled
 `/etc/snort/rules/snort3.rules`, validates the configuration with
 `snort -T`, and enables the `snort` service. The seeded configuration is
 passive IDS (`afpacket`) on `br-lan` with `HOME_NET 10.0.0.0/8`; edit the
 per-host config to change the interface or networks. IPS/NFQUEUE is not wired
-by the role. The default `snort3_rule_url` is the free Snort community rules.
-For the VRT registered/subscriber ruleset, set `snort3_rule_url` to the
+by the role. The default `snort3.rule_url` is the free Snort community rules.
+For the VRT registered/subscriber ruleset, set `snort3.rule_url` to the
 versioned snapshot URL (`https://www.snort.org/rules/snortrules-snapshot-<code>.tar.gz`,
 where the 3.10 feed is `31000`) and put the Oinkcode in
 `vault_snort3_oinkcode`; the role appends `?oinkcode=<value>` at download time.
-The snapshot must match the installed `snort3` version. `snort3_enabled` and
-`suricata_enabled` are mutually exclusive: the knob validation gate rejects a
+The snapshot must match the installed `snort3` version. `snort3.enabled` and
+`suricata.enabled` are mutually exclusive: the knob validation gate rejects a
 host that enables both.
 
 The official 25.12 feed has no `luci-app-snort`, so Snort3 has no LuCI page.
@@ -557,7 +557,7 @@ The seeded configuration enables `alert_json` (`/var/log/alert_json.txt`) and
 `coreutils-sort` so `snort-mgr report` summarises incidents. A graphical view
 needs an external collector or a third-party LuCI app.
 
-## Suricata IDS (`suricata_enabled`)
+## Suricata IDS (`suricata.enabled`)
 
 Requires the `suricata` package built into the firmware from the
 [gromfeeds](https://github.com/Grommish/gromfeeds) **source** feed (Suricata 8
@@ -573,16 +573,16 @@ for the build. The slice then seeds
 Open tier into `/etc/suricata/rules`, validates with `suricata -T`, and enables
 the `suricata` service.
 
-`suricata_interface` is a UCI interface name (`lan`, `guest`, ...) resolved to
+`suricata.interface` is a UCI interface name (`lan`, `guest`, ...) resolved to
 its kernel device through `uci get network.<name>.device`, or a kernel device
 such as `br-lan`. The slice runs passively (`af-packet`) on that device; IPS /
 NFQUEUE is not wired.
 
-`suricata_rules_tier` selects the rule set: `0` built-in event rules only, `1`
+`suricata.rules_tier` selects the rule set: `0` built-in event rules only, `1`
 minimal (exploit, malware, mobile malware, web server, coinminer), `2` standard
 (adds DoS, DNS, scan, worm, user-agent, attack-response and adware/PUP rules),
-`3` the full ET Open archive. Tier 1 is the default. `suricata_update_rules` refreshes
-the set from `suricata_rule_base_url` on every run; the base path must match the
+`3` the full ET Open archive. Tier 1 is the default. `suricata.update_rules` refreshes
+the set from `suricata.rule_base_url` on every run; the base path must match the
 installed Suricata major.minor (`.../open/suricata-8.0` for this package).
 Tier 3 needs overlay space for the full archive, so keep tier 1 or 2 on a device
 with a small overlay.
@@ -597,12 +597,12 @@ The seeded configuration keeps the package's `threshold.config` and
 alert output; edit `/etc/suricata/threshold.config` on the device for
 suppressions. `/var/log` is tmpfs, so local logs do not survive a reboot — use
 `monitoring_syslog_target` to forward them, or repoint the EVE output at
-persistent storage. `suricata_enabled` and `snort3_enabled` are mutually
+persistent storage. `suricata.enabled` and `snort3.enabled` are mutually
 exclusive; the knob validation gate rejects a host that enables both.
 
-## openNDS (`opennds_enabled`)
+## openNDS (`opennds.enabled`)
 
-A guest captive portal on `opennds_interface` (must be an enabled VLAN): the
+A guest captive portal on `opennds.interface` (must be an enabled VLAN): the
 `packages` slice installs `opennds` with `apk add --scripts=no` (plus
 `lighttpd` with `lighttpd-mod-cgi`, `-access`, `-accesslog`, `php8-cgi` +
 `php8-cli` for a local FAS), and the `opennds` slice rebuilds the UCI options,
@@ -612,16 +612,16 @@ default `br-lan` config before the guest interface exists, which blocks HTTP for
 clients outside its DHCP leases (LuCI included); skipping the script keeps it
 stopped until the slice has set `gatewayinterface` and the firewall hook. The
 slice requires `network_enabled`, `firewall_enabled` and `dhcp_enabled`, and
-asserts the guest kernel device exists before it starts the service. `opennds_fas_mode` is
+asserts the guest kernel device exists before it starts the service. `opennds.fas_mode` is
 `local` (a PHP FAS on the router, `fas_secure 2`) or `remote` (an external HTTPS
-FAS, `fas_secure 3`; also set `opennds_fas_host`, `opennds_fas_port: 443`).
+FAS, `fas_secure 3`; also set `opennds.fas_host`, `opennds.fas_port: 443`).
 `vault_opennds_faskey` is auto-generated when the slice is enabled, and the
 firewall/dhcp slices skip a captive-portal zone's blanket allows (see
 [firewall.md](firewall.md)). openNDS hooks the kernel device behind
-`opennds_interface` (resolved through UCI, e.g. `lan` -> `br-lan`), and a local
+`opennds.interface` (resolved through UCI, e.g. `lan` -> `br-lan`), and a local
 FAS also needs its port allowed for unauthenticated clients, so the slice adds
-`allow tcp port <opennds_fas_port>` to `users_to_router`. A port-based
-`opennds_walled_garden_ports` entry works with the stock resolver; an
-FQDN-based `opennds_walled_garden_fqdn` needs a dnsmasq built with
+`allow tcp port <opennds.fas_port>` to `users_to_router`. A port-based
+`opennds.walled_garden_ports` entry works with the stock resolver; an
+FQDN-based `opennds.walled_garden_fqdn` needs a dnsmasq built with
 `nftset`/`ipset` (the `dnsmasq-full` package), so the slice refuses to run when
 that list is set and the resolver cannot feed the set.
