@@ -31,34 +31,66 @@
   vars:
     probe_ssh_opts: "-o StrictHostKeyChecking=accept-new -o ConnectTimeout=5"
   tasks:
-    - name: "Probe every OpenWrt host (root agent key, then root password)"
-      ansible.builtin.shell: |
-        set -u
-        addr="{{ hostvars[probe_host].ansible_host | default(probe_host) }}"
-        opts="{{ probe_ssh_opts }}"
-        result="none"
-        if ssh $opts -o BatchMode=yes -o PreferredAuthentications=publickey \
-             "root@$addr" true 2>/dev/null; then
-          result="root:key"
-        elif [ -n "${ROOT_PASSWORD:-}" ] && \
-             SSHPASS="$ROOT_PASSWORD" sshpass -e ssh $opts \
-               -o PreferredAuthentications=password -o PubkeyAuthentication=no \
-               "root@$addr" true 2>/dev/null; then
-          result="root:password"
-        fi
-        printf '%s\n' "$result"
-      loop: "{{ groups['openwrt'] }}"
-      loop_control:
-        loop_var: probe_host
-        label: "{{ probe_host }}"
-      environment:
-        ROOT_PASSWORD: "{{ hostvars[probe_host].vault_root_password | default('') }}"
-      changed_when: false
-      failed_when: false
-      no_log: true
-      tags: [always]
-      register: openwrt_probe
-      # noqa: command-instead-of-shell (sshpass needs an inline SSHPASS env var)
+    - name: "Probe: stage the root passwords in private files"
+      block:
+        - name: "Probe: create a private staging directory"
+          ansible.builtin.tempfile:
+            state: directory
+            prefix: openwrt-iac-probe-
+          register: probe_dir
+          changed_when: false
+          check_mode: false
+          tags: [always]
+
+        - name: "Probe: stage each host's root password"
+          ansible.builtin.copy:
+            content: "{{ hostvars[item].vault_root_password | default('') }}"
+            dest: "{{ probe_dir.path }}/{{ item }}.pw"
+            mode: "0600"
+          loop: "{{ groups['openwrt'] }}"
+          loop_control:
+            label: "{{ item }}"
+          no_log: true
+          changed_when: false
+          check_mode: false
+          tags: [always]
+
+        - name: "Probe every OpenWrt host (root agent key, then root password)"
+          ansible.builtin.shell: |
+            set -u
+            addr="{{ hostvars[probe_host].ansible_host | default(probe_host) }}"
+            opts="{{ probe_ssh_opts }}"
+            pw="{{ probe_dir.path }}/{{ probe_host }}.pw"
+            result="none"
+            if ssh $opts -o BatchMode=yes -o PreferredAuthentications=publickey \
+                 "root@$addr" true 2>/dev/null; then
+              result="root:key"
+            elif [ -s "$pw" ] && \
+                 sshpass -f "$pw" ssh $opts \
+                   -o PreferredAuthentications=password -o PubkeyAuthentication=no \
+                   "root@$addr" true 2>/dev/null; then
+              result="root:password"
+            fi
+            printf '%s\n' "$result"
+          loop: "{{ groups['openwrt'] }}"
+          loop_control:
+            loop_var: probe_host
+            label: "{{ probe_host }}"
+          changed_when: false
+          failed_when: false
+          no_log: true
+          tags: [always]
+          register: openwrt_probe
+          # noqa: command-instead-of-shell (sshpass -f needs an inline conditional)
+      always:
+        - name: "Probe: remove the staged password files"
+          ansible.builtin.file:
+            path: "{{ probe_dir.path }}"
+            state: absent
+          when: probe_dir is defined and probe_dir.path is defined
+          changed_when: false
+          check_mode: false
+          tags: [always]
 
     - name: "Fail when an OpenWrt host has no usable credential"
       ansible.builtin.assert:
