@@ -68,7 +68,9 @@ PY
 
 read_endpoint() {
     [ -f "$state" ] || return 0
-    sed -n '1p' "$state" | tr -d '[:space:]'
+    # BusyBox tr treats [:space:] as a literal set (colon included), so strip
+    # the whitespace with sed instead of tr.
+    sed -n '1p' "$state" | sed 's/[[:space:]]//g'
 }
 
 write_endpoint() {
@@ -158,13 +160,15 @@ render_dnsmasq() {
 }
 
 replace_file() {
-    mode=$(stat -c '%a' "$1") || { rm -f "$tmp"; return 1; }
-    owner=$(stat -c '%u:%g' "$1") || { rm -f "$tmp"; return 1; }
-    if ! chmod "$mode" "$tmp" || ! chown "$owner" "$tmp"; then
-        rm -f "$tmp"
+    # The base OpenWrt userland has no stat, so clone the target and overwrite
+    # its content: cp -p keeps the mode and owner, mv keeps the replace atomic.
+    meta="$tmp.meta.$$"
+    if ! cp -p "$1" "$meta" 2>/dev/null || ! cat "$tmp" > "$meta" 2>/dev/null; then
+        rm -f "$meta" "$tmp"
         return 1
     fi
-    mv "$tmp" "$1" || { rm -f "$tmp"; return 1; }
+    rm -f "$tmp"
+    mv "$meta" "$1" || { rm -f "$meta"; return 1; }
 }
 
 switch_agh() {

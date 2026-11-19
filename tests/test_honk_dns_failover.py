@@ -176,6 +176,34 @@ def test_down_matches_the_endpoint_exactly(tmp_path):
     assert config.read_bytes() == before
 
 
+def test_down_reads_the_endpoint_without_busybox_tr(tmp_path):
+    """BusyBox tr deletes ':' for '[:space:]', so the state read must not use it."""
+    config = _config(tmp_path / "agh.yaml", "127.0.0.1:5353")
+    bin_dir = _bins(tmp_path, honk_running=False, healthy=True)
+    tr = bin_dir / "tr"
+    tr.write_text("#!/bin/sh\nsed 's/[[:space:]:]//g'\n", encoding="utf-8")
+    tr.chmod(0o755)
+
+    result = _run(tmp_path, honk_running=False, config=config, state="127.0.0.1:5353")
+
+    assert result.returncode == 0
+    assert _agh_upstreams(config) == ["- 223.5.5.5:53"]
+
+
+def test_down_works_without_stat(tmp_path):
+    """The base OpenWrt userland has no stat; the replace must not depend on it."""
+    config = _config(tmp_path / "agh.yaml", "127.0.0.1:5353")
+    bin_dir = _bins(tmp_path, honk_running=False, healthy=True)
+    stat = bin_dir / "stat"
+    stat.write_text("#!/bin/sh\nexit 127\n", encoding="utf-8")
+    stat.chmod(0o755)
+
+    result = _run(tmp_path, honk_running=False, config=config, state="127.0.0.1:5353")
+
+    assert result.returncode == 0
+    assert _agh_upstreams(config) == ["- 223.5.5.5:53"]
+
+
 def test_down_is_idempotent(tmp_path):
     config = _config(tmp_path / "agh.yaml", "127.0.0.1:5353")
     _run(tmp_path, honk_running=False, config=config, state="127.0.0.1:5353")
