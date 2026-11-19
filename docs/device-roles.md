@@ -56,3 +56,10 @@ auto-generated Wi-Fi keys differ per device. For seamless roaming an AP must
 carry the SAME `vault_wifi_key` entries as the main router: copy them into the
 AP's own vault before the first run. See [wireless.md](wireless.md) and the Secrets & Local
 Files section of `../AGENTS.md`.
+
+`vault_root_password` is the root credential. When the device has no root
+password (an empty, locked or `*` hash in `/etc/shadow`), the `system` slice sets
+it from this value; when a password already exists it is left untouched and the
+same value is the login credential used by the connectivity probe's password
+fallback. This closes the password-auth hole of an image that ships root with an
+empty hash, where dropbear accepts any password.
