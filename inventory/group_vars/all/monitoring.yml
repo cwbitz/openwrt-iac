@@ -1,7 +1,7 @@
 ---
 monitoring_defaults:
   enabled: true
-  listen_interface: "lan"
+  interface: "lan"
   collectors:
     - netstat
     - filesystem
@@ -12,7 +12,7 @@ monitoring_defaults:
 
 monitoring_cfg: "{{ monitoring_defaults | combine(monitoring | default({}, true), recursive=True) }}"
 monitoring_enabled: "{{ monitoring_cfg.enabled }}"
-monitoring_listen_interface: "{{ monitoring_cfg.listen_interface }}"
+monitoring_listen_interface: "{{ monitoring_cfg.interface }}"
 monitoring_collectors: "{{ monitoring_cfg.collectors }}"
 monitoring_syslog_target: "{{ monitoring_cfg.syslog_target }}"
 monitoring_syslog_proto: "{{ monitoring_cfg.syslog_proto }}"

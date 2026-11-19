@@ -290,7 +290,7 @@ opennds:
 # --- Monitoring (prometheus-node-exporter-lua) --------------------------------
 monitoring:
   enabled: true
-  listen_interface: "lan"
+  interface: "lan"
   collectors:
     - netstat
     - filesystem
