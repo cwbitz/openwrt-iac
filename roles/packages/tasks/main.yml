@@ -18,6 +18,7 @@
              'lighttpd-mod-accesslog', 'php8-cgi', 'php8-cli', 'php8-mod-openssl']
             if (opennds_enabled | bool and opennds_fas_mode == 'local') else [])
          + (['luci-app-attendedsysupgrade'] if install_attendedsysupgrade | bool else [])
+         + (['sqm-scripts', 'luci-app-sqm'] if sqm_enabled | bool else [])
          + openwrt_extra_packages }}
 
 - name: Install the package set
