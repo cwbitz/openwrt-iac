@@ -18,8 +18,7 @@
     argv: [python3, /usr/lib/openwrt-iac/preflight.py]
   environment:
     OWRT_MODE: "{{ network_mode }}"
-    OWRT_WAN_DEVICE: "{{ network_wan_device }}"
-    OWRT_LAN_PORTS: "{{ network_lan_ports }}"
+    OWRT_PORTS: "{{ network_ports | default([]) | to_json }}"
   register: openwrt_preflight_raw
   changed_when: false
   check_mode: false
@@ -27,6 +26,23 @@
 - name: "Preflight: parse the detected topology"
   ansible.builtin.set_fact:
     openwrt_preflight: "{{ openwrt_preflight_raw.stdout | from_json }}"
+
+- name: "Preflight: collect the declared access VLANs"
+  ansible.builtin.set_fact:
+    openwrt_declared_access_vlans: >-
+      {{ network_ports | default([]) | selectattr('role', 'defined')
+         | selectattr('role', 'equalto', 'access')
+         | selectattr('vlan', 'defined') | map(attribute='vlan') | list }}
+  changed_when: false
+
+- name: "Preflight: assert the declared access ports target active VLANs"
+  ansible.builtin.assert:
+    that:
+      - openwrt_declared_access_vlans | difference(openwrt_vlans_active.keys() | list) | length == 0
+    fail_msg: >-
+      network_ports access entries may only name active VLANs
+      ({{ openwrt_vlans_active.keys() | join(', ') }}).
+    quiet: true
 
 - name: "Preflight: report the detected topology"
   ansible.builtin.debug:
@@ -36,5 +52,5 @@
       wan_device: "{{ openwrt_preflight.wan_device }}"
       lan_ports: "{{ openwrt_preflight.lan_ports }}"
       trunk_port: "{{ openwrt_preflight.trunk_port }}"
-      lan_access_port: "{{ openwrt_preflight.lan_access_port | default('') }}"
+      access_ports: "{{ openwrt_preflight.access_ports | default({}) }}"
       blackhole_ports: "{{ openwrt_preflight.blackhole_ports | default('') }}"

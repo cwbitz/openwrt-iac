@@ -36,6 +36,148 @@ def test_preflight_sorts_ports_numerically():
     ]
 
 
+def test_preflight_ap_keeps_the_wan_uplink_by_default():
+    preflight = load("preflight", "roles/network/files/preflight.py")
+
+    assert preflight.ap_topology("eth1", ["lan1", "lan2", "lan3", "lan4", "lan5"]) == {
+        "lan_ports": ["eth1", "lan1", "lan2", "lan3", "lan4", "lan5"],
+        "trunk_port": "eth1",
+        "access_ports": {},
+        "blackhole_ports": ["lan1", "lan2", "lan3", "lan4", "lan5"],
+    }
+
+
+def test_preflight_ap_maps_access_ports_per_vlan():
+    preflight = load("preflight", "roles/network/files/preflight.py")
+
+    assert preflight.ap_topology(
+        "eth1",
+        ["lan1", "lan2", "lan3", "lan4", "lan5"],
+        access_ports=[
+            {"vlan": "lan", "port": "lan1"},
+            {"vlan": "lan", "port": "lan5"},
+            {"vlan": "kid", "port": "lan2"},
+            {"vlan": "guest", "port": "lan3"},
+            {"vlan": "iot", "port": "lan4"},
+        ],
+    ) == {
+        "lan_ports": ["eth1", "lan1", "lan2", "lan3", "lan4", "lan5"],
+        "trunk_port": "eth1",
+        "access_ports": {
+            "lan": ["lan1", "lan5"],
+            "kid": ["lan2"],
+            "guest": ["lan3"],
+            "iot": ["lan4"],
+        },
+        "blackhole_ports": [],
+    }
+
+
+def test_preflight_declared_router_ports():
+    preflight = load("preflight", "roles/network/files/preflight.py")
+
+    assert preflight.declared_topology(
+        [
+            {"port": "eth1", "role": "wan"},
+            {"port": "eth0", "role": "trunk"},
+            {"port": "lan2", "role": "access", "vlan": "kid"},
+        ],
+        "router",
+        ["eth1", "eth0", "lan1", "lan2"],
+        "eth1",
+        ["eth0", "eth1", "lan1", "lan2"],
+    ) == {
+        "wan_device": "eth1",
+        "lan_ports": ["eth0", "lan2", "lan1"],
+        "trunk_port": "eth0",
+        "access_ports": {"kid": ["lan2"]},
+        "blackhole_ports": ["lan1"],
+    }
+
+
+def test_preflight_declared_ap_ports_park_the_undeclared():
+    preflight = load("preflight", "roles/network/files/preflight.py")
+
+    assert preflight.declared_topology(
+        [
+            {"port": "eth1", "role": "trunk"},
+            {"port": "lan1", "role": "access", "vlan": "lan"},
+        ],
+        "ap",
+        ["eth1", "lan1", "lan2"],
+        "eth1",
+        ["eth1", "lan1", "lan2"],
+    ) == {
+        "wan_device": "",
+        "lan_ports": ["eth1", "lan1", "lan2"],
+        "trunk_port": "eth1",
+        "access_ports": {"lan": ["lan1"]},
+        "blackhole_ports": ["lan2"],
+    }
+
+
+def test_preflight_declared_ports_reject_a_wan_on_an_ap():
+    preflight = load("preflight", "roles/network/files/preflight.py")
+
+    try:
+        preflight.declared_topology(
+            [{"port": "eth1", "role": "wan"}, {"port": "eth0", "role": "trunk"}],
+            "ap",
+            ["eth1", "eth0"],
+            "eth1",
+            ["eth1", "eth0"],
+        )
+    except ValueError as error:
+        assert "no WAN port" in str(error)
+    else:
+        raise AssertionError("a wan role on an AP must fail")
+
+
+def test_preflight_declared_ports_reject_a_duplicate_or_vlanless_access():
+    preflight = load("preflight", "roles/network/files/preflight.py")
+
+    for entries, expected in (
+        (
+            [
+                {"port": "eth1", "role": "trunk"},
+                {"port": "lan1", "role": "access", "vlan": "lan"},
+                {"port": "lan1", "role": "parked"},
+            ],
+            "more than once",
+        ),
+        (
+            [{"port": "eth1", "role": "trunk"}, {"port": "lan1", "role": "access"}],
+            "needs a vlan",
+        ),
+    ):
+        try:
+            preflight.declared_topology(
+                entries, "ap", ["eth1", "lan1"], "eth1", ["eth1", "lan1"]
+            )
+        except ValueError as error:
+            assert expected in str(error)
+        else:
+            raise AssertionError(f"{expected!r} must fail")
+
+
+def test_preflight_ap_rejects_a_reused_access_port():
+    preflight = load("preflight", "roles/network/files/preflight.py")
+
+    try:
+        preflight.ap_topology(
+            "eth1",
+            ["lan1", "lan2"],
+            access_ports=[
+                {"vlan": "lan", "port": "lan2"},
+                {"vlan": "kid", "port": "lan2"},
+            ],
+        )
+    except ValueError as error:
+        assert "already assigned" in str(error)
+    else:
+        raise AssertionError("a duplicated AP access port must fail")
+
+
 def test_wireless_parses_vlan_records():
     wireless = load("wireless", "roles/wireless/files/wireless.py")
 

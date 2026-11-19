@@ -40,15 +40,15 @@ operator_knob_schema:
     ((network_dnsmasq_port | string | regex_replace('-[0-9]+$', '') | int) >= 1) and
     ((network_dnsmasq_port | string | regex_replace('^[0-9]+-', '') | int) <= 65535))
   network_domain_suffix: "network_domain_suffix is not defined or network_domain_suffix is string"
-  network_wan_device: "network_wan_device is not defined or network_wan_device is string or network_wan_device is number"
-  network_lan_ports: >-
-    network_lan_ports is not defined or (network_lan_ports is string and
-    (network_lan_ports | trim | length == 0 or
-    (network_lan_ports.split() | reject('match', '^[A-Za-z0-9_.:-]+$') | list | length) == 0))
+  network_ports: >-
+    network_ports is not defined or ((network_ports is sequence) and
+    not (network_ports is string) and not (network_ports is mapping))
   network_wan_proto: "network_wan_proto is not defined or (network_wan_proto | string) in [\"pppoe\", \"dhcp\", \"static\", \"none\"]"
   network_wan_ipaddr: "network_wan_ipaddr is not defined or network_wan_ipaddr is string or network_wan_ipaddr is number"
   network_wan_netmask: "network_wan_netmask is not defined or network_wan_netmask is string"
-  network_wan_gateway: "network_wan_gateway is not defined or network_wan_gateway is string or network_wan_gateway is number"
+  network_wan_gateway: >-
+    (network_wan_gateway | default('', true) | string | trim) == '' or
+    ((network_wan_gateway | string | trim) is match('^([0-9]{1,3}\.){3}[0-9]{1,3}$'))
   network_wan_dns: "network_wan_dns is not defined or ((network_wan_dns is sequence) and not (network_wan_dns is string) and not (network_wan_dns is mapping))"
   network_ipv6_enabled: "network_ipv6_enabled is not defined or network_ipv6_enabled is boolean"
   network_require_wan: "network_require_wan is not defined or network_require_wan is boolean"

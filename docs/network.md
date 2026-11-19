@@ -19,6 +19,20 @@ Each entry also carries the wireless policy: `wifi` (create SSIDs), `isolate`
 policy is not expressed here; it lives only in `firewall_custom_rules` (see
 [firewall.md](firewall.md)).
 
+## Reserved VLAN IDs
+
+- **VLAN 1** stays out of the plan: it is the default untagged VLAN on switches
+  and bridges.
+- **VLAN 999** is reserved for the switch-side parking PVID and is the default
+  `network_blackhole_vlan`. Never assign it to a business VLAN and never tag it
+  on an inter-switch link.
+- `network_blackhole_vlan` must be in 2-4094 and must not collide with an active
+  VLAN. Active VLAN IDs must be unique in 1-4094. `playbooks/validate_knobs.yml`
+  rejects any violation, including a business VLAN 999.
+
+The switch configuration is external to this repository; the validator reserves
+the number but cannot inspect the switch itself.
+
 ## WAN
 
 `network_wan_proto` is `pppoe | dhcp | static | none`:
@@ -44,11 +58,33 @@ uplink does not come up.
 
 ## Port topology
 
-The `preflight` slice resolves the WAN/LAN ports from `/etc/board.json` (or from
-`network_wan_device` / `network_lan_ports` when set) and rejects a Wi-Fi session,
-a single-arm router and legacy `swconfig`. In AP mode the uplink (trunk) is taken
-first and the first remaining port becomes the untagged `lan` access port; extra
-LAN ports are parked on `network_blackhole_vlan`. Packet steering is sized from
+`network_ports` declares the Ethernet port roles for a router and an AP alike:
+`wan` (the routed WAN device, router only, at most one), `trunk` (tagged for
+every active VLAN, exactly one when the list is declared — on an AP it is the
+cable to the main router), `access` (untagged for one active VLAN; `vlan` is
+required) and `parked` (explicitly unassigned). Empty `network_ports` keeps the
+auto-detection from `/etc/board.json`; a declared list must list each port once
+and parks every undeclared Ethernet port on `network_blackhole_vlan`. The
+`preflight` slice rejects a Wi-Fi session, a single-arm router, legacy
+`swconfig`, an unknown or duplicate port, and an access port on a disabled
+VLAN. In AP mode the bridge is the trunk plus the access ports, and the former
+WAN port is the trunk rather than a routed interface. The older
+`network_wan_device` / `network_lan_ports` / `network_ap_access_ports` knobs map
+onto the `wan` / `trunk` / `access` roles.
+
+```yaml
+# Router: a routed WAN and a trunk to the switch
+network_ports:
+  - { port: eth1, role: wan }
+  - { port: eth0, role: trunk }
+# AP: the cable to the main router plus untagged access ports
+network_ports:
+  - { port: eth1, role: trunk }
+  - { port: lan1, role: access, vlan: lan }
+  - { port: lan2, role: access, vlan: kid }
+```
+
+Packet steering is sized from
 `network_steering_ram_percent`; `network_dnsmasq_port` and
 `network_domain_suffix` feed the DHCP/DNS slice.
 

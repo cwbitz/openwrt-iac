@@ -100,6 +100,123 @@ def read_board():
         fail(f"cannot read /etc/board.json: {error}")
 
 
+def ap_topology(wan_device, lan_ports, access_ports=None):
+    """Resolve an AP bridge layout: one trunk, per-VLAN access ports, the rest parked."""
+    mappings = access_ports or []
+    all_ports = []
+    for port in [wan_device, *lan_ports]:
+        if port and port not in all_ports:
+            all_ports.append(port)
+    trunk_port = wan_device
+    if not trunk_port:
+        raise ValueError("could not determine the AP uplink port from /etc/board.json.")
+    if trunk_port not in all_ports:
+        raise ValueError(f"AP uplink port {trunk_port} is not an Ethernet port on this device.")
+    access_by_vlan = {}
+    access_list = []
+    for entry in mappings:
+        vlan = str(entry.get("vlan", "")).strip()
+        port = str(entry.get("port", "")).strip()
+        if not vlan or not port:
+            raise ValueError("every AP access entry needs a vlan and a port.")
+        if port not in all_ports:
+            raise ValueError(f"AP access port {port} is not an Ethernet port on this device.")
+        if port == trunk_port or port in access_list:
+            raise ValueError(f"AP access port {port} is already assigned.")
+        access_by_vlan.setdefault(vlan, []).append(port)
+        access_list.append(port)
+    parked = [port for port in all_ports if port != trunk_port and port not in access_list]
+    access_list = sorted_ports(access_list)
+    access_by_vlan = {vlan: sorted_ports(ports) for vlan, ports in access_by_vlan.items()}
+    return {
+        "lan_ports": [trunk_port] + access_list + parked,
+        "trunk_port": trunk_port,
+        "access_ports": access_by_vlan,
+        "blackhole_ports": parked,
+    }
+
+
+PORT_ROLES = ("wan", "trunk", "access", "parked")
+PORT_PATTERN = re.compile(r"^[A-Za-z0-9_.:-]+$")
+
+
+def parse_ports(raw):
+    """Parse the declared network_ports list passed through the environment."""
+    text = (raw or "").strip()
+    if not text:
+        return []
+    try:
+        entries = json.loads(text)
+    except ValueError as error:
+        fail(f"OWRT_PORTS is not valid JSON: {error}")
+    if not isinstance(entries, list):
+        fail("OWRT_PORTS must be a JSON list of {port, role, vlan} mappings.")
+    return entries
+
+
+def declared_topology(entries, mode, board_ports, board_wan, physical):
+    """Resolve the bridge layout declared through network_ports."""
+    wan = ""
+    trunk = ""
+    access = {}
+    parked = []
+    seen = {}
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise ValueError("every network_ports entry must be a mapping.")
+        port = str(entry.get("port", "")).strip()
+        role = str(entry.get("role", "")).strip()
+        vlan = str(entry.get("vlan", "")).strip()
+        if not port or not PORT_PATTERN.match(port):
+            raise ValueError(f"network_ports has an invalid port {port!r}.")
+        if port in seen:
+            raise ValueError(f"network_ports lists {port} more than once.")
+        seen[port] = role
+        if role not in PORT_ROLES:
+            raise ValueError(
+                f"network_ports role {role!r} on {port} must be one of {', '.join(PORT_ROLES)}."
+            )
+        if role == "wan":
+            if mode == "ap":
+                raise ValueError("an AP has no WAN port; declare its uplink as role: trunk.")
+            if wan:
+                raise ValueError("network_ports declares more than one wan port.")
+            wan = port
+        elif role == "trunk":
+            if trunk:
+                raise ValueError("network_ports declares more than one trunk port.")
+            if vlan:
+                raise ValueError(f"trunk port {port} must not carry a vlan.")
+            trunk = port
+        elif role == "access":
+            if not vlan:
+                raise ValueError(f"access port {port} needs a vlan.")
+            access.setdefault(vlan, []).append(port)
+        else:
+            if vlan:
+                raise ValueError(f"parked port {port} must not carry a vlan.")
+            parked.append(port)
+    if not trunk:
+        raise ValueError("network_ports needs exactly one role: trunk port.")
+    known = set(physical) | set(board_ports)
+    for port in seen:
+        if port not in known:
+            raise ValueError(f"network_ports port {port} is not an Ethernet port on this device.")
+    for port in board_ports:
+        if port in seen or port == wan:
+            continue
+        parked.append(port)
+    access_list = sorted_ports([port for ports in access.values() for port in ports])
+    parked = sorted_ports(list(dict.fromkeys(parked)))
+    return {
+        "wan_device": wan,
+        "lan_ports": [trunk] + access_list + parked,
+        "trunk_port": trunk,
+        "access_ports": {vlan: sorted_ports(ports) for vlan, ports in access.items()},
+        "blackhole_ports": parked,
+    }
+
+
 def main():
     ensure_ethernet_session(client_mac())
 
@@ -113,46 +230,49 @@ def main():
 
     board = read_board()
     network = board.get("network", {})
-    wan_device = os.environ.get("OWRT_WAN_DEVICE", "").strip()
-    explicit_lan = os.environ.get("OWRT_LAN_PORTS", "").strip()
-    lan_ports = []
-    trunk_port = ""
-    lan_access_port = ""
-    blackhole_ports = []
+    board_wan = str(network.get("wan", {}).get("device", ""))
+    board_lan = sorted_ports([str(port) for port in network.get("lan", {}).get("ports", [])])
+    if not board_lan:
+        device = str(network.get("lan", {}).get("device", ""))
+        board_lan = device.split() if device else []
+    board_ports = []
+    for port in [board_wan, *board_lan]:
+        if port and port not in board_ports:
+            board_ports.append(port)
 
-    if sw_mode == "dsa":
-        if not wan_device:
-            wan_device = str(network.get("wan", {}).get("device", ""))
-        if explicit_lan:
-            lan_ports = explicit_lan.split()
-        else:
-            lan_ports = sorted_ports([str(port) for port in network.get("lan", {}).get("ports", [])])
-        if lan_ports:
-            trunk_port = lan_ports[0]
-            lan_access_port = lan_ports[1] if len(lan_ports) > 1 else ""
-            blackhole_ports = lan_ports[2:]
-    else:
-        if not wan_device:
-            wan_device = str(network.get("wan", {}).get("device", ""))
-        if explicit_lan:
-            lan_ports = explicit_lan.split()
-        else:
-            device = str(network.get("lan", {}).get("device", ""))
-            lan_ports = device.split() if device else []
-        trunk_port = lan_ports[0] if lan_ports else ""
-
-    if not wan_device:
-        fail("could not determine the WAN device from /etc/board.json.")
-    if not trunk_port:
-        fail("could not determine the LAN trunk port from /etc/board.json.")
-
-    if mode == "ap":
-        filtered = [port for port in lan_ports if port != wan_device]
-        lan_ports = [wan_device] + filtered
-        trunk_port = lan_ports[0]
-        lan_access_port = lan_ports[1] if len(lan_ports) > 1 else ""
-        blackhole_ports = lan_ports[2:]
+    entries = parse_ports(os.environ.get("OWRT_PORTS", ""))
+    if entries:
+        try:
+            topology = declared_topology(entries, mode, board_ports, board_wan, ports)
+        except ValueError as error:
+            fail(str(error))
+        lan_ports = topology["lan_ports"]
+        trunk_port = topology["trunk_port"]
+        access_port_map = topology["access_ports"]
+        blackhole_ports = topology["blackhole_ports"]
+        wan_device = "" if mode == "ap" else (topology["wan_device"] or board_wan)
+    elif mode == "ap":
+        if not board_wan:
+            fail("could not determine the WAN device from /etc/board.json.")
+        try:
+            topology = ap_topology(board_wan, board_lan)
+        except ValueError as error:
+            fail(str(error))
+        lan_ports = topology["lan_ports"]
+        trunk_port = topology["trunk_port"]
+        access_port_map = topology["access_ports"]
+        blackhole_ports = topology["blackhole_ports"]
         wan_device = ""
+    else:
+        if not board_wan:
+            fail("could not determine the WAN device from /etc/board.json.")
+        if not board_lan:
+            fail("could not determine the LAN trunk port from /etc/board.json.")
+        wan_device = board_wan
+        lan_ports = board_lan
+        trunk_port = board_lan[0]
+        access_port_map = {}
+        blackhole_ports = board_lan[2:]
 
     print(json.dumps({
         "mode": mode,
@@ -160,7 +280,7 @@ def main():
         "wan_device": wan_device,
         "lan_ports": " ".join(lan_ports),
         "trunk_port": trunk_port,
-        "lan_access_port": lan_access_port,
+        "access_ports": access_port_map,
         "blackhole_ports": " ".join(blackhole_ports),
     }))
 

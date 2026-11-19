@@ -117,6 +117,67 @@
       loop_control:
         label: "{{ item.key }}"
 
+    - name: Collect the active VLAN names for the port checks
+      ansible.builtin.set_fact:
+        validate_active_vlans: >-
+          {{ (['lan'] if 'lan' in network_vlans else [])
+             + (network_vlans | dict2items | rejectattr('key', 'equalto', 'lan')
+                | selectattr('value.enabled', 'defined') | selectattr('value.enabled')
+                | map(attribute='key') | list) }}
+
+    - name: Validate the declared network ports
+      ansible.builtin.assert:
+        that:
+          - item.port | default('') is string and (item.port | default('') | length) > 0
+          - (item.port | default('') | string) is match('^[A-Za-z0-9_.:-]+$')
+          - item.role | default('') in ['wan', 'trunk', 'access', 'parked']
+          - (item.role != 'access') or (item.vlan | default('') | string | length) > 0
+          - (item.vlan | default('') | string | length) == 0 or item.role == 'access'
+          - (item.role != 'access') or (item.vlan in validate_active_vlans)
+        fail_msg: "{{ inventory_hostname }}: invalid network_ports entry {{ item.port | default('?') }}"
+        quiet: true
+      loop: "{{ network_ports | default([]) }}"
+      loop_control:
+        label: "{{ item.port | default('?') }}"
+
+    - name: Count the declared network port roles
+      ansible.builtin.set_fact:
+        validate_declared_ports: >-
+          {{ network_ports | default([]) | selectattr('role', 'defined') | list }}
+      changed_when: false
+
+    - name: Validate the declared network port plan
+      ansible.builtin.assert:
+        that:
+          - validate_declared_ports | map(attribute='port') | list | unique | length == validate_declared_ports | length
+          - validate_declared_ports | selectattr('role', 'equalto', 'wan') | list | length <= 1
+          - validate_declared_ports | length == 0
+            or (validate_declared_ports | selectattr('role', 'equalto', 'trunk') | list | length) == 1
+          - (network_mode | default('router')) != 'ap'
+            or (validate_declared_ports | selectattr('role', 'equalto', 'wan') | list | length) == 0
+        fail_msg: >-
+          {{ inventory_hostname }}: network_ports must list each port once,
+          declare exactly one trunk, at most one wan (router only), and no wan
+          on an AP.
+        quiet: true
+
+    - name: Validate the VLAN ID plan and the reserved parking VLAN
+      ansible.builtin.assert:
+        that:
+          - (network_vlans | dict2items | map(attribute='value') | map(attribute='id') | map('int') | unique | list | length) == (network_vlans | length)
+          - (network_vlans | dict2items | map(attribute='value') | map(attribute='id') | map('int') | min) >= 1
+          - (network_vlans | dict2items | map(attribute='value') | map(attribute='id') | map('int') | max) <= 4094
+          - (network_blackhole_vlan | default(999) | int) >= 2
+          - (network_blackhole_vlan | default(999) | int) <= 4094
+          - (network_blackhole_vlan | default(999) | int) not in (network_vlans | dict2items | map(attribute='value') | map(attribute='id') | map('int') | list)
+          - 999 not in (network_vlans | dict2items | map(attribute='value') | map(attribute='id') | map('int') | list)
+        fail_msg: >-
+          {{ inventory_hostname }}: invalid VLAN plan — IDs must be unique in
+          1-4094, network_blackhole_vlan must be 2-4094 and must not collide
+          with an active VLAN, and VLAN 999 is reserved for the switch parking
+          PVID.
+        quiet: true
+
     - name: Collect the enabled VLAN names for the custom rule checks
       ansible.builtin.set_fact:
         validate_enabled_vlan_names: >-

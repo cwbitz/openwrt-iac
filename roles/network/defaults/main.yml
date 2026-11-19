@@ -11,13 +11,12 @@ network_vlans:
   iot: { id: 60, ipv4: 192.168.60.1, enabled: false, ipv6: true, roaming: true }
 
 network_netmask: 255.255.255.0
-network_blackhole_vlan: 666
+network_blackhole_vlan: 999
 network_wan6_prefix_length: 62
 network_steering_ram_percent: 1
 network_dnsmasq_port: 54
 network_domain_suffix: internal
-network_wan_device: ""
-network_lan_ports: ""
+network_ports: []
 network_wan_proto: pppoe
 network_wan_ipaddr: ""
 network_wan_netmask: 255.255.255.0

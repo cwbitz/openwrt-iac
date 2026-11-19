@@ -177,19 +177,27 @@ network_vlans:
     isolate: false
     2g_only: false
 network_netmask: 255.255.255.0
-network_blackhole_vlan: 666
+# Reserved parking VLAN; never assign it to a business VLAN or tag it on an
+# inter-switch link. 999 is the switch-side PVID convention.
+network_blackhole_vlan: 999
 network_wan6_prefix_length: 62
 network_steering_ram_percent: 1
 # dnsmasq port while AdGuard Home owns 53; it binds 53 automatically when AdGuard Home is off.
 network_dnsmasq_port: 54
 network_domain_suffix: internal
-# Empty = auto-detect from /etc/board.json (pin them for boards whose board.json
-# differs from the cabling). For an AP, `network_lan_ports` is uplink first.
-network_wan_device: ""
-network_lan_ports: ""
+# Port roles: wan (router uplink), trunk (tagged for every active VLAN), access
+# (+ vlan, untagged) and parked. Empty = auto-detect from /etc/board.json; a
+# declared list needs exactly one trunk, and undeclared ports are parked.
+# Router: - { port: eth1, role: wan }
+#         - { port: eth0, role: trunk }
+# AP:     - { port: eth1, role: trunk }
+#         - { port: lan1, role: access, vlan: lan }
+network_ports: []
 # WAN uplink: pppoe (main router) | dhcp | static | none (AP / leaf).
 network_wan_proto: pppoe
-# Static-WAN parameters (network_wan_proto: static only).
+# Static-WAN parameters (network_wan_proto: static) and, in AP mode, the uplink
+# default route and resolvers for the lan management VLAN (empty = no route, so
+# the AP cannot reach the package mirror, NTP or Attended Sysupgrade).
 network_wan_ipaddr: ""
 network_wan_netmask: 255.255.255.0
 network_wan_gateway: ""

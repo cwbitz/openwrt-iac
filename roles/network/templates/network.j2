@@ -21,9 +21,9 @@ config bridge-vlan '{{ name }}{{ vlan.id }}'
 	option device 'br-lan'
 	option vlan '{{ vlan.id }}'
 	list ports '{{ openwrt_preflight.trunk_port }}:t'
-{% if openwrt_preflight.lan_access_port | length > 0 %}
-	list ports '{{ openwrt_preflight.lan_access_port }}:u*'
-{% endif %}
+{% for port in openwrt_preflight.access_ports[name] | default([]) %}
+	list ports '{{ port }}:u*'
+{% endfor %}
 	option local '1'
 
 config interface '{{ name }}'
