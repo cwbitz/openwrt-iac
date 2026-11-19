@@ -44,6 +44,16 @@ the number but cannot inspect the switch itself.
 - `dhcp` — the typical bypass-router WAN.
 - `none` — no routed WAN (forced in AP mode).
 
+## AP uplink gateway
+
+A pure AP is an L2 device: `network_mode: ap` forces `network_wan_proto: none`,
+so no WAN interface exists to install a default route or a resolver. In AP mode
+`network_wan_gateway` is written as `gateway` on the `lan` management VLAN, and
+`network_wan_dns` provides the resolvers (empty = the gateway, since the main
+router is the only DNS server on an AP). Without a gateway the AP still serves
+its bridges, but `apk update`, NTP and Attended Sysupgrade cannot reach the
+internet.
+
 ## IPv6
 
 `network_ipv6_enabled` (default `true`) is a single global switch: it gates the

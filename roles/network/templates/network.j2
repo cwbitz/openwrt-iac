@@ -38,6 +38,12 @@ config interface '{{ name }}'
 {% else %}
 	option ip6assign '0'
 {% endif %}
+{% if openwrt_preflight.mode == 'ap' and name == 'lan' and network_wan_gateway | default('') | length > 0 %}
+	option gateway '{{ network_wan_gateway }}'
+{% for dns in (network_wan_dns | default([], true) or [network_wan_gateway]) %}
+	list dns '{{ dns }}'
+{% endfor %}
+{% endif %}
 
 {% endfor %}
 {% if openwrt_preflight.blackhole_ports | length > 0 %}
