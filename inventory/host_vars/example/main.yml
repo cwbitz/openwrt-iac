@@ -2,7 +2,7 @@
 # ==============================================================================
 # Per-host configuration template (inventory/host_vars/example/main.yml)
 # ==============================================================================
-# `make host-init HOST=<host>` copies this to inventory/host_vars/<host>/ (the
+# `make prep HOST=<host>` copies this to inventory/host_vars/<host>/ (the
 # name MUST match the inventory host). Every per-device knob is listed with its
 # default.
 #
