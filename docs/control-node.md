@@ -45,10 +45,10 @@ password; no `-i` key path is passed, so Ansible relies on `SSH_AUTH_SOCK`.
   localhost `shell` tasks.
 - Keys whose mode OpenSSH rejects are loaded via stdin (`ssh-add - < key`) by
   `playbooks/ssh_agent_load.yml`, only as an explicit escape hatch:
-  `AGENT_ALLOW_INSECURE=1` must be set and the key must be passphrase-protected,
-  otherwise the load fails with a `chmod 600` instruction. Keychain itself
-  cannot bypass that check. Loaded identities expire after `agent_key_lifetime`
-  (default `8h`).
+  `AGENT_ALLOW_INSECURE=1` must be set, otherwise the load fails with a
+  `chmod 600` instruction; with it the key is loaded and the warning names an
+  unencrypted key. Keychain itself cannot bypass that check. Loaded identities
+  expire after `agent_key_lifetime` (default `8h`).
 - `keychain.pin` is bumped only by Renovate (version + digest together);
   `make verify-keychain-pin` (also run in CI) confirms the digest.
 
