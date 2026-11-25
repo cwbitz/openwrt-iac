@@ -1,5 +1,6 @@
 ---
 suricata_config_source: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/suricata/suricata.yaml"
+suricata_threshold_source: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/suricata/threshold.config"
 suricata_config_stamp: /etc/suricata/.suricata.yaml.pkg
 suricata_seed_marker: /etc/openwrt-iac/suricata-seeded
 suricata_rule_dir: /etc/suricata/rules

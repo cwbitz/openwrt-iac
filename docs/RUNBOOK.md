@@ -93,9 +93,10 @@ not a reason to skip.
       plus `/etc/config/honk` brings an upgraded/reset device back to the same
       service state.
 - [ ] With `suricata.enabled`: the per-host `.config/suricata/suricata.yaml` is
-      seeded once, `/etc/suricata/rules` holds the selected tier after a reboot,
-      `suricata -T` is clean, the service captures on the declared interface, and
-      a second run with `suricata.update_rules: false` reports `changed=0`.
+      converged, `/etc/suricata/rules` holds the selected tier after a reboot,
+      `suricata -T` is clean, the service captures on the declared interface,
+      `eve.json` carries `alert` and `dns`/`tls`/`http` records, and a second
+      run with `suricata.update_rules: false` reports `changed=0`.
 - [ ] With SSH hardening enabled: password login is refused, keyed login works,
       and a broken key setup keeps the previous config.
 - [ ] The vault is `0600` and encrypted; `make view`/`edit` work and a

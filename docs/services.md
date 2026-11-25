@@ -601,12 +601,12 @@ with AF_PACKET). gromfeeds is a build-time feed, not an apk repository:
 install it, and the slice never tries. Build the image with the package
 selected — see [firmware.md](firmware.md), which recommends
 [cwbitz/openwrt-source-builder-iac](https://github.com/cwbitz/openwrt-source-builder-iac)
-for the build. The slice then seeds
+for the build. The slice then converges
 `inventory/host_vars/<host>/.config/suricata/suricata.yaml` into
-`/etc/suricata/suricata.yaml` once (operator-owned afterwards), writes the
-`/etc/config/suricata` UCI section, refreshes the selected Emerging Threats
-Open tier into `/etc/suricata/rules`, validates with `suricata -T`, and enables
-the `suricata` service.
+`/etc/suricata/suricata.yaml` (the project owns the file, so a device-side edit
+is overwritten on the next run), writes the `/etc/config/suricata` UCI section,
+refreshes the selected Emerging Threats Open tier into `/etc/suricata/rules`,
+validates with `suricata -T`, and enables the `suricata` service.
 
 `suricata.interface` is a UCI interface name (`lan`, `guest`, ...) resolved to
 its kernel device through `uci get network.<name>.device`, or a kernel device
@@ -627,13 +627,25 @@ slice disables its daily cron (`rules_autoupdate 0`) and owns the rule set
 instead. A shrinking tier prunes only the managed `emerging-*.rules` files, so
 private rules left in that directory survive.
 
-The seeded configuration keeps the package's `threshold.config` and
-`classification.config`, and `suricata.yaml` continues the package's syslog
-alert output; edit `/etc/suricata/threshold.config` on the device for
-suppressions. `/var/log` is tmpfs, so local logs do not survive a reboot — use
-`monitoring_syslog_target` to forward them, or repoint the EVE output at
-persistent storage. `suricata.enabled` and `snort3.enabled` are mutually
-exclusive; the knob validation gate rejects a host that enables both.
+The seeded configuration keeps the package's `classification.config` and owns
+`threshold.config` (from the host's `.config/suricata/threshold.config`, which
+rate-limits the built-in stream events). EVE JSON goes to
+`/var/log/suricata/eve.json` rather than syslog, so `logread` carries the engine
+log only and per-alert JSON does not rotate the syslog ring buffer out within
+minutes. The seeded `types` block emits `alert` plus field-minimal `dns`, `tls`
+and `http` records; unidirectional `flow` records stay commented out because
+their volume grows with every connection rather than every alert. `anomaly` and
+the EVE `stats` type stay off, and the separate `stats` output is enabled and
+rewritten in place every five minutes, so `stats.log` holds one ~10 KB snapshot.
+
+The AF_PACKET source skips kernel checksum validation, which a proxied TUN
+egress would otherwise report as a decode error on every QUIC flow, and
+`threshold.config` suppresses the truncated-packet events that offloaded bridge
+traffic produces on every GSO burst. Expect the `dns`/`tls`/`http` records to
+raise the log volume well above the alert-only baseline; on a device with a
+small RAM-backed `/var/log`, leave `flow` off. `suricata.enabled` and
+`snort3.enabled` are mutually exclusive; the knob validation gate rejects a host
+that enables both.
 
 ## openNDS (`opennds.enabled`)
 

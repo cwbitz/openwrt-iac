@@ -59,6 +59,23 @@
       the host's .config tree, or the slice cannot seed a configuration.
     quiet: true
 
+- name: Check the per-host Suricata noise control
+  delegate_to: localhost
+  become: false
+  ansible.builtin.stat:
+    path: "{{ suricata_threshold_source }}"
+  register: suricata_threshold_source_stat
+
+- name: Require the per-host Suricata noise control
+  ansible.builtin.assert:
+    that:
+      - suricata_threshold_source_stat.stat.exists
+    fail_msg: >-
+      {{ suricata_threshold_source }} is missing. Copy it from
+      inventory/host_vars/example/.config/suricata/threshold.config and keep it
+      in the host's .config tree, or the slice cannot seed the event filters.
+    quiet: true
+
 - name: Resolve the kernel device behind the capture interface
   ansible.builtin.command:
     argv: [uci, -q, get, "network.{{ suricata_interface }}.device"]
@@ -151,6 +168,21 @@
     owner: root
     group: root
     mode: "0600"
+
+- name: Seed the per-host Suricata noise control
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: seed_config
+  vars:
+    seed_config_tag: suricata
+    seed_config_mode: converge
+    seed_config_format: file
+    seed_config_source: "{{ suricata_threshold_source }}"
+    seed_config_dest: /etc/suricata/threshold.config
+    seed_config_owner: root
+    seed_config_group: root
+    seed_config_file_mode: "0644"
+    seed_config_notify: Restart suricata
 
 - name: Refresh the Suricata rules
   ansible.builtin.include_tasks: rules.yml

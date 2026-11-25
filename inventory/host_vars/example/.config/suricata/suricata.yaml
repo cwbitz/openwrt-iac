@@ -48,13 +48,18 @@ default-log-dir: /var/log/suricata
 
 stats:
   enabled: true
-  interval: 60
+  # Engine counters feed the monitoring collector, not history: Prometheus keeps
+  # the time series, so a snapshot every five minutes is enough.
+  interval: 300
 
 outputs:
-  # EVE JSON — main structured output, consumed by log shippers / Grafana
+  # EVE JSON — main structured output, consumed by log shippers / Grafana.
+  # Written to the RAM-backed /var/log so logread keeps the engine log only.
   - eve-log:
       enabled: true
-      filetype: syslog
+      filetype: regular
+      filename: eve.json
+      append: true
       pcap-file: false
       community-id: true
       community-id-seed: 0
@@ -64,6 +69,8 @@ outputs:
         deployment: reverse
         header: X-Forwarded-For
       types:
+        # anomaly and stats stay off: bridge-capture artefacts carry no signal,
+        # and the stats output below already carries the per-interval counters.
         - alert:
             payload: false
             payload-buffer-size: 4kb
@@ -73,16 +80,28 @@ outputs:
             http-body: false
             http-body-printable: false
             tagged-packets: true
-        - anomaly:
-            enabled: true
-            types:
-              decode: true
-              stream: true
-              applayer: true
-        - stats:
-            totals: true
-            threads: false
-            deltas: false
+        # Protocol records add the dns/tls/http dimension the dashboards group
+        # by. Every block stays field-minimal: each record is a tmpfs line.
+        - dns:
+            version: 2
+            query: true
+            answer: true
+            rcode: true
+            authorities: false
+            additional: false
+            grouping: false
+            request: false
+            response: false
+        - tls:
+            extended: false
+            session-resumption: false
+        - http:
+            extended: false
+            dump-all-headers: none
+        # Uni-directional flow records are the highest-volume type and grow with
+        # every connection, not with every alert; enable only when the EVE
+        # stream is shipped off-device and the device has RAM to spare.
+        # - flow:
 
   # Human-readable alert log (useful for quick tailing)
   - fast:
@@ -90,19 +109,16 @@ outputs:
       filename: fast.log
       append: true
 
-  # Stats log
+  # Stats log — rewritten in place, so it stays one snapshot (~10 KB) instead of
+  # growing for the whole uptime inside the RAM-backed /var/log. This is the
+  # input of the IDS metrics collector (`suricata.metrics`).
   - stats:
-      enabled: false
+      enabled: true
       filename: stats.log
+      append: false
       totals: true
       threads: false
       null-values: false
-
-  # Syslog — send alerts to OpenWrt's syslog (logread)
-  - syslog:
-      enabled: true
-      facility: local5
-      level: Info
 
   # Packet logging — disabled by default (flash storage)
   - pcap-log:
@@ -151,7 +167,9 @@ af-packet:
     use-emergency-flush: false
     buffer-size: 0
     disable-promisc: false
-    checksum-checks: kernel
+    # Proxied egress reaches the bridge with partial checksums; kernel-side
+    # validation reports those as decode errors on every QUIC flow.
+    checksum-checks: no
     bpf-filter: ""
     copy-mode: none
     copy-iface: none
