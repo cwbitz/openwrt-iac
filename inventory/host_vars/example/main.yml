@@ -341,3 +341,11 @@ suricata:
   update_rules: true
   # Must match the installed Suricata major.minor (the 8.0 package uses 8.0).
   rule_base_url: https://rules.emergingthreats.net/open/suricata-8.0
+  # Packet capture ring on persistent storage for post-hoc forensics. Enable
+  # the matching pcap-log block in .config/suricata/suricata.yaml as well; the
+  # slice creates the directory and warns when the two disagree.
+  pcap:
+    enabled: false
+    dir: ""
+    limit_mb: 64
+    max_files: 4

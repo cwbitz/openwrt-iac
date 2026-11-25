@@ -647,6 +647,20 @@ small RAM-backed `/var/log`, leave `flow` off. `suricata.enabled` and
 `snort3.enabled` are mutually exclusive; the knob validation gate rejects a host
 that enables both.
 
+### Rule set version and PCAP (`suricata.pcap`)
+
+`suricata.update_rules: true` writes `/etc/openwrt-iac/suricata-rules.version`
+(`tier`, `files`, `base`) after a refresh; the collector exposes it as
+`ids_rules_info`/`ids_rules_files`, so "which ET Open snapshot is on the device"
+is answerable without SSH.
+
+`suricata.pcap` is a forensic ring on persistent storage: the slice creates
+`pcap.dir` and warns when `.config/suricata/suricata.yaml` still has `pcap-log`
+disabled. Keep `pcap.limit_mb`/`pcap.max_files` in step with the `limit` and
+`max-files` in that block. EVE carries `community_id`, so an alert can be
+pivoted to the packet that produced it (`communityId=<id>` in an Arkime-style
+index, or the pcap ring by time window).
+
 ## openNDS (`opennds.enabled`)
 
 A guest captive portal on `opennds.interface` (must be an enabled VLAN): the

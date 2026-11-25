@@ -107,3 +107,14 @@
   ansible.builtin.file:
     path: "{{ suricata_staging_dir }}"
     state: absent
+
+- name: Record the installed rule set version
+  ansible.builtin.copy:
+    content: |
+      tier={{ suricata_rules_tier }}
+      files={{ suricata_selected_rules | length }}
+      base={{ suricata_rule_base_url_clean }}
+    dest: "{{ suricata_rules_version_file }}"
+    owner: root
+    group: root
+    mode: "0644"

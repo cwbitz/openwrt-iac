@@ -82,6 +82,11 @@
           - (suricata | default({})).update_rules | default(true) is boolean
           - (suricata | default({})).rule_base_url | default('') | string | trim == ''
             or ((suricata | default({})).rule_base_url | string) is match('^https?://[^\s]+$')
+          - ((suricata | default({})).pcap | default({})).enabled | default(false) is boolean
+          - ((suricata | default({})).pcap | default({})).dir | default('', true) | string | trim == ''
+            or (((suricata | default({})).pcap | default({})).dir | string) is match('^/[^\s]*$')
+          - ((suricata | default({})).pcap | default({})).limit_mb | default(64) | int >= 1
+          - ((suricata | default({})).pcap | default({})).max_files | default(4) | int >= 1
         fail_msg: "{{ inventory_hostname }}: invalid suricata mapping"
         quiet: true
 

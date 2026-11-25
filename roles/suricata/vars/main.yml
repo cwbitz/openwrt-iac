@@ -6,6 +6,13 @@ suricata_seed_marker: /etc/openwrt-iac/suricata-seeded
 suricata_rule_dir: /etc/suricata/rules
 suricata_staging_dir: /tmp/suricata-rules
 suricata_rule_base_url_clean: "{{ suricata_rule_base_url | regex_replace('/+$', '') }}"
+suricata_rules_version_file: /etc/openwrt-iac/suricata-rules.version
+
+suricata_pcap: "{{ suricata_cfg.pcap | default({}, true) }}"
+suricata_pcap_enabled: "{{ suricata_pcap.enabled | default(false) | bool }}"
+suricata_pcap_dir: "{{ suricata_pcap.dir | default('', true) }}"
+suricata_pcap_limit_mb: "{{ suricata_pcap.limit_mb | default(64) | int }}"
+suricata_pcap_max_files: "{{ suricata_pcap.max_files | default(4) | int }}"
 
 suricata_tier1_rules:
   - emerging-exploit

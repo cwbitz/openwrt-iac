@@ -11,6 +11,7 @@ import subprocess
 
 SURICATA_STATS = "/var/log/suricata/stats.log"
 SNORT_STATS = "/var/log/snort/snort.stats"
+SURICATA_RULES = "/etc/openwrt-iac/suricata-rules.version"
 
 SURICATA_MAP = {
     "ids_packets_total": ("decoder.pkts", "capture.kernel_packets"),
@@ -85,6 +86,31 @@ def snort_stats():
     return {}
 
 
+def suricata_rules():
+    """Return {tier, files, base} from the installed rule set marker."""
+    try:
+        with open(SURICATA_RULES, encoding="utf-8", errors="replace") as handle:
+            text = handle.read()
+    except OSError:
+        return {}
+    parsed = {}
+    for line in text.splitlines():
+        key, _, value = line.partition("=")
+        if key in ("tier", "files", "base"):
+            parsed[key] = value.strip()
+    return parsed
+
+
+def publish_rules():
+    rules = suricata_rules()
+    if not rules:
+        return
+    labels = {"engine": "suricata", "tier": rules.get("tier", ""), "base": rules.get("base", "")}
+    emit("ids_rules_info", labels, 1)
+    if rules.get("files", "").isdigit():
+        emit("ids_rules_files", labels, rules["files"])
+
+
 def publish(engine, stats, mapping):
     emit("ids_up", {"engine": engine}, 1)
     for metric, keys in mapping.items():
@@ -97,6 +123,7 @@ def publish(engine, stats, mapping):
 def main():
     if running("Suricata-Main"):
         publish("suricata", suricata_stats(), SURICATA_MAP)
+        publish_rules()
     if running("snort"):
         publish("snort3", snort_stats(), SNORT_MAP)
 

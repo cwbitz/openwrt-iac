@@ -57,6 +57,11 @@ suricata_defaults:
   rules_tier: 1
   update_rules: true
   rule_base_url: https://rules.emergingthreats.net/open/suricata-8.0
+  pcap:
+    enabled: false
+    dir: ""
+    limit_mb: 64
+    max_files: 4
 
 suricata_cfg: "{{ suricata_defaults | combine(suricata | default({}, true), recursive=True) }}"
 suricata_enabled: "{{ suricata_cfg.enabled }}"

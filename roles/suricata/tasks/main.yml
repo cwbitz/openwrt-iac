@@ -257,3 +257,39 @@
       disappeared, an unreadable rule set, or a configuration that passes
       `suricata -T` but fails the capture mode.
     quiet: true
+
+- name: Validate the PCAP capture settings
+  ansible.builtin.assert:
+    that:
+      - suricata_pcap_dir | string | trim | length > 0
+      - suricata_pcap_limit_mb | int >= 1
+      - suricata_pcap_max_files | int >= 1
+    fail_msg: >-
+      suricata.pcap is enabled but dir is empty or the limits are invalid.
+    quiet: true
+  when: suricata_pcap_enabled | bool
+
+- name: Ensure the PCAP capture directory exists
+  ansible.builtin.file:
+    path: "{{ suricata_pcap_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+  when: suricata_pcap_enabled | bool
+
+- name: Read the installed configuration for the PCAP check
+  ansible.builtin.slurp:
+    src: /etc/suricata/suricata.yaml
+  register: suricata_installed_yaml
+  when: suricata_pcap_enabled | bool
+
+- name: Warn when PCAP is enabled but the seeded configuration does not capture
+  ansible.builtin.debug:
+    msg: >-
+      suricata.pcap.enabled is true, but /etc/suricata/suricata.yaml does not
+      enable pcap-log. Add the pcap-log block to the host's
+      .config/suricata/suricata.yaml and re-run.
+  when:
+    - suricata_pcap_enabled | bool
+    - (suricata_installed_yaml.content | b64decode) is not search('(?s)pcap-log:\s*\n\s*enabled:\s*true')

@@ -120,11 +120,14 @@ outputs:
       threads: false
       null-values: false
 
-  # Packet logging — disabled by default (flash storage)
+  # Packet capture ring for forensics. Keep filename under the persistent
+  # directory named by suricata.pcap.dir, and keep limit/max-files in step with
+  # pcap.limit_mb/pcap.max_files; the slice creates the directory and warns when
+  # this block is still disabled.
   - pcap-log:
       enabled: false
-      filename: log.pcap
-      limit: 32mb
+      filename: /srv/example/suricata.pcap
+      limit: 64mb
       max-files: 4
       compression: none
       mode: normal

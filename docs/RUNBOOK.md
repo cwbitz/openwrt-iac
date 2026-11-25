@@ -97,6 +97,9 @@ not a reason to skip.
       `suricata -T` is clean, the service captures on the declared interface,
       `eve.json` carries `alert` and `dns`/`tls`/`http` records, and a second
       run with `suricata.update_rules: false` reports `changed=0`.
+- [ ] With `suricata.pcap.enabled`: `pcap.dir` exists, the pcap ring fills and
+      rotates at `pcap.max_files`, and the slice warns when `pcap-log` is still
+      disabled in the seeded configuration.
 - [ ] With SSH hardening enabled: password login is refused, keyed login works,
       and a broken key setup keeps the previous config.
 - [ ] The vault is `0600` and encrypted; `make view`/`edit` work and a
