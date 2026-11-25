@@ -78,19 +78,22 @@ endef
         dry-run deploy python-install python-remove print
 
 .PHONY: ensure-sshpass ensure-keychain keychain-fetch verify-keychain-pin \
-        ensure-ansible-collections agent-needed agent-fallback agent-ensure \
+        ensure-ansible-collections install-sshpass-local check-deps \
+        agent-needed agent-fallback agent-ensure \
         agent-check ssh-agent-load agent-setup lint
+
+HELP_TARGETS := install prep edit view \
+                deploy dry-run print \
+                help
 
 help: ## Show this help
 	@printf '\nUsage: make <target> [VAR=value ...]\n\n'
-	@awk 'BEGIN {FS = ":.*?## "} \
-		/^[a-zA-Z0-9_-]+:.*?## / { if ($$1 == "help") { hd = $$2; next } \
-			printf "  \033[36m%-25s\033[0m %s\n", $$1, $$2 } \
-		END { printf "  \033[36m%-25s\033[0m %s\n", "help", hd }' \
+	@awk -v order="$(HELP_TARGETS)" 'BEGIN { FS = ":.*?## "; n=split(order, a, " "); for (i=1;i<=n;i++) rank[a[i]]=i } \
+		/^[a-zA-Z0-9_-]+:.*?## / { if ($$1 in rank) desc[$$1]=$$2 } \
+		END { for (i=1;i<=n;i++) { t=a[i]; if (t in desc) printf "  \033[36m%-25s\033[0m %s\n", t, desc[t] } }' \
 		$(MAKEFILE_LIST)
 	@printf '\n'
-
-install: ## Install the pinned toolchain, collections, and control-node dependencies
+install: ## Install the pinned toolchain, Ansible collections and control-node dependencies
 	@if command -v mise >/dev/null 2>&1; then \
 		echo "installing pinned toolchain with mise..."; \
 		mise install; \
@@ -239,7 +242,7 @@ vault-init:
 			|| { printf '%s\n' "$(VAULT_PASSWORD_HINT)" >&2; exit 1; }; \
 	fi
 
-edit: vault-init ## Edit a per-host vault (plaintext auto-encrypted first; refuses a save when the vault changed during the edit; HOST=)
+edit: vault-init ## Edit a device's vault, plaintext encrypted first; HOST=<host>
 	@$(HOST_SINGLE_GUARD); host="$(EFFECTIVE_HOST)"; \
 	test -n "$$host" || { echo "ERROR: cannot determine HOST (inventory has no single host); pass HOST=<hostname>." >&2; exit 1; }; \
 	f="inventory/host_vars/$$host/vault.yml"; \
@@ -250,7 +253,7 @@ edit: vault-init ## Edit a per-host vault (plaintext auto-encrypted first; refus
 	fi; \
 	python3 $(CURDIR)/scripts/edit_vault.py "$$f"
 
-view: vault-init ## View a per-host vault (read-only; HOST=)
+view: vault-init ## Print a device vault; HOST=<host>
 	@$(HOST_SINGLE_GUARD); host="$(EFFECTIVE_HOST)"; \
 	test -n "$$host" || { echo "ERROR: cannot determine HOST (inventory has no single host); pass HOST=<hostname>." >&2; exit 1; }; \
 	f="inventory/host_vars/$$host/vault.yml"; \
@@ -420,7 +423,7 @@ python-remove: vault-init hostkeys agent-fallback
 	@echo "WARNING: removing the Python runtime makes the target-side Ansible modules unusable until 'make deploy' reinstalls it." >&2
 	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/python_remove.yml $(DEPLOY_ARG)
 
-print: vault-init ## Print resolved host vars (incl. decrypted vault)
+print: vault-init ## Print a device's resolved variables, including decrypted vault values; HOST=<host>
 	@test -f $(INV) || { echo "ERROR: $(INV) missing — copy inventory/hosts.yml.example to inventory/hosts.yml first."; exit 1; }
 	@host="$(EFFECTIVE_HOST)"; \
 	test -n "$$host" || { echo "ERROR: HOST is required (inventory has no single host), e.g. HOST=openwrt-main"; exit 1; }; \
