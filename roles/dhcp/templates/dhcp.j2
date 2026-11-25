@@ -42,6 +42,9 @@ config dnsmasq 'dnsmasq_{{ iface }}'
 {% if iface == opennds_interface and opennds_enabled | bool %}
 	list address '/{{ opennds_gateway_fqdn }}/{{ vlan.ipv4 }}'
 {% endif %}
+{% for record in dhcp_zone_addresses | default([]) %}
+	list address '/{{ record.domain }}/{{ record.address }}'
+{% endfor %}
 {% if iface == 'lan' %}
 	option localservice '1'
 	option add_local_fqdn '1'

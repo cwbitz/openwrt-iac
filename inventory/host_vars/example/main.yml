@@ -190,6 +190,9 @@ network_steering_ram_percent: 1
 # dnsmasq port while AdGuard Home owns 53; it binds 53 automatically when AdGuard Home is off.
 network_dnsmasq_port: 54
 network_domain_suffix: internal
+# Internal service zones answered by dnsmasq (apex and every subdomain) and
+# forwarded by AdGuard Home, e.g. [{ domain: example.com, address: 192.0.2.10 }].
+dhcp_zone_addresses: []
 # Port roles: wan (router uplink), trunk (tagged for every active VLAN), access
 # (+ vlan, untagged) and parked. Empty = auto-detect from /etc/board.json; a
 # declared list needs exactly one trunk, and undeclared ports are parked.

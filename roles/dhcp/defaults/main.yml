@@ -1,2 +1,3 @@
 ---
 dhcp_enabled: true
+dhcp_zone_addresses: []

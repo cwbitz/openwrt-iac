@@ -536,6 +536,15 @@ claiming them in AdGuard Home. A query for a special-use name that reaches honk
 therefore stays with dnsmasq instead of going to a public resolver; AdGuard Home
 answers only the private zones it explicitly forwards.
 
+An internal service zone the operator owns (a public domain used split-horizon,
+for example) belongs to dnsmasq as well: declare it in `dhcp_zone_addresses`,
+which renders `address=/<domain>/<address>` into every dnsmasq instance, and add
+`[/<domain>/]127.0.0.1:54` to AdGuard Home's upstreams plus one `suffix:` to the
+honk `local` routing rule. Write the zone once, in the authoritative server; a
+`$dnsrewrite` user rule is for a single ad-hoc pin, not a zone — it carries one
+record type, duplicates addresses dnsmasq already owns, and is easy to get
+subtly wrong (`||*.example.com^` does not match `example.com`).
+
 Upgrades arrive through the feed (`apk upgrade honk`); the LuCI page is
 `Services → honk`.
 

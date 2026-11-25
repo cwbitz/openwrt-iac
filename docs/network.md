@@ -96,7 +96,11 @@ network_ports:
 
 Packet steering is sized from
 `network_steering_ram_percent`; `network_dnsmasq_port` and
-`network_domain_suffix` feed the DHCP/DNS slice.
+`network_domain_suffix` feed the DHCP/DNS slice. Internal service zones are
+operator knobs, not resolver rewrites: `dhcp_zone_addresses` renders one
+`list address '<domain>/<address>'` per entry into every dnsmasq instance, which
+covers the apex and every subdomain, and AdGuard Home forwards each zone to
+`127.0.0.1:54` instead of synthesizing answers.
 
 ## Management address change
 

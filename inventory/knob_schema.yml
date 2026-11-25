@@ -9,6 +9,9 @@ operator_knob_schema:
   packages_enabled: "packages_enabled is not defined or packages_enabled is boolean"
   wireless_enabled: "wireless_enabled is not defined or wireless_enabled is boolean"
   dhcp_enabled: "dhcp_enabled is not defined or dhcp_enabled is boolean"
+  dhcp_zone_addresses: >-
+    dhcp_zone_addresses is not defined or ((dhcp_zone_addresses is sequence) and
+    not (dhcp_zone_addresses is string) and not (dhcp_zone_addresses is mapping))
   apk_mirror: >-
     (apk_mirror | default('', true) | string | trim) == ''
     or (apk_mirror | string) is match('^https?://[^\s]+$')
