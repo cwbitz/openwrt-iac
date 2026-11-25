@@ -34,3 +34,32 @@
       notify:
         - Restart odhcpd
         - Restart dnsmasq
+
+    - name: Apply the DHCP and DNS handlers before checking the resolver port
+      ansible.builtin.meta: flush_handlers
+
+    - name: Wait for a resolver on UDP 53
+      ansible.builtin.command:
+        argv: [netstat, -lnu]
+      register: openwrt_dhcp_udp_listeners
+      until: openwrt_dhcp_udp_listeners.stdout is search(':53\s')
+      retries: 10
+      delay: 2
+      changed_when: false
+      check_mode: false
+      failed_when: false
+      when: not (ansible_check_mode | default(false))
+
+    - name: Fail when nothing answers on UDP 53
+      ansible.builtin.assert:
+        that:
+          - openwrt_dhcp_udp_listeners.stdout is search(':53\s')
+        fail_msg: >-
+          Nothing listens on UDP 53 after the dhcp slice: dnsmasq is on
+          {{ dhcp_dnsmasq_port }} because adguardhome_enabled declares AdGuard
+          Home as the :53 owner, but AdGuard Home is not running. Deploy the
+          adguardhome slice, or set network_dnsmasq_port to 53 to keep dnsmasq
+          on the standard port.
+      when:
+        - not (ansible_check_mode | default(false))
+        - not (openwrt_dhcp_udp_listeners is skipped)
