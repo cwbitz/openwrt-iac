@@ -23,8 +23,8 @@ config defaults
 	option disable_ipv6 '{{ 0 if network_ipv6_enabled | bool else 1 }}'
 	option flow_offloading '0'
 	option flow_offloading_hw '0'
-	option tcp_reject_code '0'
-	option any_reject_code '1'
+	option tcp_reject_code 'tcp-reset'
+	option any_reject_code 'port-unreachable'
 	option auto_helper '0'
 	option auto_includes '1'
 
