@@ -12,6 +12,11 @@
 #   pure AP       network_mode: ap,     network_wan_proto: none,   dhcp_enabled: false
 # Secrets (PPPoE credentials, Wi-Fi keys, root password) live in vault.yml.
 
+# --- Deployment scope ---------------------------------------------------------
+# Test-purpose host: `make deploy` without HOST skips it; an explicit
+# HOST=<name> still deploys it.
+is_test_host: false
+
 # --- SSH key paths (non-secret; the root password stays in vault.yml) ---------
 # Root SSH public key FILE on the control node; its contents are installed into
 # /etc/dropbear/authorized_keys (required before password auth is disabled).

@@ -100,6 +100,8 @@ make deploy HOST=<host>          # ...or a single device
 `make prep HOST=<host> IP=<ip>` scaffolds `host_vars/<host>/` from
 the example and registers the host, as an alternative to copying it by hand.
 
+Devices marked `is_test_host: true` are skipped by `make deploy`/`dry-run`
+unless named explicitly with `HOST=<host>`.
 `HOST` may be omitted on `prep`, `edit`, `view` and `print` when the inventory
 holds exactly one device; an explicit `HOST` always wins, and a multi-host
 inventory without `HOST` fails instead of guessing.

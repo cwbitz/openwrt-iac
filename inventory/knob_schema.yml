@@ -1,5 +1,6 @@
 ---
 operator_knob_schema:
+  is_test_host: "is_test_host is not defined or is_test_host is boolean"
   root_ssh_pubkey_file: "root_ssh_pubkey_file is not defined or root_ssh_pubkey_file is string"
   root_ssh_privkey_file: "root_ssh_privkey_file is not defined or root_ssh_privkey_file is string"
   monitoring: "monitoring is not defined or monitoring is mapping"

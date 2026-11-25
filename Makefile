@@ -18,6 +18,9 @@ $(if $(word 2,$(HOST)),$(error HOST must be comma-separated literal host names (
 HOST_LIST = $(strip $(subst $(comma), ,$(HOST)))
 HOST_ARG = $(if $(HOST),--limit '$(HOST):localhost',)
 HOST_SINGLE_GUARD = test "$$(printf '%s' '$(HOST_LIST)' | wc -w)" -le 1 || { echo "ERROR: this target needs exactly one HOST; got '$(HOST)'." >&2; exit 2; }
+DEPLOY_GROUP := openwrt
+DEPLOY_HOSTS  = $(if $(HOST),$(HOST),$(shell python3 $(CURDIR)/scripts/deploy_hosts.py $(INV) $(DEPLOY_GROUP) 2>/dev/null))
+DEPLOY_ARG    = $(if $(DEPLOY_HOSTS),--limit '$(DEPLOY_HOSTS):localhost',)
 
 IP ?=
 REBUILD ?=
@@ -368,7 +371,7 @@ hostkeys: vault-init
 		[ "$$got" -eq "$$want" ] || { echo "ERROR: HOST '$(HOST)' contains a host that is not in $(INV)." >&2; exit 1; }; \
 	fi; \
 	ansible-inventory -i $(INV) --list 2>/dev/null \
-		| python3 -c 'import json,sys; hv=json.load(sys.stdin).get("_meta", {}).get("hostvars", {}); keep=set(open(sys.argv[1]).read().split()) if len(sys.argv) > 1 else set(); [print("\t".join((n, str(v.get("ansible_host") or n), str(v.get("ansible_port") or 22)))) for n, v in sorted(hv.items()) if not keep or n in keep]' "$$keep" > "$$targets"; \
+		| python3 -c 'import json,sys; hv=json.load(sys.stdin).get("_meta", {}).get("hostvars", {}); keep=set(open(sys.argv[1]).read().split()) if len(sys.argv) > 1 else set(); [print("\t".join((n, str(v.get("ansible_host") or n), str(v.get("ansible_port") or 22)))) for n, v in sorted(hv.items()) if (n in keep or (not keep and not (v.get("is_test_host") or False)))]' "$$keep" > "$$targets"; \
 	test -s "$$targets" || { echo "ERROR: no hosts resolved from $(INV)." >&2; exit 1; }; \
 	while IFS=$$'\t' read -r name host port; do \
 		[ -n "$$name" ] || continue; \
@@ -396,24 +399,26 @@ hostkeys: vault-init
 	[ "$$failures" -eq 0 ] || { echo "some host keys were not refreshed; known_hosts updated for the rest" >&2; exit 1; }; \
 	echo "host keys refreshed in $$nh"
 
-dry-run: vault-init rebuild-reset hostkeys validate-knobs agent-fallback ## Dry-run (--check --diff; bootstrap and Python service helpers are skipped; HOST=<name>, TAGS=<tags>)
+dry-run: vault-init rebuild-reset hostkeys validate-knobs agent-fallback ## Preview the deploy with --check --diff; HOST=<hosts>, TAGS=<tags>
 	@test -f $(INV) || { echo "ERROR: $(INV) missing — copy inventory/hosts.yml.example to inventory/hosts.yml first."; exit 1; }
+	@test -n "$(DEPLOY_HOSTS)" || { echo "ERROR: every device is is_test_host: true; pass HOST=<name> to target a test device deliberately." >&2; exit 1; }
 	@echo "WARNING: bootstrap (raw) and the state-changing Python helpers are skipped in check mode;" >&2
 	@echo "         templates and UCI modules preview normally; install the Python runtime first." >&2
-	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/openwrt.yml $(HOST_ARG) $(TAGS_ARG) --check --diff
+	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/openwrt.yml $(DEPLOY_ARG) $(TAGS_ARG) --check --diff
 
-deploy: install vault-init rebuild-reset hostkeys validate-knobs agent-fallback ## Configure the OpenWrt device(s); HOST=<name> to target one; TAGS=<tags>
+deploy: install vault-init rebuild-reset hostkeys validate-knobs agent-fallback ## Configure the OpenWrt devices; HOST=<hosts>, TAGS=<tags>; skips is_test_host: true devices unless HOST is given
 	@test -f $(INV) || { echo "ERROR: $(INV) missing — copy inventory/hosts.yml.example to inventory/hosts.yml first."; exit 1; }
-	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/openwrt.yml $(HOST_ARG) $(TAGS_ARG)
+	@test -n "$(DEPLOY_HOSTS)" || { echo "ERROR: every device is is_test_host: true; pass HOST=<name> to target a test device deliberately." >&2; exit 1; }
+	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/openwrt.yml $(DEPLOY_ARG) $(TAGS_ARG)
 
 python-install: vault-init hostkeys agent-fallback
 	@test -f $(INV) || { echo "ERROR: $(INV) missing — copy inventory/hosts.yml.example to inventory/hosts.yml first."; exit 1; }
-	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/python_bootstrap.yml $(HOST_ARG)
+	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/python_bootstrap.yml $(DEPLOY_ARG)
 
 python-remove: vault-init hostkeys agent-fallback
 	@test -f $(INV) || { echo "ERROR: $(INV) missing — copy inventory/hosts.yml.example to inventory/hosts.yml first."; exit 1; }
 	@echo "WARNING: removing the Python runtime makes the target-side Ansible modules unusable until 'make deploy' reinstalls it." >&2
-	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/python_remove.yml $(HOST_ARG)
+	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/python_remove.yml $(DEPLOY_ARG)
 
 print: vault-init ## Print resolved host vars (incl. decrypted vault)
 	@test -f $(INV) || { echo "ERROR: $(INV) missing — copy inventory/hosts.yml.example to inventory/hosts.yml first."; exit 1; }
