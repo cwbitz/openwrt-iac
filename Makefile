@@ -26,6 +26,7 @@ $(foreach v,HOST IP,$(if $(filter environment,$(origin $(v))),$(warning $(v) is 
 
 
 EFFECTIVE_HOST = $(if $(HOST),$(HOST),$(shell ansible-inventory -i $(INV) --list 2>/dev/null | python3 -c 'import json,sys; h=list(json.load(sys.stdin).get("_meta",{}).get("hostvars",{}) or {}); print(h[0] if len(h)==1 else "")'))
+INVENTORY_HOST_COUNT = $(or $(shell ansible-inventory -i $(INV) --list 2>/dev/null | python3 -c 'import json,sys; print(len(json.load(sys.stdin).get("_meta",{}).get("hostvars",{}) or {}))' 2>/dev/null),0)
 
 SSHPASS_BIN ?= $(HOME)/.local/bin/sshpass
 
@@ -179,8 +180,12 @@ agent-setup: ensure-keychain
 	} >> "$$rc"; \
 	echo "agent-setup: appended Keychain block to $$rc (run: source $$rc)"
 
-prep: vault-init ## Scaffold host_vars/<HOST> + the inventory entry (HOST default openwrt-main, IP default CHANGE_ME_HOST_IP), FORCE=1 replaces an existing entry
-	@$(HOST_SINGLE_GUARD); host="$(HOST)"; host="$${host:-openwrt-main}"; ip="$(IP)"; ip="$${ip:-CHANGE_ME_HOST_IP}"; \
+prep: vault-init ## Scaffold a device: inventory entry and host_vars pair; HOST=<host>, IP=<address>, FORCE=1 overwrites
+	@$(HOST_SINGLE_GUARD); host="$(EFFECTIVE_HOST)"; \
+	if [ -z "$$host" ] && [ "$(INVENTORY_HOST_COUNT)" -gt 1 ]; then \
+		echo "ERROR: $(INV) holds $(INVENTORY_HOST_COUNT) hosts; pass HOST=<hostname>." >&2; exit 1; \
+	fi; \
+	[ -n "$$host" ] || host="openwrt-main"; ip="$(IP)"; ip="$${ip:-CHANGE_ME_HOST_IP}"; \
 	set -e; \
 	[ -e "$(INV)" ] || { python3 $(CURDIR)/scripts/render_clean_template.py inventory/hosts.yml.example "$(INV)"; echo "prep: created $(INV) from example (comments stripped)"; }; \
 	dir="inventory/host_vars/$$host"; \

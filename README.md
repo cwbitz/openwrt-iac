@@ -100,6 +100,10 @@ make deploy HOST=<host>          # ...or a single device
 `make prep HOST=<host> IP=<ip>` scaffolds `host_vars/<host>/` from
 the example and registers the host, as an alternative to copying it by hand.
 
+`HOST` may be omitted on `prep`, `edit`, `view` and `print` when the inventory
+holds exactly one device; an explicit `HOST` always wins, and a multi-host
+inventory without `HOST` fails instead of guessing.
+
 Wi-Fi keys are generated on the first run and printed once; they are then stored
 in the encrypted vault and never rotated. Set them in the vault beforehand to
 choose your own values.
@@ -179,8 +183,8 @@ Home, honk, openNDS and extra packages — is owned by the slice roles. See
 | `make install` | Install the pinned toolchain, prerequisites and collections |
 | `make deploy` | Configure the device(s); `HOST=<name>`, `TAGS=<tags>` |
 | `make dry-run` | `--check --diff` preview (templates and modules; bootstrap/Python service helpers are skipped) |
-| `make prep` | Scaffold `host_vars/<HOST>` from `example/` and its inventory entry (`IP=`); creates the vault password on first use |
-| `make edit` / `make view` | Edit / view a per-host vault (`HOST=`) |
+| `make prep` | Scaffold `host_vars/<HOST>` from `example/` and its inventory entry (`IP=`); `HOST` is implied when the inventory holds one device; creates the vault password on first use |
+| `make edit` / `make view` | Edit / view a per-host vault (`HOST=`, implied when the inventory holds one device) |
 | `make hostkeys` | Trust/refresh every inventory host's SSH host key in `~/.ssh/known_hosts` |
 | `make print` | Print the resolved host vars (vault decrypted); `HOST=` if not single-host |
 

@@ -161,7 +161,8 @@ families (`network`, `dhcp`, `wireless`, `monitoring`) are migrated incrementall
   `make prep` (exported as `ANSIBLE_VAULT_PASSWORD_FILE` and set in
   `ansible.cfg`). Real `vault*.yml` files are gitignored; only the committed
   examples are not. Use `make edit` / `make view` (`HOST=` or
-  `HOST=<name>`; `edit` re-sorts the keys alphabetically on save); if you
+  `HOST=<name>`; `HOST` is implied when the inventory holds one device; `edit`
+  re-sorts the keys alphabetically on save); if you
   call `ansible-vault` directly, make sure a globally exported
   `ANSIBLE_VAULT_PASSWORD_FILE` from another project does not override this
   project's `ansible.cfg` (env vars win).
