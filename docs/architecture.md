@@ -63,7 +63,7 @@ add one role entry (`role`, `tags`, `when: <name>_enabled`) to
 
 ## apk mirror
 
-`openwrt_package_mirror` points the device feeds at a local mirror. The
+`apk_mirror` points the device feeds at a local mirror. The
 `helpers` task `apk_mirror` rewrites `/etc/apk/repositories.d/distfeeds.list`
 and is included by every slice that touches apk (`packages`, `honk`,
 `monitoring`) before it refreshes an index, upgrades, or installs. The default

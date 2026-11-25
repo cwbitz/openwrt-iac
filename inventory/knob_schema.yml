@@ -8,9 +8,9 @@ operator_knob_schema:
   packages_enabled: "packages_enabled is not defined or packages_enabled is boolean"
   wireless_enabled: "wireless_enabled is not defined or wireless_enabled is boolean"
   dhcp_enabled: "dhcp_enabled is not defined or dhcp_enabled is boolean"
-  openwrt_package_mirror: >-
-    (openwrt_package_mirror | default('', true) | string | trim) == '' or
-    (openwrt_package_mirror | string) is match('^https?://[^\s]+$')
+  apk_mirror: >-
+    (apk_mirror | default('', true) | string | trim) == ''
+    or (apk_mirror | string) is match('^https?://[^\s]+$')
   openwrt_extra_packages: >-
     openwrt_extra_packages is not defined or ((openwrt_extra_packages is sequence) and
     not (openwrt_extra_packages is string) and not (openwrt_extra_packages is mapping))

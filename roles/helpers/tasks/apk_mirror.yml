@@ -8,7 +8,7 @@
   ansible.builtin.replace:
     path: /etc/apk/repositories.d/distfeeds.list
     regexp: 'https://downloads\.openwrt\.org'
-    replace: "{{ openwrt_package_mirror }}"
+    replace: "{{ apk_mirror }}"
   when:
-    - openwrt_package_mirror | length > 0
+    - apk_mirror | length > 0
     - mirror_feeds.stat.exists

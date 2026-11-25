@@ -1,2 +1,4 @@
 ---
-openwrt_package_mirror: https://mirrors.ustc.edu.cn/openwrt
+# OpenWrt apk feed root (empty keeps the image's official
+# downloads.openwrt.org sources).
+apk_mirror: https://mirrors.ustc.edu.cn/openwrt

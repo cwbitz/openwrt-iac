@@ -231,7 +231,7 @@ sqm:
   overhead_override: ""
 
 # --- Packages -----------------------------------------------------------------
-openwrt_package_mirror: https://mirrors.ustc.edu.cn/openwrt
+apk_mirror: https://mirrors.ustc.edu.cn/openwrt
 # Extra packages installed verbatim and never configured by this role.
 openwrt_extra_packages: []
 install_attendedsysupgrade: true
