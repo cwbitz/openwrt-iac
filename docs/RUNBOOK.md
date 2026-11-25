@@ -97,6 +97,9 @@ not a reason to skip.
       `suricata -T` is clean, the service captures on the declared interface,
       `eve.json` carries `alert` and `dns`/`tls`/`http` records, and a second
       run with `suricata.update_rules: false` reports `changed=0`.
+- [ ] With `suricata.forward.enabled`: the `ids-forwarder` service runs, the
+      collector receives records, `/etc/openwrt-iac/ids-forwarder.state` advances,
+      and `ids_forward_up` is 1 with `ids_forward_dropped_total` flat.
 - [ ] With `suricata.pcap.enabled`: `pcap.dir` exists, the pcap ring fills and
       rotates at `pcap.max_files`, and the slice warns when `pcap-log` is still
       disabled in the seeded configuration.

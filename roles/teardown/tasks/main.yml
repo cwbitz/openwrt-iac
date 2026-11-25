@@ -47,7 +47,7 @@
 - name: "Teardown: converge a disabled Suricata slice off"
   ansible.builtin.import_tasks: off.yml
   vars:
-    teardown_services: [suricata]
+    teardown_services: [suricata, ids-forwarder]
   when:
     - not (suricata_enabled | default(false) | bool)
     - not (ansible_check_mode | default(false))

@@ -52,10 +52,11 @@ Each concern is a slice with its own enable toggle and `--tags` value:
   [gromfeeds](https://github.com/Grommish/gromfeeds) Suricata 8 package built
   into the firmware — the feed is a source feed, not an apk repository, so it
   cannot be added with `apk` (see [docs/firmware.md](docs/firmware.md)). It
-  seeds a per-host `suricata.yaml` and refreshes the selected Emerging Threats
-  tier. Both validate the engine configuration and enable their service;
-  neither wires inline IPS/NFQUEUE, and the knob validation gate rejects both
-  being enabled on one device.
+  converges a per-host `suricata.yaml`, refreshes the selected Emerging Threats
+  tier, can ship EVE off the RAM-backed log (`suricata.forward`) and keep a
+  forensic packet ring (`suricata.pcap`). Both validate the engine
+  configuration and enable their service; neither wires inline IPS/NFQUEUE, and
+  the knob validation gate rejects both being enabled on one device.
 
 ## Requirements
 

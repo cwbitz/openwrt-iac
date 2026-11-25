@@ -57,6 +57,14 @@ suricata_defaults:
   rules_tier: 1
   update_rules: true
   rule_base_url: https://rules.emergingthreats.net/open/suricata-8.0
+  forward:
+    enabled: false
+    source: /var/log/suricata/eve.json
+    url: ""
+    format: ndjson
+    batch: 200
+    max_pending_mb: 8
+    timeout: 10
   pcap:
     enabled: false
     dir: ""

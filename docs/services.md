@@ -647,6 +647,28 @@ small RAM-backed `/var/log`, leave `flow` off. `suricata.enabled` and
 `snort3.enabled` are mutually exclusive; the knob validation gate rejects a host
 that enables both.
 
+### Shipping EVE off the device (`suricata.forward`)
+
+`/var/log` is tmpfs, so records only survive a reboot if they leave the device.
+`suricata.forward.enabled` installs `ids-forwarder.py` plus an `ids-forwarder`
+procd service that tails `eve.json`, batches records and POSTs them:
+`format: ndjson` sends JSON lines (Vector, VictoriaLogs, OpenObserve bulk
+APIs), `format: loki` sends a Loki push payload to `url`. The helper persists
+`(inode, offset)` in `/etc/openwrt-iac/ids-forwarder.state` and resumes after a
+restart; a failed POST keeps the offset, retries with backoff and, once the
+unacknowledged buffer reaches `max_pending_mb`, drops the oldest records and
+counts them. Rotation and truncation restart from the beginning of the new file.
+`vault_suricata_forward_token` becomes a bearer token when set. The counters
+`ids_forward_events_total`, `ids_forward_dropped_total` and `ids_forward_up`
+(stats file `/var/run/ids-forwarder.json`) feed the node exporter alongside the
+engine counters, so a stalled shipper is visible as a flat events line and
+`ids_forward_up 0`.
+
+`monitoring.syslog_target` is the complementary path: it forwards `logd`
+(dnsmasq, honk, firewall) to the same collector, which is what puts DNS and
+system events on the IDS timeline. Suricata's own `filetype: syslog` EVE output
+would do the same job in one hop but is unreliable on the 8.0 package.
+
 ### Rule set version and PCAP (`suricata.pcap`)
 
 `suricata.update_rules: true` writes `/etc/openwrt-iac/suricata-rules.version`

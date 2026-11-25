@@ -341,6 +341,20 @@ suricata:
   update_rules: true
   # Must match the installed Suricata major.minor (the 8.0 package uses 8.0).
   rule_base_url: https://rules.emergingthreats.net/open/suricata-8.0
+  # Ship EVE off the RAM-backed /var/log so records survive a reboot. `url` is
+  # the collector endpoint; `format: ndjson` posts JSON lines (Vector,
+  # VictoriaLogs, OpenObserve bulk endpoints), `format: loki` posts a Loki push
+  # payload. Put the bearer token in vault_suricata_forward_token.
+  forward:
+    enabled: false
+    # File to ship: EVE for suricata, /var/log/alert_json.txt for snort3.
+    source: /var/log/suricata/eve.json
+    url: ""
+    format: ndjson
+    # Records per POST and the retry/buffer budget while the collector is down.
+    batch: 200
+    max_pending_mb: 8
+    timeout: 10
   # Packet capture ring on persistent storage for post-hoc forensics. Enable
   # the matching pcap-log block in .config/suricata/suricata.yaml as well; the
   # slice creates the directory and warns when the two disagree.

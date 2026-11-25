@@ -6,12 +6,14 @@ snort.stats CSV, so the node exporter collector stays engine-agnostic: both
 publish the same ids_* family with an `engine` label.
 """
 
+import json
 import re
 import subprocess
 
 SURICATA_STATS = "/var/log/suricata/stats.log"
 SNORT_STATS = "/var/log/snort/snort.stats"
 SURICATA_RULES = "/etc/openwrt-iac/suricata-rules.version"
+SURICATA_FORWARD = "/var/run/ids-forwarder.json"
 
 SURICATA_MAP = {
     "ids_packets_total": ("decoder.pkts", "capture.kernel_packets"),
@@ -111,6 +113,33 @@ def publish_rules():
         emit("ids_rules_files", labels, rules["files"])
 
 
+def suricata_forward():
+    """Return the EVE forwarder counters written by ids-forwarder.py."""
+    try:
+        with open(SURICATA_FORWARD, encoding="utf-8") as handle:
+            return json.load(handle)
+    except (OSError, ValueError):
+        return {}
+
+
+def publish_forward():
+    stats = suricata_forward()
+    if not stats:
+        return
+    for metric, key in (
+        ("ids_forward_events_total", "forwarded"),
+        ("ids_forward_dropped_total", "dropped"),
+    ):
+        try:
+            emit(metric, {"engine": "suricata"}, int(stats.get(key, 0)))
+        except (TypeError, ValueError):
+            continue
+    try:
+        emit("ids_forward_up", {"engine": "suricata"}, int(stats.get("up", 0)))
+    except (TypeError, ValueError):
+        pass
+
+
 def publish(engine, stats, mapping):
     emit("ids_up", {"engine": engine}, 1)
     for metric, keys in mapping.items():
@@ -124,6 +153,7 @@ def main():
     if running("Suricata-Main"):
         publish("suricata", suricata_stats(), SURICATA_MAP)
         publish_rules()
+        publish_forward()
     if running("snort"):
         publish("snort3", snort_stats(), SNORT_MAP)
 

@@ -1,0 +1,53 @@
+---
+- name: Validate the EVE forwarder settings
+  ansible.builtin.assert:
+    that:
+      - suricata_forward_url | string | trim | length > 0
+      - (suricata_forward_url | string) is match('^https?://[^\s]+$')
+      - suricata_forward_format in ['ndjson', 'loki']
+      - suricata_forward_batch | int >= 1
+      - suricata_forward_batch | int <= 5000
+      - suricata_forward_max_pending_bytes | int >= 1048576
+    fail_msg: >-
+      suricata.forward is enabled but invalid: url must be http(s), format must
+      be ndjson or loki, batch must be 1-5000, max_pending_mb must be >= 1.
+    quiet: true
+
+- name: Ensure the target-side helper directory exists
+  ansible.builtin.file:
+    path: /usr/lib/openwrt-iac
+    state: directory
+    mode: "0755"
+
+- name: Install the EVE forwarder
+  ansible.builtin.copy:
+    src: ids-forwarder.py
+    dest: /usr/lib/openwrt-iac/ids-forwarder.py
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the EVE forwarder init script
+  ansible.builtin.copy:
+    src: ids-forwarder.init
+    dest: /etc/init.d/ids-forwarder
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Render the EVE forwarder configuration
+  ansible.builtin.template:
+    src: ids-forwarder.json.j2
+    dest: /etc/openwrt-iac/ids-forwarder.json
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  notify: Restart eve forwarder
+
+- name: Enable and start the EVE forwarder
+  community.general.openwrt_init:
+    name: ids-forwarder
+    enabled: true
+    state: started
+  notify: Restart eve forwarder

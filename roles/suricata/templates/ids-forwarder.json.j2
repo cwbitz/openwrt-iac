@@ -1,0 +1,16 @@
+{
+  "source": "{{ suricata_forward_source }}",
+  "state": "/etc/openwrt-iac/ids-forwarder.state",
+  "stats": "/var/run/ids-forwarder.json",
+  "url": "{{ suricata_forward_url }}",
+  "format": "{{ suricata_forward_format }}",
+  "token": "{{ suricata_forward_token }}",
+  "batch": {{ suricata_forward_batch }},
+  "max_pending_bytes": {{ suricata_forward_max_pending_bytes }},
+  "timeout": {{ suricata_forward_timeout }},
+  "labels": {
+    "job": "suricata",
+    "host": "{{ ansible_hostname | default(inventory_hostname) }}",
+    "device": "{{ inventory_hostname }}"
+  }
+}

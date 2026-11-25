@@ -293,3 +293,11 @@
   when:
     - suricata_pcap_enabled | bool
     - (suricata_installed_yaml.content | b64decode) is not search('(?s)pcap-log:\s*\n\s*enabled:\s*true')
+
+- name: Converge the EVE forwarder
+  ansible.builtin.include_tasks: forward.yml
+  when: suricata_forward_enabled | bool
+
+- name: Converge a disabled EVE forwarder off
+  ansible.builtin.include_tasks: forward_off.yml
+  when: not (suricata_forward_enabled | bool)
