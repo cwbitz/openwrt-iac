@@ -47,6 +47,7 @@ snort3_defaults:
 
 snort3_cfg: "{{ snort3_defaults | combine(snort3 | default({}, true), recursive=True) }}"
 snort3_enabled: "{{ snort3_cfg.enabled }}"
+snort3_metrics: "{{ snort3_cfg.metrics }}"
 snort3_update_rules: "{{ snort3_cfg.update_rules }}"
 snort3_rule_url: "{{ snort3_cfg.rule_url }}"
 
@@ -73,6 +74,7 @@ suricata_defaults:
 
 suricata_cfg: "{{ suricata_defaults | combine(suricata | default({}, true), recursive=True) }}"
 suricata_enabled: "{{ suricata_cfg.enabled }}"
+suricata_metrics: "{{ suricata_cfg.metrics }}"
 suricata_interface: "{{ suricata_cfg.interface }}"
 suricata_rules_tier: "{{ suricata_cfg.rules_tier }}"
 suricata_update_rules: "{{ suricata_cfg.update_rules }}"

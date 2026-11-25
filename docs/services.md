@@ -638,6 +638,14 @@ their volume grows with every connection rather than every alert. `anomaly` and
 the EVE `stats` type stay off, and the separate `stats` output is enabled and
 rewritten in place every five minutes, so `stats.log` holds one ~10 KB snapshot.
 
+`suricata.metrics: true` publishes the engine counters through the node
+exporter: the `monitoring` slice installs `ids-metrics.py` (which reads
+`/var/log/suricata/stats.log`) plus the `ids.lua` collector shim, and exposes
+`ids_packets_total`, `ids_bytes_total`, `ids_alerts_total`, `ids_drops_total`
+and `ids_flows_total` with `engine="suricata"`. Metrics and the stats output are
+coupled: with the output disabled the counters read zero, and with `metrics`
+off the helper is not installed.
+
 The AF_PACKET source skips kernel checksum validation, which a proxied TUN
 egress would otherwise report as a decode error on every QUIC flow, and
 `threshold.config` suppresses the truncated-packet events that offloaded bridge

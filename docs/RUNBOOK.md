@@ -97,6 +97,9 @@ not a reason to skip.
       `suricata -T` is clean, the service captures on the declared interface,
       `eve.json` carries `alert` and `dns`/`tls`/`http` records, and a second
       run with `suricata.update_rules: false` reports `changed=0`.
+- [ ] With `suricata.metrics: true`: `/var/log/suricata/stats.log` is refreshed
+      and the node exporter exposes `ids_*` series with `engine="suricata"`,
+      including `ids_rules_info` for the installed rule set.
 - [ ] With `suricata.forward.enabled`: the `ids-forwarder` service runs, the
       collector receives records, `/etc/openwrt-iac/ids-forwarder.state` advances,
       and `ids_forward_up` is 1 with `ids_forward_dropped_total` flat.

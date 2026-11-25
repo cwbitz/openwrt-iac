@@ -333,6 +333,9 @@ snort3:
 # Mutually exclusive with snort3.enabled.
 suricata:
   enabled: false
+  # Publish the engine counters (packets/bytes/alerts/drops/flows) through the
+  # node exporter; requires the stats log in the per-host suricata.yaml.
+  metrics: false
   # UCI interface name (resolved to its kernel device) or a kernel device.
   interface: lan
   # 0 = built-in event rules only, 1 = minimal, 2 = standard, 3 = full ET Open.
