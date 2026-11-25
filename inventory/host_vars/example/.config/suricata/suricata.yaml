@@ -75,6 +75,13 @@ outputs:
             payload: false
             payload-buffer-size: 4kb
             payload-printable: false
+        - dns:
+            query: true
+            answer: true
+        - tls:
+            extended: true
+        - http:
+            extended: true
             packet: true
             metadata: true
             http-body: false
