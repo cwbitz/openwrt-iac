@@ -119,3 +119,22 @@ not a reason to skip.
       device and a re-run from a fixed config converges.
 - [ ] `AGENTS.md`, `docs/` and this runbook match observed behaviour; a
       contradiction is recorded as a defect.
+
+### Slice-order and firmware pitfalls (device-side)
+
+- [ ] The `firewall` slice loads on this firmware: run `fw4 check` right after
+      the first deploy. fw4 accepts only symbolic reject codes
+      (`tcp-reset`, `port-unreachable`, `admin-prohibited`, `host-unreachable`,
+      `no-route`); a numeric `tcp_reject_code`/`any_reject_code` makes the
+      restart refuse to load the ruleset ("The rendered ruleset contains
+      errors"), which leaves the previous ruleset running and no firewall after
+      a reboot.
+- [ ] The `dhcp` slice leaves a working resolver on port 53: when
+      `adguardhome_enabled` is true, dnsmasq moves to `network_dnsmasq_port` and
+      AdGuard Home must own 53. Deploying `dhcp` without `adguardhome` leaves
+      53 empty and breaks DNS for every VLAN; the slice now fails the run with
+      that guidance instead of reporting success.
+- [ ] After a deliberate reflash, the router's LAN is untagged while a
+      tag-only switch port expects tagged: set the switch port back to untagged
+      for the first `REBUILD=1 make deploy HOST=<host> TAGS=network` and flip it
+      to tagged inside the run's `wait_for_connection` window.
