@@ -319,6 +319,7 @@
     state: started
 
 - name: Install the NFQUEUE cleanup guard
+  when: honk_nfqueue_enabled | default(false) | bool
   ansible.builtin.copy:
     src: "{{ item.src }}"
     dest: "{{ item.dest }}"
@@ -331,10 +332,35 @@
   notify: Restart nfqueue guard
 
 - name: Enable the NFQUEUE cleanup guard
+  when: honk_nfqueue_enabled | default(false) | bool
   community.general.openwrt_init:
     name: honk-nfqueue-guard
     enabled: true
     state: started
+  failed_when: false
+
+- name: Stop and disable the NFQUEUE cleanup guard when nfqueue is off
+  when: not (honk_nfqueue_enabled | default(false) | bool)
+  community.general.openwrt_init:
+    name: honk-nfqueue-guard
+    enabled: false
+    state: stopped
+  failed_when: false
+
+- name: Remove the NFQUEUE cleanup guard when nfqueue is off
+  when: not (honk_nfqueue_enabled | default(false) | bool)
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /usr/sbin/honk-nfqueue-guard
+    - /etc/init.d/honk-nfqueue-guard
+
+- name: Drop a stale NFQUEUE table when nfqueue is off
+  when: not (honk_nfqueue_enabled | default(false) | bool)
+  ansible.builtin.command:
+    argv: [nft, delete, table, inet, honk_nfqueue]
+  changed_when: false
   failed_when: false
 
 - name: Install the DNS failover guard

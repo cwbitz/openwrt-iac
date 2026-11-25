@@ -1,3 +1,4 @@
 ---
 honk_enabled: false
 honk_geodata_base_url: https://gh-proxy.com/https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/release
+honk_nfqueue_enabled: false

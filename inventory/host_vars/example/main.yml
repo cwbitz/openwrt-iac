@@ -264,6 +264,8 @@ adguardhome_enabled: false
 # optional and merges when present); 99-custom-routing.dae holds the broad
 # catch-alls and loads last.
 honk_enabled: false
+# Deploy the NFQUEUE cleanup guard; only meaningful when honk runs its nft queue.
+honk_nfqueue_enabled: false
 # Where the geosite/geoip assets are downloaded from when the v2ray packages
 # ship none (one `geosite.dat` / `geoip.dat` per directory).
 honk_geodata_base_url: https://gh-proxy.com/https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/release

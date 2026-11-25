@@ -65,6 +65,7 @@ operator_knob_schema:
   wifi_roaming_enabled: "wifi_roaming_enabled is not defined or wifi_roaming_enabled is boolean"
   adguardhome_enabled: "adguardhome_enabled is not defined or adguardhome_enabled is boolean"
   honk_enabled: "honk_enabled is not defined or honk_enabled is boolean"
+  honk_nfqueue_enabled: "honk_nfqueue_enabled is not defined or honk_nfqueue_enabled is boolean"
   honk_geodata_base_url: >-
     (honk_geodata_base_url | default('', true) | string | trim) == '' or
     (honk_geodata_base_url | string) is match('^https?://[^\s]+$')
