@@ -1,7 +1,10 @@
 # Process-wide runtime settings and download defaults.
 global {
-    # The LAN bridge; check the name with `ip a` on the device.
-    lan_interface: br-lan
+    # The network slice builds a VLAN-filtering bridge, so each active
+    # network_vlans entry is a br-lan.<id> device. List every one of them,
+    # comma separated; the slice asserts the list covers the active VLANs. A
+    # hook on br-lan alone intercepts no tagged traffic.
+    lan_interface: br-lan.10
     wan_interface: auto
     # Panel accounts and node choices live here. OpenWrt mounts /var as tmpfs,
     # so a reboot loses them unless this points at persistent storage.

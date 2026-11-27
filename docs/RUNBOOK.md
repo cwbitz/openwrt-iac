@@ -69,6 +69,10 @@ not a reason to skip.
 - [ ] A per-host `inventory/host_vars/<host>/.config/honk/*.dae` set is deployed
       to `/etc/honk/` (converge), a second run reports `changed=0`, and an edit
       made in Doona/LuCI is overwritten by the next deploy.
+- [ ] `global.dae` lists every active `br-lan.<id>` device on `lan_interface`,
+      a client on each active VLAN reaches a proxied site through the proxy exit
+      (not the WAN address), and `honk.config.enabled` is `1` so honk runs after
+      a reboot.
 - [ ] A `20-iptv-routing.dae` (or `wifi-call-routing.dae`) fragment copied into
       `inventory/host_vars/<host>/.config/honk/` is deployed and loaded after
       `00-default-routing.dae` and before `99-custom-routing.dae`; a routing-only

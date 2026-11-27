@@ -160,6 +160,17 @@ routing {
 The role fails with an actionable message when a required file is missing;
 `2*-routing.dae` and `99-custom-routing.dae` extension files are optional.
 
+### LAN interfaces
+
+`global.lan_interface` lists the devices whose hooks intercept LAN-forwarded
+traffic. The `network` slice builds a VLAN-filtering bridge, so every subnet
+lives on its own `br-lan.<id>` device and a hook on `br-lan` alone sees no
+tagged frame: that VLAN then connects directly, and every proxied site on it
+times out while the router's own traffic still works. List every active VLAN
+device (`network_vlans` plus the always-on `lan`), comma separated. The slice
+asserts the list covers the active VLANs before it deploys the configuration,
+so a missing device fails the run instead of silently degrading the proxy.
+
 The slice sets `honk.config.enabled` from `honk.start_at_boot` (default `true`):
 the rc.d link alone does not start honk at boot, because the init script gates
 `boot()` on that UCI option.

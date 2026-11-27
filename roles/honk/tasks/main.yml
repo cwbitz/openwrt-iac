@@ -231,6 +231,32 @@
   loop_control:
     label: "{{ item.item | basename }}"
 
+- name: Read the honk LAN interfaces and the active VLAN devices
+  ansible.builtin.set_fact:
+    honk_lan_interfaces_expected: >-
+      {{ openwrt_vlans_active.values() | map(attribute='id') | map('string')
+         | map('regex_replace', '^', 'br-lan.') | list }}
+    honk_lan_interfaces_configured: >-
+      {{ (lookup('ansible.builtin.file', honk_config_global_source)
+          | regex_findall('(?m)^[ \t]*lan_interface:[ \t]*(.+)$') | first | default(''))
+         | regex_findall('[A-Za-z0-9_.-]+') }}
+
+- name: Fail when lan_interface omits an active VLAN device
+  ansible.builtin.assert:
+    that:
+      - (honk_lan_interfaces_expected | difference(honk_lan_interfaces_configured) | length) == 0
+    fail_msg: >-
+      global.dae lan_interface ({{ honk_lan_interfaces_configured | join(', ') }})
+      does not cover
+      {{ (honk_lan_interfaces_expected | difference(honk_lan_interfaces_configured)) | join(', ') }}.
+      The LAN bridge filters VLANs, so each subnet is its own br-lan.<id> device
+      and a hook on the bridge alone intercepts no tagged traffic, so that VLAN
+      goes out direct instead of through honk. List every active VLAN device on
+      lan_interface in
+      inventory/host_vars/{{ inventory_hostname }}/.config/honk/global.dae
+      (comma separated).
+    quiet: true
+
 - name: Assert the native API secret fits the honk template
   ansible.builtin.assert:
     that:
