@@ -49,6 +49,13 @@
       tags: [wireless]
       when: wireless_enabled | default(true) | bool and not (ansible_check_mode | default(false))
 
+    - role: usteer
+      tags: [usteer]
+      when: >-
+        usteer_enabled | default(false) | bool
+        and wireless_enabled | default(true) | bool
+        and not (ansible_check_mode | default(false))
+
     - role: dhcp
       tags: [dhcp]
       when: >-

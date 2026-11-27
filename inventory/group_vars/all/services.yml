@@ -97,3 +97,35 @@ sqm_shaping_factor: "{{ sqm_cfg.shaping_factor }}"
 sqm_link_type: "{{ sqm_cfg.link_type }}"
 sqm_isp_vlan: "{{ sqm_cfg.isp_vlan }}"
 sqm_overhead_override: "{{ sqm_cfg.overhead_override }}"
+
+usteer_defaults:
+  enabled: false
+  network: lan
+  syslog: true
+  local_mode: false
+  ipv6: false
+  debug_level: 2
+  aggressiveness: 1
+  band_steering_interval: 30000
+  band_steering_min_snr: -60
+  band_steering_signal_threshold: 5
+  min_connect_snr: 0
+  min_snr: 0
+  roam_trigger_snr: 0
+  ssid_list: []
+
+usteer_cfg: "{{ usteer_defaults | combine(usteer | default({}, true), recursive=True) }}"
+usteer_enabled: "{{ usteer_cfg.enabled }}"
+usteer_network: "{{ usteer_cfg.network }}"
+usteer_syslog: "{{ usteer_cfg.syslog }}"
+usteer_local_mode: "{{ usteer_cfg.local_mode }}"
+usteer_ipv6: "{{ usteer_cfg.ipv6 }}"
+usteer_debug_level: "{{ usteer_cfg.debug_level }}"
+usteer_aggressiveness: "{{ usteer_cfg.aggressiveness }}"
+usteer_band_steering_interval: "{{ usteer_cfg.band_steering_interval }}"
+usteer_band_steering_min_snr: "{{ usteer_cfg.band_steering_min_snr }}"
+usteer_band_steering_signal_threshold: "{{ usteer_cfg.band_steering_signal_threshold }}"
+usteer_min_connect_snr: "{{ usteer_cfg.min_connect_snr }}"
+usteer_min_snr: "{{ usteer_cfg.min_snr }}"
+usteer_roam_trigger_snr: "{{ usteer_cfg.roam_trigger_snr }}"
+usteer_ssid_list: "{{ usteer_cfg.ssid_list }}"

@@ -51,6 +51,10 @@ not a reason to skip.
 - [ ] Each per-band SSID/security/roaming setting matches the declaration; a
       client associates and gets an address. A legacy 2.4 GHz client (printer,
       plug) associates on its WPA2 band and stays reachable.
+- [ ] With `usteer.enabled`, the service is running, `bss_transition=1` is on
+      the SSID, and a dual-band client that starts on 2.4 GHz is steered to
+      5 GHz (or ignores BTM and stays connected). A missing full `wpad-mbedtls`
+      fails the run with an actionable message.
 - [ ] Firewall zones and forwarding are as declared, and only the intended
       services are reachable from the WAN side.
 

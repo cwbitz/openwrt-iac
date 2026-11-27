@@ -25,6 +25,41 @@ choice and is NOT preset here. The role probes capabilities where it uses them
 an explicit warning when it is absent). A requested WPA mode that genuinely
 cannot work (SAE without a SAE-capable wpad) still fails loudly.
 
+## usteer (`usteer.enabled`)
+
+Installs `usteer` from the system feed and renders `/etc/config/usteer`. usteer
+is the client-steering daemon: it uses hostapd's 802.11k/v/BTM to move a client
+to a better AP or band (for a single AP, from 2.4 GHz to 5 GHz) instead of
+kicking it blindly.
+
+Requirements:
+
+- a full `wpad-mbedtls` (or `wpad-openssl`) and `roaming.bss_transition: true`
+  on the SSID. The role asserts the wireless role's detected `features.full`;
+  `validate_knobs.yml` also requires `wireless.enabled`;
+- the steering network (`usteer.network`) must be a configured network, and
+  every `usteer.ssid_list` entry must be one of the wireless SSIDs.
+
+Knobs (defaults are in `inventory/group_vars/all/services.yml`):
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `enabled` | `false` | install/run usteer (teardown stops it when false) |
+| `network` | `lan` | interface used for inter-AP state exchange |
+| `syslog` / `debug_level` | `true` / `2` | logging |
+| `local_mode` / `ipv6` | `false` | no inter-AP exchange / IPv6 exchange |
+| `aggressiveness` | `1` | 0 = no BTM, 1 = passive BTM, 2..4 = increasingly aggressive |
+| `band_steering_interval` | `30000` | ms between band-steering decisions; 0 disables |
+| `band_steering_min_snr` | `-60` | minimum signal to steer to a higher band |
+| `band_steering_signal_threshold` | `5` | minimum signal delta before steering |
+| `min_connect_snr` / `min_snr` | `0` | 0 disables the corresponding kick policy |
+| `roam_trigger_snr` | `0` | 0 disables forced roaming |
+| `ssid_list` | `[]` | empty = every SSID; restrict steering with a list |
+
+`bss_transition` is a hostapd/interface option (`wireless.interfaces`), not a
+usteer option; usteer's `aggressiveness` decides whether it sends BTM requests.
+A client that ignores BTM simply keeps its current band.
+
 ## AdGuard Home (`adguardhome_enabled`)
 
 Installs AdGuard Home and **converges** `/etc/adguardhome/adguardhome.yaml` from

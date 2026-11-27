@@ -293,6 +293,45 @@
       loop_control:
         label: "{{ item.interface }}"
 
+    - name: Validate the usteer knobs
+      ansible.builtin.assert:
+        that:
+          - usteer_cfg is mapping
+          - usteer_cfg.enabled is boolean
+          - usteer_cfg.network is string and (usteer_cfg.network | length) > 0
+          - usteer_cfg.syslog is boolean
+          - usteer_cfg.local_mode is boolean
+          - usteer_cfg.ipv6 is boolean
+          - usteer_cfg.debug_level is number and not (usteer_cfg.debug_level is boolean)
+          - (usteer_cfg.debug_level | int) >= 0 and (usteer_cfg.debug_level | int) <= 5
+          - usteer_cfg.aggressiveness is number and not (usteer_cfg.aggressiveness is boolean)
+          - (usteer_cfg.aggressiveness | int) >= 0 and (usteer_cfg.aggressiveness | int) <= 4
+          - usteer_cfg.band_steering_interval is number and not (usteer_cfg.band_steering_interval is boolean)
+          - (usteer_cfg.band_steering_interval | int) >= 0
+          - usteer_cfg.band_steering_min_snr is number and not (usteer_cfg.band_steering_min_snr is boolean)
+          - usteer_cfg.band_steering_signal_threshold is number and not (usteer_cfg.band_steering_signal_threshold is boolean)
+          - (usteer_cfg.band_steering_signal_threshold | int) >= 0
+          - usteer_cfg.min_connect_snr is number and not (usteer_cfg.min_connect_snr is boolean)
+          - usteer_cfg.min_snr is number and not (usteer_cfg.min_snr is boolean)
+          - usteer_cfg.roam_trigger_snr is number and not (usteer_cfg.roam_trigger_snr is boolean)
+          - usteer_cfg.ssid_list is sequence
+          - not (usteer_cfg.ssid_list is string)
+          - not (usteer_cfg.ssid_list is mapping)
+        fail_msg: "{{ inventory_hostname }}: invalid usteer mapping"
+        quiet: true
+
+    - name: Validate the enabled usteer slice
+      ansible.builtin.assert:
+        that:
+          - wireless_cfg.enabled is boolean and wireless_cfg.enabled | bool
+          - usteer_cfg.network in network_vlans
+          - (usteer_cfg.ssid_list | difference(wireless_band_interfaces | map(attribute='ssid') | list)) | length == 0
+        fail_msg: >-
+          {{ inventory_hostname }}: usteer requires wireless.enabled and a
+          network/SSID declared in wireless.interfaces
+        quiet: true
+      when: usteer_cfg.enabled | bool
+
     - name: Collect the active VLAN names for the port checks
       ansible.builtin.set_fact:
         validate_active_vlans: >-

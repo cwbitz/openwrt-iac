@@ -53,6 +53,15 @@
     - not (ansible_check_mode | default(false))
   tags: [suricata]
 
+- name: "Teardown: converge a disabled usteer slice off"
+  ansible.builtin.import_tasks: off.yml
+  vars:
+    teardown_services: [usteer]
+  when:
+    - not (usteer_enabled | default(false) | bool)
+    - not (ansible_check_mode | default(false))
+  tags: [usteer]
+
 - name: "Teardown: converge a disabled monitoring slice off"
   ansible.builtin.import_tasks: off.yml
   vars:

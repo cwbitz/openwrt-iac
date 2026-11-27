@@ -367,6 +367,30 @@ sqm:
   isp_vlan: single
   overhead_override: ""
 
+# --- usteer (usteer.enabled) --------------------------------------------------
+# 802.11k/v client steering and band steering. Requires a full wpad
+# (wpad-mbedtls); the wireless role reports the detected hostapd features and
+# the usteer role refuses to run without 802.11k/v/BTM.
+usteer:
+  enabled: false
+  network: lan
+  syslog: true
+  local_mode: false
+  ipv6: false
+  debug_level: 2
+  # 0 = no active transition; 1 = passive BTM; 2..4 = increasingly aggressive.
+  aggressiveness: 1
+  # Milliseconds between band-steering decisions; 0 disables band steering.
+  band_steering_interval: 30000
+  band_steering_min_snr: -60
+  band_steering_signal_threshold: 5
+  # 0 disables the corresponding kick policy.
+  min_connect_snr: 0
+  min_snr: 0
+  roam_trigger_snr: 0
+  # Empty steers every SSID; list SSIDs to restrict steering.
+  ssid_list: []
+
 # --- Packages -----------------------------------------------------------------
 apk_mirror: https://mirrors.ustc.edu.cn/openwrt
 # Extra packages installed verbatim and never configured by this role.
