@@ -19,6 +19,52 @@
     - not (ansible_check_mode | default(false))
   tags: [adguardhome]
 
+- name: "Teardown: stop honk before switching its resolver"
+  community.general.openwrt_init:
+    name: honk
+    enabled: false
+    state: stopped
+  failed_when: false
+  when:
+    - not (honk_enabled | default(false) | bool)
+    - not (ansible_check_mode | default(false))
+  tags: [honk]
+
+- name: "Teardown: wait for the honk process to exit"
+  ansible.builtin.command:
+    argv: [pidof, honk-core]
+  register: teardown_honk_pid
+  changed_when: false
+  failed_when: false
+  retries: 70
+  delay: 1
+  until: teardown_honk_pid.rc | default(1) != 0
+  when:
+    - not (honk_enabled | default(false) | bool)
+    - not (ansible_check_mode | default(false))
+  tags: [honk]
+
+- name: "Teardown: stop the honk DNS failover loop before the final switch"
+  community.general.openwrt_init:
+    name: honk-dns-failover
+    enabled: false
+    state: stopped
+  failed_when: false
+  when:
+    - not (honk_enabled | default(false) | bool)
+    - not (ansible_check_mode | default(false))
+  tags: [honk]
+
+- name: "Teardown: point the resolver away from the stopped honk"
+  ansible.builtin.command:
+    argv: [/usr/sbin/honk-dns-failover, --once]
+  changed_when: false
+  failed_when: false
+  when:
+    - not (honk_enabled | default(false) | bool)
+    - not (ansible_check_mode | default(false))
+  tags: [honk]
+
 - name: "Teardown: converge a disabled honk slice off"
   ansible.builtin.import_tasks: off.yml
   vars:
