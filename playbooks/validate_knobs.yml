@@ -121,15 +121,177 @@
           - item.value.ipv4 | default('') is string
           - item.value.enabled | default(false) is boolean
           - item.value.ipv6 | default(false) is boolean
-          - item.value.roaming | default(false) is boolean
-          - item.value.wifi | default(false) is boolean
-          - item.value.isolate | default(false) is boolean
-          - item.value['2g_only'] | default(false) is boolean
         fail_msg: "{{ inventory_hostname }}: invalid network_vlans.{{ item.key }}"
         quiet: true
       loop: "{{ network_vlans | dict2items }}"
       loop_control:
         label: "{{ item.key }}"
+
+    - name: Validate the wireless knobs
+      ansible.builtin.assert:
+        that:
+          - wireless_cfg is mapping
+          - wireless_cfg.enabled is boolean
+          - wireless_cfg.country is string
+          - wireless_cfg.radios is mapping
+          - (wireless_cfg.radios.keys() | list | difference(['2g', '5g', '6g'])) | length == 0
+          - wireless_cfg.interfaces is mapping
+        fail_msg: "{{ inventory_hostname }}: invalid wireless mapping"
+        quiet: true
+
+    - name: Validate the wireless radios
+      ansible.builtin.assert:
+        that:
+          - item.value.enabled is boolean
+          - (item.value.mode | default('AX') | string | lower) in ['legacy', 'n', 'ac', 'ax']
+          - (item.value.width | default(20) | string) in ['20', '40', '80', '160']
+          - item.key != '2g' or (item.value.width | default(20) | string) in ['20', '40']
+          - item.key != '2g' or (item.value.mode | default('AX') | string | lower) != 'ac'
+          - item.key != '6g' or (item.value.mode | default('AX') | string | lower) == 'ax'
+          - (item.value.channel | default('auto', true) | string) == 'auto'
+            or (((item.value.channel | default('auto', true) | string) is match('^[0-9]+$'))
+                and ((item.value.channel | int) >= 1)
+                and ((item.value.channel | int) <= 233))
+          - (item.value.exclude_dfs | default(false)) is boolean
+          - (item.value.acs_chan_bias | default([])) is sequence
+          - not ((item.value.acs_chan_bias | default([])) is string)
+          - not ((item.value.acs_chan_bias | default([])) is mapping)
+          - (item.value.acs_chan_bias | default([]) | reject('string') | list | length) == 0
+          - (item.value.acs_chan_bias | default([]) | map('string') | reject('match', '^[0-9]{1,3}:[0-9]+(\\.[0-9]+)?$') | list | length) == 0
+          - >-
+            (item.value.acs_chan_bias | default([]) | map('string')
+            | map('regex_replace', '^([0-9]{1,3}):.*$', '\\1')
+            | map('int') | select('lt', 1) | list | length) == 0
+          - >-
+            (item.value.acs_chan_bias | default([]) | map('string')
+            | map('regex_replace', '^([0-9]{1,3}):.*$', '\\1')
+            | map('int') | select('gt', 233) | list | length) == 0
+          - item.value.txpower is number and not (item.value.txpower is boolean)
+          - (item.value.legacy_rates | default(false)) is boolean
+          - item.value.advanced is mapping
+          - (item.value.advanced.cell_density | default('normal') | string | lower) in ['disabled', 'normal', 'high', 'very_high']
+          - (item.value.advanced.distance | default('auto', true) | string | lower) == 'auto'
+            or (((item.value.advanced.distance | string) is match('^[0-9]+$'))
+                and ((item.value.advanced.distance | int) >= 0)
+                and ((item.value.advanced.distance | int) <= 114750))
+          - (item.value.advanced.fragmentation_threshold | default('off', true) | string | lower) == 'off'
+            or (((item.value.advanced.fragmentation_threshold | string) is match('^[0-9]+$'))
+                and ((item.value.advanced.fragmentation_threshold | int) >= 256))
+          - (item.value.advanced.rts_threshold | default('off', true) | string | lower) == 'off'
+            or ((item.value.advanced.rts_threshold | string) is match('^[0-9]+$'))
+          - item.value.advanced.force_40mhz is boolean
+          - item.value.advanced.beacon_interval is number and not (item.value.advanced.beacon_interval is boolean)
+          - (item.value.advanced.beacon_interval | int) >= 15 and (item.value.advanced.beacon_interval | int) <= 65535
+          - item.value.advanced.rx_ldpc is boolean
+          - item.value.advanced.tx_ldpc is boolean
+        fail_msg: "{{ inventory_hostname }}: invalid wireless.radios.{{ item.key }}"
+        quiet: true
+      loop: "{{ wireless_cfg.radios | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+
+    - name: Validate the DFS exclusion band
+      ansible.builtin.assert:
+        that:
+          - item.key == '5g' or not (item.value.exclude_dfs | default(false) | bool)
+        fail_msg: >-
+          {{ inventory_hostname }}: wireless.radios.{{ item.key }}.exclude_dfs is
+          only valid on 5g; DFS is a 5 GHz feature.
+        quiet: true
+      loop: "{{ wireless_cfg.radios | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+
+    - name: Validate the wireless interface keys
+      ansible.builtin.assert:
+        that:
+          - item.key in network_vlans
+          - item.value is mapping
+        fail_msg: "{{ inventory_hostname }}: invalid wireless.interfaces.{{ item.key }}"
+        quiet: true
+      loop: "{{ wireless_cfg.interfaces | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+
+    - name: Validate the wireless bands
+      ansible.builtin.assert:
+        that:
+          - item.band in ['2g', '5g', '6g']
+          - item.config is mapping
+          - item.config.ssid is string
+          - (item.config.ssid | length) >= 1 and (item.config.ssid | length) <= 32
+          - item.config.enabled is boolean
+          - item.config.hidden is boolean
+          - item.config.wmm is boolean
+          - item.config.security is mapping
+          - (item.config.security.encryption | string | lower) in ['psk', 'psk2', 'psk-mixed', 'sae', 'sae-mixed']
+          - (item.config.security.cipher | default('auto', true) | string | lower) in ['auto', 'ccmp', 'tkip', 'tkip+ccmp']
+          - (item.config.security.pmf | default('auto', true) | string | lower) in ['auto', 'disabled', 'optional', 'required']
+          - not ((item.config.security.encryption | string | lower) in ['sae', 'sae-mixed']
+                 and (item.config.security.pmf | default('auto', true) | string | lower) == 'disabled')
+          - not ((item.config.security.encryption | string | lower) in ['sae', 'sae-mixed']
+                 and (item.config.security.cipher | default('auto', true) | string | lower) in ['tkip', 'tkip+ccmp'])
+          - item.config.security.krack is boolean
+          - item.config.security.wps is boolean
+          - item.config.mac_filter is mapping
+          - (item.config.mac_filter.policy | default('disable') | string | lower) in ['disable', 'allow', 'deny']
+          - item.config.mac_filter.list is sequence
+          - not (item.config.mac_filter.list is string)
+          - not (item.config.mac_filter.list is mapping)
+          - item.config.advanced is mapping
+          - item.config.advanced.multicast_to_unicast is boolean
+          - item.config.advanced.isolate_clients is boolean
+          - item.config.advanced.isolate_bridge_port is boolean
+          - item.config.advanced.ifname is string
+          - item.config.advanced.macaddr is string
+          - item.config.advanced.short_preamble is boolean
+          - item.config.advanced.dtim_period is number and not (item.config.advanced.dtim_period is boolean)
+          - (item.config.advanced.dtim_period | int) >= 1 and (item.config.advanced.dtim_period | int) <= 255
+          - item.config.advanced.gtk_rekey is number and not (item.config.advanced.gtk_rekey is boolean)
+          - (item.config.advanced.gtk_rekey | int) >= 0
+          - item.config.advanced.disable_inactivity_poll is boolean
+          - item.config.advanced.inactivity_limit is number and not (item.config.advanced.inactivity_limit is boolean)
+          - (item.config.advanced.inactivity_limit | int) >= 0
+          - item.config.advanced.max_listen_interval is number and not (item.config.advanced.max_listen_interval is boolean)
+          - (item.config.advanced.max_listen_interval | int) >= 0
+          - item.config.advanced.disassoc_low_ack is boolean
+          - item.config.roaming is mapping
+          - item.config.roaming.enabled is boolean
+          - item.config.roaming.mobility_domain is string
+          - (item.config.roaming.mobility_domain | length) == 0
+            or (item.config.roaming.mobility_domain | string) is match('^[0-9a-fA-F]{4}$')
+          - item.config.roaming.ft_over_ds is boolean
+          - item.config.roaming.ft_psk_generate_local is boolean
+          - item.config.roaming.reassociation_deadline is number and not (item.config.roaming.reassociation_deadline is boolean)
+          - (item.config.roaming.reassociation_deadline | int) >= 1000 and (item.config.roaming.reassociation_deadline | int) <= 65535
+          - item.config.roaming.k is boolean
+          - item.config.roaming.neighbor_report is boolean
+          - item.config.roaming.beacon_report is boolean
+          - (item.config.roaming.time_advertisement | default('disabled') | string | lower) in ['disabled', 'enabled']
+          - item.config.roaming.time_zone is string
+          - item.config.roaming.wnm_sleep_mode is boolean
+          - item.config.roaming.wnm_sleep_mode_no_keys is boolean
+          - item.config.roaming.bss_transition is boolean
+          - item.config.roaming.proxy_arp is boolean
+        fail_msg: >-
+          {{ inventory_hostname }}: invalid wireless.interfaces.{{ item.interface }}.{{ item.band }}
+        quiet: true
+      loop: "{{ wireless_band_interfaces }}"
+      loop_control:
+        label: "{{ item.interface }}.{{ item.band }}"
+
+    - name: Validate the 6 GHz WPA3 requirement
+      ansible.builtin.assert:
+        that:
+          - (item.config.security.encryption | string | lower) in ['sae', 'sae-mixed']
+        fail_msg: >-
+          {{ inventory_hostname }}: wireless.interfaces.{{ item.interface }}.6g uses
+          '{{ item.config.security.encryption }}'; 6 GHz requires WPA3
+          (sae or sae-mixed).
+        quiet: true
+      loop: "{{ wireless_band_interfaces | selectattr('band', 'equalto', '6g') | list }}"
+      loop_control:
+        label: "{{ item.interface }}"
 
     - name: Collect the active VLAN names for the port checks
       ansible.builtin.set_fact:

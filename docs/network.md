@@ -8,16 +8,15 @@ is a [dangerous slice](../AGENTS.md): it rebuilds the management IP.
 ## VLAN table
 
 `network_vlans` is the per-zone store: each entry has `id` (the 802.1Q tag), an
-`ipv4` address and three flags. `enabled` gates whether the
+`ipv4` address and two flags. `enabled` gates whether the
 network/dhcp/wireless/firewall slices configure the VLAN (`lan` is always on);
-`ipv6` and `roaming` opt a VLAN into the global `network_ipv6_enabled` /
-`wifi_roaming_enabled` switches. A disabled VLAN is never configured, so it
-leaves no stale address, zone or rule behind.
+`ipv6` opts a VLAN into the global `network_ipv6_enabled` switch. A disabled
+VLAN is never configured, so it leaves no stale address, zone or rule behind.
 
-Each entry also carries the wireless policy: `wifi` (create SSIDs), `isolate`
-(Wi-Fi and bridge client isolation) and `2g_only` (2.4 GHz only). Firewall
-policy is not expressed here; it lives only in `firewall_custom_rules` (see
-[firewall.md](firewall.md)).
+The wireless policy (SSIDs, bands, WPA mode, client isolation, roaming) is not
+expressed here; it lives in `wireless.interfaces` (see [wireless.md](wireless.md)).
+Firewall policy is not expressed here either; it lives only in
+`firewall_custom_rules` (see [firewall.md](firewall.md)).
 
 ## Reserved VLAN IDs
 

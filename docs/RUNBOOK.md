@@ -33,7 +33,7 @@ not a reason to skip.
       `monitoring_enabled`) stops and disables its service(s) without touching
       the rest; re-enabling starts them again.
 - [ ] Disabling a core slice (`network_enabled`, `system_enabled`,
-      `packages_enabled`, `wireless_enabled`, `dhcp_enabled`,
+      `packages_enabled`, `wireless.enabled`, `dhcp_enabled`,
       `firewall_enabled`) stops managing it: the last applied state keeps
       running (the documented way to keep a network while migrating), and
       re-enabling converges it again.
@@ -48,8 +48,9 @@ not a reason to skip.
       trusts the new address.
 - [ ] dnsmasq answers DHCP and DNS on the LAN, odhcpd announces RAs, and AdGuard
       Home answers on its port when enabled.
-- [ ] Each SSID/encryption/roaming setting matches the declaration; a client
-      associates and gets an address.
+- [ ] Each per-band SSID/security/roaming setting matches the declaration; a
+      client associates and gets an address. A legacy 2.4 GHz client (printer,
+      plug) associates on its WPA2 band and stays reachable.
 - [ ] Firewall zones and forwarding are as declared, and only the intended
       services are reachable from the WAN side.
 

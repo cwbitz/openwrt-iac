@@ -46,7 +46,6 @@ system:
 # full deploy cannot rewrite the running topology.
 network_enabled: true
 packages_enabled: true
-wireless_enabled: true
 dhcp_enabled: true
 # --- Firewall rules ----------------------------------------------------------
 # Zones are rendered default-deny (input/forward REJECT); every accept lives
@@ -116,71 +115,44 @@ firewall:
 # router (routes/NATs, terminates the WAN) | ap (pure L2 access point).
 network_mode: router
 # VLAN table. `enabled` gates whether the slices configure the VLAN (lan is
-# always on); `ipv6` / `roaming` opt the VLAN into the global switches below.
+# always on); `ipv6` opts the VLAN into the global IPv6 switch below. The
+# wireless side (SSID, bands, WPA mode, isolation) lives in `wireless.interfaces`.
 network_vlans:
   lan:
     id: 10
     ipv4: 192.168.10.1
     enabled: true
     ipv6: true
-    roaming: true
-    wifi: true
-    isolate: false
-    2g_only: false
   kid:
     id: 20
     ipv4: 192.168.20.1
     enabled: false
     ipv6: true
-    roaming: true
-    wifi: true
-    isolate: false
-    2g_only: false
   guest:
     id: 30
     ipv4: 192.168.30.1
     enabled: false
     ipv6: true
-    roaming: true
-    wifi: true
-    isolate: true
-    2g_only: false
   prod:
     id: 40
     ipv4: 192.168.40.1
     enabled: false
     ipv6: true
-    roaming: true
-    wifi: false
-    isolate: false
-    2g_only: false
   dev:
     id: 50
     ipv4: 192.168.50.1
     enabled: false
     ipv6: true
-    roaming: true
-    wifi: false
-    isolate: false
-    2g_only: false
   iot:
     id: 60
     ipv4: 192.168.60.1
     enabled: false
     ipv6: true
-    roaming: true
-    wifi: true
-    isolate: true
-    2g_only: true
   dmz:
     id: 70
     ipv4: 192.168.70.1
     enabled: false
     ipv6: false
-    roaming: false
-    wifi: false
-    isolate: false
-    2g_only: false
 network_netmask: 255.255.255.0
 # Reserved parking VLAN; never assign it to a business VLAN or tag it on an
 # inter-switch link. 999 is the switch-side PVID convention.
@@ -217,14 +189,171 @@ network_require_wan: true
 network_require_ipv6: true
 
 # --- Wireless -----------------------------------------------------------------
-wifi_country: CN
-# SSIDs are <basename><index> (lan=0, kid=2, ...).
-wifi_ssid_basename: MyWifi
-wifi_txpower_2g: 16
-wifi_txpower_5g: 19
-wifi_txpower_6g: 20
-# Global 802.11r/k/v switch; a VLAN also needs its own `roaming` flag.
-wifi_roaming_enabled: true
+# Mirrors LuCI: `radios.<band>` is the radio's Device Configuration (General
+# Setup / Advanced Settings) and `interfaces.<network>.<band>` is one
+# Interface Configuration (General Setup / Wireless Security / MAC-Filter /
+# Advanced Settings / WLAN roaming). The key lives in the vault at
+# vault_wifi_key.<network>.<band>; SSIDs, channels and roaming are per band.
+wireless:
+  enabled: true
+  # Regulatory domain applied to every radio.
+  country: CN
+  # Device Configuration: one block per radio. `2g`/`5g`/`6g` is the band, not
+  # the SSID; an AP without a 6 GHz radio keeps `6g.enabled: false`.
+  radios:
+    2g:
+      enabled: true
+      mode: AX                 # legacy | N | AC | AX (AC is 5 GHz only)
+      channel: auto            # auto | 1..233 (pin a quieter channel when crowded)
+      acs_chan_bias: []        # ACS preference, e.g. ["36:0.8", "149:0.8"]; auto only
+      width: 20                # 20 | 40 (2g), up to 160 on 5g/6g
+      legacy_rates: false      # Allow legacy 802.11b rates (2g only)
+      txpower: 16              # dBm
+      advanced:
+        cell_density: normal   # disabled | normal | high | very_high
+        distance: auto         # auto | 0..114750 (metres, >1 km only)
+        fragmentation_threshold: "off"   # off | 256..2346
+        rts_threshold: "off"             # off | 0..2347
+        force_40mhz: false
+        beacon_interval: 100
+        rx_ldpc: true
+        tx_ldpc: true
+    5g:
+      enabled: true
+      mode: AX
+      channel: auto
+      exclude_dfs: false       # ACS skips DFS channels; 5 GHz and channel: auto only
+      acs_chan_bias: []
+      width: 80
+      txpower: 19
+      advanced:
+        cell_density: very_high
+        distance: auto
+        fragmentation_threshold: "off"
+        rts_threshold: "off"
+        force_40mhz: false
+        beacon_interval: 100
+        rx_ldpc: true
+        tx_ldpc: true
+    6g:
+      enabled: false
+      mode: AX
+      channel: auto
+      acs_chan_bias: []
+      width: 160
+      txpower: 20
+      advanced:
+        cell_density: very_high
+        distance: auto
+        fragmentation_threshold: "off"
+        rts_threshold: "off"
+        force_40mhz: false
+        beacon_interval: 100
+        rx_ldpc: true
+        tx_ldpc: true
+  # Interface Configuration: the key is the network interface (lan/kid/guest/
+  # iot), the sub-key is the band (one wifi-iface each). A band that is not
+  # listed publishes no SSID on that radio.
+  interfaces:
+    lan:
+      2g:
+        enabled: true
+        ssid: MyWifi1
+        hidden: false
+        wmm: true
+        security:
+          encryption: psk2      # psk | psk2 | psk-mixed | sae | sae-mixed
+          cipher: auto          # auto | ccmp | tkip | tkip+ccmp
+          pmf: auto             # auto | disabled | optional | required (802.11w)
+          krack: false          # key reinstallation countermeasures
+          wps: false            # WPS pushbutton
+        mac_filter:
+          policy: disable       # disable | allow | deny
+          list: []
+        advanced:
+          multicast_to_unicast: false
+          isolate_clients: false
+          isolate_bridge_port: false
+          ifname: ""            # empty = driver default
+          macaddr: ""           # empty = driver default; or "random" / a MAC
+          short_preamble: true
+          dtim_period: 2
+          gtk_rekey: 600
+          disable_inactivity_poll: false
+          inactivity_limit: 300
+          max_listen_interval: 65535
+          disassoc_low_ack: true
+        roaming:
+          enabled: true         # 802.11r Fast Transition
+          mobility_domain: ""   # empty = derived from the network VLAN id
+          ft_over_ds: false
+          ft_psk_generate_local: true
+          reassociation_deadline: 20000
+          k: true               # 802.11k RRM
+          neighbor_report: true
+          beacon_report: true
+          time_advertisement: enabled   # 802.11v; disabled | enabled
+          time_zone: ""         # empty = system timezone_code
+          wnm_sleep_mode: false
+          wnm_sleep_mode_no_keys: false
+          bss_transition: true  # 802.11v BSS Transition (needed by usteer)
+          proxy_arp: false
+      5g:
+        enabled: true
+        ssid: MyWifi1
+        security:
+          encryption: sae-mixed
+          pmf: auto
+        roaming:
+          enabled: true
+          k: true
+          time_advertisement: enabled
+          bss_transition: true
+    kid:
+      2g:
+        enabled: true
+        ssid: MyWifi2
+        security:
+          encryption: sae-mixed
+        roaming:
+          enabled: true
+          k: true
+          bss_transition: true
+      5g:
+        enabled: true
+        ssid: MyWifi2
+        security:
+          encryption: sae-mixed
+        roaming:
+          enabled: true
+          k: true
+          bss_transition: true
+    guest:
+      2g:
+        enabled: true
+        ssid: MyWifi3
+        security:
+          encryption: sae-mixed
+        advanced:
+          isolate_clients: true
+          isolate_bridge_port: true
+      5g:
+        enabled: true
+        ssid: MyWifi3
+        security:
+          encryption: sae-mixed
+        advanced:
+          isolate_clients: true
+          isolate_bridge_port: true
+    iot:
+      2g:
+        enabled: true
+        ssid: MyWifi6
+        security:
+          encryption: sae-mixed
+        advanced:
+          isolate_clients: true
+          isolate_bridge_port: true
 
 # --- SQM ----------------------------------------------------------------------
 # Download/upload baselines in Mbps; the shaping rate is shaping_factor of the

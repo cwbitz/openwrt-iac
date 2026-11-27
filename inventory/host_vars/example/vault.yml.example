@@ -7,8 +7,8 @@
 # encrypted); `make vault-init` creates the password file.
 #
 # Values left empty are generated on the first run when their consumer is
-# active: the Wi-Fi keys when the VLAN is enabled and `wireless_enabled` is
-# true, `vault_opennds_faskey` when `opennds_enabled` is true, and
+# active: the Wi-Fi keys when the VLAN publishes a band and `wireless.enabled`
+# is true, `vault_opennds_faskey` when `opennds_enabled` is true, and
 # `vault_honk_ui_secret` when `honk_enabled` is true.
 # ==============================================================================
 
@@ -23,13 +23,21 @@ vault_pppoe_username: ""
 vault_pppoe_password: ""
 
 # --- Wi-Fi --------------------------------------------------------------------
-# Per-VLAN WPA3 passphrases. An AP that should roam with the main router MUST
-# carry the same entries: copy them into the AP's vault before the first run.
+# Per-interface, per-band WPA keys: vault_wifi_key.<interface>.<band>
+# (2g/5g/6g). An AP that should roam with the main router MUST carry the same
+# entries: copy them into the AP's vault before the first run.
 vault_wifi_key:
-  guest: ""
-  iot: ""
-  kid: ""
-  lan: ""
+  guest:
+    2g: ""
+    5g: ""
+  iot:
+    2g: ""
+  kid:
+    2g: ""
+    5g: ""
+  lan:
+    2g: ""
+    5g: ""
 
 # --- openNDS captive portal (used only while opennds_enabled) ----------------
 # The operator-set voucher/account lists the role feeds to openNDS; empty = none.

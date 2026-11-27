@@ -1,8 +1,1 @@
 ---
-wireless_enabled: true
-wifi_country: CN
-wifi_ssid_basename: MyWifi
-wifi_txpower_2g: 16
-wifi_txpower_5g: 19
-wifi_txpower_6g: 20
-wifi_roaming_enabled: true

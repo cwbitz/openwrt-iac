@@ -18,27 +18,24 @@
     argv: [python3, /usr/lib/openwrt-iac/wireless.py]
   environment:
     OWRT_WIFI_COUNTRY: "{{ wifi_country }}"
-    OWRT_WIFI_SSID_BASENAME: "{{ wifi_ssid_basename }}"
-    OWRT_WIFI_TXPOWER_2G: "{{ wifi_txpower_2g }}"
-    OWRT_WIFI_TXPOWER_5G: "{{ wifi_txpower_5g }}"
-    OWRT_WIFI_TXPOWER_6G: "{{ wifi_txpower_6g }}"
-    OWRT_WIFI_ENCRYPTION: "{{ wifi_encryption }}"
-    OWRT_WIFI_ROAMING_ENABLED: "{{ wifi_roaming_enabled | bool | lower }}"
+    OWRT_WIFI_RADIOS: "{{ wireless_radios | to_json }}"
+    OWRT_WIFI_RADIO_DEFAULTS: "{{ wireless_defaults.radios | to_json }}"
+    OWRT_WIFI_INTERFACES: "{{ wireless_interfaces | to_json }}"
+    OWRT_WIFI_BAND_DEFAULTS: "{{ wireless_band_defaults_cfg | to_json }}"
     OWRT_WIFI_KEYS: "{{ vault_wifi_key | default({}, true) | to_json }}"
     OWRT_TIMEZONE_CODE: "{{ timezone_code }}"
-    OWRT_VLANS: >-
-      {% for name, vlan in openwrt_vlans_active.items() -%}
-      {{ name }}:{{ vlan.id }}:{{ vlan.ipv4 }}:{{ 1 if (vlan.ipv6 | default(true)) else 0 }}:
-      {{- 1 if (vlan.roaming | default(true)) else 0 }}:
-      {{- 1 if (vlan.wifi | default(false)) else 0 }}:
-      {{- 1 if (vlan.isolate | default(false)) else 0 }}:
-      {{- 1 if (vlan['2g_only'] | default(false)) else 0 }}{{ ' ' if not loop.last }}
-      {%- endfor %}
+    OWRT_VLANS: "{{ openwrt_vlans_active | to_json }}"
     OWRT_ENABLED_VLANS: "{{ openwrt_vlans_active.keys() | join(' ') }}"
   register: openwrt_wireless_raw
   changed_when: "'\"changed\": true' in openwrt_wireless_raw.stdout"
+  failed_when: false
   no_log: true
   notify: Reload wireless
+
+- name: Fail when the wireless helper rejects the configuration
+  ansible.builtin.fail:
+    msg: "{{ openwrt_wireless_raw.stderr | default('wireless helper failed') | trim }}"
+  when: openwrt_wireless_raw.rc | default(0) != 0
 
 - name: Parse the wireless result
   ansible.builtin.set_fact:

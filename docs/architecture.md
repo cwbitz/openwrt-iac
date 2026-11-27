@@ -12,18 +12,20 @@ openwrt`:
 | `network` | `network` | `network_enabled` | link/switch preflight, VLAN bridge, WAN, IPv4/IPv6 |
 | `system` | `system` | `system_enabled` | hostname, timezone, NTP, dropbear, root key, LuCI theme |
 | `packages` | `packages` | `packages_enabled` | AdGuard Home/extra packages, SQM shaping |
-| `wireless` | `wireless` | `wireless_enabled` | radios, regulatory domain, SSIDs, roaming |
+| `wireless` | `wireless` | `wireless.enabled` | radio Device Configuration, per-band SSID/security/advanced/roaming |
+| `usteer` | `usteer` | `usteer.enabled` | 802.11k/v/BTM client and band steering; requires a full wpad |
 | `dhcp` | `dhcp` | `dhcp_enabled` | per-zone dnsmasq instances; renders the resolver port when it owns `/etc/config/dhcp` |
 | `firewall` | `firewall` | `firewall_enabled` | default-deny zones + `firewall_custom_rules` |
 | `adguardhome` | `adguardhome` | `adguardhome_enabled` | seeds the per-host `.config/adguardhome/AdGuardHome.yaml` once; owns the AGH service state and the resolver switch |
-| `honk` | `honk` | `honk_enabled` | honk install + geo data; deploys the split per-host `.config/honk/*.dae` configuration (converge); runs the shared resolver switch and the DNS failover watcher |
+| `honk` | `honk` | `honk.enabled` | honk install + geo data; deploys the split per-host `.config/honk/*.dae` configuration (converge); runs the shared resolver switch and the DNS failover watcher |
 | `opennds` | `opennds` | `opennds.enabled` | captive portal, local/remote FAS |
 | `monitoring` | `monitoring` | `monitoring_enabled` | prometheus-node-exporter-lua |
 | `snort3` | `snort3` | `snort3.enabled` | passive IDS: package, config seed, Snort community rules |
 | `suricata` | `suricata` | `suricata.enabled` | passive IDS: config seed, Emerging Threats rules |
 
 `snort3` and `suricata` are mutually exclusive: `playbooks/validate_knobs.yml`
-rejects a host that enables both.
+rejects a host that enables both. `usteer` requires `wireless.enabled` and a full
+wpad; it runs after the wireless role so it can read the detected features.
 
 The enable toggle is the `when:` of the role entry in `playbooks/openwrt.yml`, so
 disabling a slice skips every task it owns; the `network` role's topology

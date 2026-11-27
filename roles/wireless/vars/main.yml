@@ -1,4 +1,2 @@
 ---
 openwrt_script_dir: /etc/scripts
-
-wifi_encryption: sae-mixed

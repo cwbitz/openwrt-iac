@@ -7,7 +7,7 @@ operator_knob_schema:
   system: "system is not defined or system is mapping"
   firewall: "firewall is not defined or firewall is mapping"
   packages_enabled: "packages_enabled is not defined or packages_enabled is boolean"
-  wireless_enabled: "wireless_enabled is not defined or wireless_enabled is boolean"
+  wireless: "wireless is not defined or wireless is mapping"
   dhcp_enabled: "dhcp_enabled is not defined or dhcp_enabled is boolean"
   dhcp_zone_addresses: >-
     dhcp_zone_addresses is not defined or ((dhcp_zone_addresses is sequence) and
@@ -57,12 +57,6 @@ operator_knob_schema:
   network_ipv6_enabled: "network_ipv6_enabled is not defined or network_ipv6_enabled is boolean"
   network_require_wan: "network_require_wan is not defined or network_require_wan is boolean"
   network_require_ipv6: "network_require_ipv6 is not defined or network_require_ipv6 is boolean"
-  wifi_country: "wifi_country is not defined or wifi_country is string"
-  wifi_ssid_basename: "wifi_ssid_basename is not defined or wifi_ssid_basename is string"
-  wifi_txpower_2g: "wifi_txpower_2g is not defined or ((wifi_txpower_2g is number) and not (wifi_txpower_2g is boolean))"
-  wifi_txpower_5g: "wifi_txpower_5g is not defined or ((wifi_txpower_5g is number) and not (wifi_txpower_5g is boolean))"
-  wifi_txpower_6g: "wifi_txpower_6g is not defined or ((wifi_txpower_6g is number) and not (wifi_txpower_6g is boolean))"
-  wifi_roaming_enabled: "wifi_roaming_enabled is not defined or wifi_roaming_enabled is boolean"
   adguardhome_enabled: "adguardhome_enabled is not defined or adguardhome_enabled is boolean"
   honk_enabled: "honk_enabled is not defined or honk_enabled is boolean"
   honk_nfqueue_enabled: "honk_nfqueue_enabled is not defined or honk_nfqueue_enabled is boolean"

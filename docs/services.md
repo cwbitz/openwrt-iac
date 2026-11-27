@@ -21,8 +21,9 @@ config. Never list such a package in `openwrt_extra_packages`.
 
 Which `dnsmasq`/`wpad` variant the image ships is the operator's ImageBuilder/ASU
 choice and is NOT preset here. The role probes capabilities where it uses them
-(e.g. `wireless.py` checks for `wpad-mbedtls` before enabling 802.11k/v) and
-degrades with an explicit warning instead of hard-failing.
+(e.g. `wireless.py` checks for a full `wpad-mbedtls` and disables 802.11k/v with
+an explicit warning when it is absent). A requested WPA mode that genuinely
+cannot work (SAE without a SAE-capable wpad) still fails loudly.
 
 ## AdGuard Home (`adguardhome_enabled`)
 

@@ -3,3 +3,13 @@
   ansible.builtin.command:
     argv: [wifi, reload]
   changed_when: false
+
+- name: Verify the wireless interfaces came up
+  ansible.builtin.command:
+    argv: [iwinfo]
+  register: wireless_reload_status
+  changed_when: false
+  retries: 10
+  delay: 2
+  until: wireless_reload_status.stdout | length > 0
+  when: wireless_band_interfaces | default([]) | length > 0

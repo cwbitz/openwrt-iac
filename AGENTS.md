@@ -104,8 +104,14 @@ category, not as flat `<package>_<key>` names:
   `timezone_code`, `ntp_servers`, `luci_mediaurlbase`, `manage_dropbear`,
   `password_auth`, `enabled`).
 - `firewall:` — `enabled`, `custom_rules`, `custom_redirects`.
-- Service slices — `opennds`, `snort3`, `suricata`, `sqm`, each with `enabled`
-  plus its own keys.
+- `wireless:` — `enabled`, `country`, `radios` and `interfaces`, laid out like
+  LuCI. `radios.<band>` is Device Configuration (`enabled`, `mode`, `channel`,
+  `width`, `legacy_rates`, `txpower`, `advanced` cell density/distance/frag/RTS/
+  beacon/LDPC). `interfaces.<network>.<band>` is one Interface Configuration
+  (`ssid`, `hidden`, `wmm`, `security`, `mac_filter`, `advanced`, `roaming`);
+  there is no global `ssid_basename`, `roaming` or `vlans` key.
+- Service slices — `honk`, `opennds`, `snort3`, `suricata`, `sqm`, `usteer`, each
+  with `enabled` plus its own keys.
 
 The defaults and the `combine()` merge live in a committed
 `inventory/group_vars/all/<category>.yml`; the flat names the roles already use
@@ -113,7 +119,7 @@ The defaults and the `combine()` merge live in a committed
 keeps its stable internals while the operator only edits the nested mapping.
 Every sub-knob of a service takes effect only through that service's
 `enabled: true` gate. New knobs MUST follow this layout; the remaining flat
-families (`network`, `dhcp`, `wireless`, `monitoring`) are migrated incrementally.
+families (`network`, `dhcp`, `monitoring`) are migrated incrementally.
 
 ## Secrets & Local Files (Mandatory)
 
@@ -130,8 +136,8 @@ families (`network`, `dhcp`, `wireless`, `monitoring`) are migrated incrementall
   at the host directory root.
 - Secret bridge variables and role-internal constants live in the consuming
   role's `vars/main.yml`: `pppoe_password` + the derived `openwrt_vlans_active`
-  in `roles/network`, the Wi-Fi keys + `wifi_encryption` + `openwrt_script_dir`
-  in `roles/wireless`, `opennds_faskey`/`opennds_accounts`/`opennds_vouchers` in
+  in `roles/network`, `openwrt_script_dir` in `roles/wireless`,
+  `opennds_faskey`/`opennds_accounts`/`opennds_vouchers` in
   `roles/opennds`, `adguardhome_schema_version` in `roles/adguardhome`. Vault
   keys are `vault_`-prefixed; task files reference only the **de-prefixed** name
   (e.g. `{{ pppoe_password }}`), and that role's bridge is the single place its
@@ -140,10 +146,13 @@ families (`network`, `dhcp`, `wireless`, `monitoring`) are migrated incrementall
   `inventory/host_vars/<host>/vault.yml` (no shared group vault). The shared
   `roles/helpers` role generates missing secrets with `openssl` on the control
   node, never rotates existing values and loads them into the run. Generate a
-  secret only when its consumer is active: a VLAN's `vault_wifi_key.<vlan>` only
-  when that VLAN is `enabled` and `wireless_enabled` (lan is always on),
-  `vault_opennds_faskey` only when `opennds.enabled`, and
-  `vault_honk_ui_secret` only when `honk_enabled` — see
+  secret only when its consumer is active: an interface's
+  `vault_wifi_key.<interface>.<band>` only when the interface is active,
+  `wireless.enabled` is true, that band is enabled in
+  `wireless.interfaces.<interface>.<band>` and
+  `wireless.radios.<band>.enabled` is true (lan is always on),
+  `vault_opennds_faskey` only when
+  `opennds.enabled`, and `vault_honk_ui_secret` only when `honk.enabled` — see
   [docs/wireless.md](docs/wireless.md) and [docs/services.md](docs/services.md).
 - Configuration deployment goes through `roles/helpers/tasks/seed_config.yml` in
   one mode, `converge`: every managed artifact is rebuilt from the per-host
@@ -340,12 +349,14 @@ Topic guides under `docs/`; the mandatory rules above win on conflict.
   pure AP, slice toggles and per-device secrets.
 - [docs/network.md](docs/network.md) — VLANs, WAN types (PPPoE/DHCP/static/none),
   the IPv6 switch and port topology.
-- [docs/wireless.md](docs/wireless.md) — radios, SSIDs, fast roaming and the
-  Wi-Fi keys.
+- [docs/wireless.md](docs/wireless.md) — radio/interface knobs, SSIDs, fast
+  roaming, feature probing and the Wi-Fi keys.
+- [docs/luci-hierarchy.md](docs/luci-hierarchy.md) — LuCI menu/tab topology and
+  the knob mapping.
 - [docs/firewall.md](docs/firewall.md) — zones, forwarding matrix and the
   per-zone rule blocks.
-- [docs/services.md](docs/services.md) — AdGuard Home, honk, openNDS, Snort3 and
-  Suricata; the package-vs-service toggle rule.
+- [docs/services.md](docs/services.md) — AdGuard Home, honk, openNDS, Snort3,
+  Suricata and usteer; the package-vs-service toggle rule.
 - [docs/firmware.md](docs/firmware.md) — what the image bakes vs what Ansible
   owns.
 
