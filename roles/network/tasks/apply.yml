@@ -3,7 +3,7 @@
   ansible.builtin.assert:
     that:
       - network_vlans.lan.enabled | default(true) | bool
-    fail_msg: "network_vlans.lan.enabled must stay true (the LAN VLAN cannot be disabled)."
+    fail_msg: "network.interfaces.lan.enabled must stay true (the LAN VLAN cannot be disabled)."
 
 - name: Select the WAN protocol for the detected mode
   ansible.builtin.set_fact:
@@ -74,7 +74,7 @@
 - name: Fail with the address-change guidance when the LAN address moved
   ansible.builtin.fail:
     msg: >-
-      The network slice applied {{ network_vlans.lan.ipv4 }} on the LAN but
+      The network slice applied {{ network_vlans.lan.ipv4 }} (network.interfaces.lan.ipv4) on the LAN but
       ansible_host is {{ ansible_host | default('', true) }}. Set ansible_host to
       the new address in the gitignored inventory/hosts.yml (this role never
       edits it), then re-run.

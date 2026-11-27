@@ -7,9 +7,9 @@
 # default.
 #
 # Device roles differ only in the values below:
-#   main router   network_mode: router, network_wan_proto: pppoe, dhcp_enabled: true
-#   bypass router network_mode: router, network_wan_proto: dhcp,   dhcp_enabled: false
-#   pure AP       network_mode: ap,     network_wan_proto: none,   dhcp_enabled: false
+#   main router   network.mode: router, network.interfaces.wan.proto: pppoe, dhcp.enabled: true
+#   bypass router network.mode: router, network.interfaces.wan.proto: dhcp,  dhcp.enabled: false
+#   pure AP       network.mode: ap,     network.interfaces.wan.proto: none,  dhcp.enabled: false
 # Secrets (PPPoE credentials, Wi-Fi keys, root password) live in vault.yml.
 
 # --- Deployment scope ---------------------------------------------------------
@@ -43,10 +43,10 @@ system:
 # --- Slice toggles ------------------------------------------------------------
 # Each slice is gated on its own switch. A bypass router/AP turns off what the
 # main router already provides; turn network off while migrating hardware so a
-# full deploy cannot rewrite the running topology.
-network_enabled: true
+# full deploy cannot rewrite the running topology. The network, DHCP and
+# firewall toggles live in their own sections below.
 packages_enabled: true
-dhcp_enabled: true
+
 # --- Firewall rules ----------------------------------------------------------
 # Zones are rendered default-deny (input/forward REJECT); every accept lives
 # here. Each entry uses: sid, name, src, dest, proto, dport, target, family,
@@ -55,7 +55,7 @@ firewall:
   enabled: true
   custom_redirects: []
   # Example (needs a public WAN IPv4 or a public VPS tunnel):
-  # firewall_custom_redirects:
+  # custom_redirects:
   #   - { sid: qbt_bt, name: QBT-BT, src: wan, src_dport: "51413", dest: dmz, dest_ip: "10.0.70.87", dest_port: "51413", proto: [tcp, udp], family: ipv4 }
   custom_rules:
     - sid: wan_allow_icmp
@@ -112,81 +112,101 @@ firewall:
     - { sid: lan_to_wan_all, name: LAN-to-WAN-All, src: lan, dest: wan, proto: [all], dport: "", target: ACCEPT }
 
 # --- Network ------------------------------------------------------------------
-# router (routes/NATs, terminates the WAN) | ap (pure L2 access point).
-network_mode: router
-# VLAN table. `enabled` gates whether the slices configure the VLAN (lan is
-# always on); `ipv6` opts the VLAN into the global IPv6 switch below. The
-# wireless side (SSID, bands, WPA mode, isolation) lives in `wireless.interfaces`.
-network_vlans:
-  lan:
-    id: 10
-    ipv4: 192.168.10.1
+# Mirrors LuCI: `interfaces` is Interfaces → Interfaces (one VLAN block plus the
+# WAN uplink), `devices` is Interfaces → Devices, `globals` is Interfaces →
+# Global network options and `ipv6` covers WAN6/RA. The wireless side (SSID,
+# bands, WPA mode, isolation) lives in `wireless.interfaces`.
+network:
+  enabled: true
+  # router (routes/NATs, terminates the WAN) | ap (pure L2 access point).
+  mode: router
+  # Netmask shared by every VLAN interface.
+  netmask: 255.255.255.0
+  interfaces:
+    # A block with `id` is a VLAN interface. `enabled` gates whether the slices
+    # configure it (lan is always on); `ipv6` opts it into the global IPv6
+    # switch below.
+    lan:
+      id: 10
+      ipv4: 192.168.10.1
+      enabled: true
+      ipv6: true
+    kid:
+      id: 20
+      ipv4: 192.168.20.1
+      enabled: false
+      ipv6: true
+    guest:
+      id: 30
+      ipv4: 192.168.30.1
+      enabled: false
+      ipv6: true
+    prod:
+      id: 40
+      ipv4: 192.168.40.1
+      enabled: false
+      ipv6: true
+    dev:
+      id: 50
+      ipv4: 192.168.50.1
+      enabled: false
+      ipv6: true
+    iot:
+      id: 60
+      ipv4: 192.168.60.1
+      enabled: false
+      ipv6: true
+    dmz:
+      id: 70
+      ipv4: 192.168.70.1
+      enabled: false
+      ipv6: false
+    # WAN uplink: pppoe (main router) | dhcp | static | none (AP / leaf).
+    wan:
+      proto: pppoe
+      # Static-WAN parameters (proto: static) and, in AP mode, the uplink default
+      # route and resolvers for the lan management VLAN (empty = no route, so the
+      # AP cannot reach the package mirror, NTP or Attended Sysupgrade).
+      ipv4: ""
+      netmask: 255.255.255.0
+      gateway: ""
+      dns: []
+  devices:
+    # Port roles: wan (router uplink), trunk (tagged for every active VLAN),
+    # access (+ vlan, untagged) and parked. Empty = auto-detect from
+    # /etc/board.json; a declared list needs exactly one trunk, and undeclared
+    # ports are parked.
+    # Router: - { port: eth1, role: wan }
+    #         - { port: eth0, role: trunk }
+    # AP:     - { port: eth1, role: trunk }
+    #         - { port: lan1, role: access, vlan: lan }
+    ports: []
+    # Reserved parking VLAN; never assign it to a business VLAN or tag it on an
+    # inter-switch link. 999 is the switch-side PVID convention.
+    blackhole_vlan: 999
+  globals:
+    steering_ram_percent: 1
+  # Global IPv6 (WAN6 prefix delegation + per-VLAN /64 + RA + kernel sysctl).
+  ipv6:
     enabled: true
-    ipv6: true
-  kid:
-    id: 20
-    ipv4: 192.168.20.1
-    enabled: false
-    ipv6: true
-  guest:
-    id: 30
-    ipv4: 192.168.30.1
-    enabled: false
-    ipv6: true
-  prod:
-    id: 40
-    ipv4: 192.168.40.1
-    enabled: false
-    ipv6: true
-  dev:
-    id: 50
-    ipv4: 192.168.50.1
-    enabled: false
-    ipv6: true
-  iot:
-    id: 60
-    ipv4: 192.168.60.1
-    enabled: false
-    ipv6: true
-  dmz:
-    id: 70
-    ipv4: 192.168.70.1
-    enabled: false
-    ipv6: false
-network_netmask: 255.255.255.0
-# Reserved parking VLAN; never assign it to a business VLAN or tag it on an
-# inter-switch link. 999 is the switch-side PVID convention.
-network_blackhole_vlan: 999
-network_wan6_prefix_length: 62
-network_steering_ram_percent: 1
-# dnsmasq port while AdGuard Home owns 53; it binds 53 automatically when AdGuard Home is off.
-network_dnsmasq_port: 54
-network_domain_suffix: internal
-# Internal service zones answered by dnsmasq (apex and every subdomain) and
-# forwarded by AdGuard Home, e.g. [{ domain: example.com, address: 192.0.2.10 }].
-dhcp_zone_addresses: []
-# Port roles: wan (router uplink), trunk (tagged for every active VLAN), access
-# (+ vlan, untagged) and parked. Empty = auto-detect from /etc/board.json; a
-# declared list needs exactly one trunk, and undeclared ports are parked.
-# Router: - { port: eth1, role: wan }
-#         - { port: eth0, role: trunk }
-# AP:     - { port: eth1, role: trunk }
-#         - { port: lan1, role: access, vlan: lan }
-network_ports: []
-# WAN uplink: pppoe (main router) | dhcp | static | none (AP / leaf).
-network_wan_proto: pppoe
-# Static-WAN parameters (network_wan_proto: static) and, in AP mode, the uplink
-# default route and resolvers for the lan management VLAN (empty = no route, so
-# the AP cannot reach the package mirror, NTP or Attended Sysupgrade).
-network_wan_ipaddr: ""
-network_wan_netmask: 255.255.255.0
-network_wan_gateway: ""
-network_wan_dns: []
-# Global IPv6 (WAN6 prefix delegation + per-VLAN /64 + RA + kernel sysctl).
-network_ipv6_enabled: true
-# Fail the slice when the uplink / the IPv6 prefix does not come up (false = warn).
-network_require_wan: true
-network_require_ipv6: true
+    # Minimum accepted PD length.
+    wan6_prefix_length: 62
+  # Fail the slice when the uplink / the IPv6 prefix does not come up (false = warn).
+  checks:
+    require_wan: true
+    require_ipv6: true
+
+# --- DHCP/DNS -----------------------------------------------------------------
+# Mirrors LuCI's DHCP/DNS family. `dnsmasq.port` is the port dnsmasq binds while
+# AdGuard Home owns 53; it binds 53 automatically when AdGuard Home is off.
+dhcp:
+  enabled: true
+  dnsmasq:
+    port: 54
+    domain: internal
+    # Internal service zones answered by dnsmasq (apex and every subdomain) and
+    # forwarded by AdGuard Home, e.g. [{ domain: example.com, address: 192.0.2.10 }].
+    addresses: []
 
 # --- Wireless -----------------------------------------------------------------
 # Mirrors LuCI: `radios.<band>` is the radio's Device Configuration (General

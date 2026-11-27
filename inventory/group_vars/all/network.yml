@@ -1,0 +1,84 @@
+---
+# LuCI "Interfaces": one entry per interface. `id`/`ipv4`/`ipv6` are the VLAN
+# interfaces; `wan` is the routed uplink.
+network_defaults:
+  enabled: true
+  mode: router
+  netmask: 255.255.255.0
+  interfaces:
+    lan:
+      id: 10
+      ipv4: 192.168.10.1
+      enabled: true
+      ipv6: true
+    kid:
+      id: 20
+      ipv4: 192.168.20.1
+      enabled: false
+      ipv6: true
+    guest:
+      id: 30
+      ipv4: 192.168.30.1
+      enabled: false
+      ipv6: true
+    prod:
+      id: 40
+      ipv4: 192.168.40.1
+      enabled: false
+      ipv6: true
+    dev:
+      id: 50
+      ipv4: 192.168.50.1
+      enabled: false
+      ipv6: true
+    iot:
+      id: 60
+      ipv4: 192.168.60.1
+      enabled: false
+      ipv6: true
+    dmz:
+      id: 70
+      ipv4: 192.168.70.1
+      enabled: false
+      ipv6: false
+    wan:
+      proto: pppoe
+      ipv4: ""
+      netmask: 255.255.255.0
+      gateway: ""
+      dns: []
+  devices:
+    ports: []
+    blackhole_vlan: 999
+  globals:
+    steering_ram_percent: 1
+  ipv6:
+    enabled: true
+    wan6_prefix_length: 62
+  checks:
+    require_wan: true
+    require_ipv6: true
+
+network_cfg: "{{ network_defaults | combine(network | default({}, true), recursive=True) }}"
+network_enabled: "{{ network_cfg.enabled }}"
+network_mode: "{{ network_cfg.mode }}"
+network_netmask: "{{ network_cfg.netmask }}"
+
+# The VLAN interfaces are the entries that carry an 802.1Q id; `wan` does not.
+network_vlans: >-
+  {{ network_cfg.interfaces | dict2items
+     | selectattr('value.id', 'defined') | items2dict }}
+network_ports: "{{ network_cfg.devices.ports }}"
+network_blackhole_vlan: "{{ network_cfg.devices.blackhole_vlan }}"
+network_steering_ram_percent: "{{ network_cfg.globals.steering_ram_percent }}"
+network_ipv6_enabled: "{{ network_cfg.ipv6.enabled }}"
+network_wan6_prefix_length: "{{ network_cfg.ipv6.wan6_prefix_length }}"
+network_require_wan: "{{ network_cfg.checks.require_wan }}"
+network_require_ipv6: "{{ network_cfg.checks.require_ipv6 }}"
+
+network_wan_cfg: "{{ network_cfg.interfaces.wan }}"
+network_wan_proto: "{{ network_wan_cfg.proto }}"
+network_wan_ipaddr: "{{ network_wan_cfg.ipv4 }}"
+network_wan_netmask: "{{ network_wan_cfg.netmask }}"
+network_wan_gateway: "{{ network_wan_cfg.gateway }}"
+network_wan_dns: "{{ network_wan_cfg.dns }}"

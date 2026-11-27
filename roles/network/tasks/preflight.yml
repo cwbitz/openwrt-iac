@@ -40,7 +40,7 @@
     that:
       - openwrt_declared_access_vlans | difference(openwrt_vlans_active.keys() | list) | length == 0
     fail_msg: >-
-      network_ports access entries may only name active VLANs
+      network.devices.ports access entries may only name active VLANs
       ({{ openwrt_vlans_active.keys() | join(', ') }}).
     quiet: true
 

@@ -6,7 +6,7 @@
       - firewall_enabled | default(true) | bool
       - dhcp_enabled | default(true) | bool
     fail_msg: >-
-      openNDS needs network_enabled, firewall_enabled and dhcp_enabled: the
+      openNDS needs network.enabled, firewall.enabled and dhcp.enabled: the
       guest VLAN interface, its firewall zone and the DHCP leases it authorises
       clients from must exist on the device. Apply those slices first, or set
       opennds_enabled: false.
@@ -18,7 +18,7 @@
       - opennds_interface in openwrt_vlans_active
     fail_msg: >-
       opennds_interface '{{ opennds_interface }}' is not an enabled VLAN on
-      {{ inventory_hostname }}. Enable it in network_vlans (and run the network
+      {{ inventory_hostname }}. Enable it in network.interfaces (and run the network
       slice) before enabling the captive portal.
 
 - name: Assert the openNDS FAS key is present
@@ -100,7 +100,7 @@
     fail_msg: >-
       opennds_interface '{{ opennds_interface }}' resolves to kernel device
       '{{ opennds_iface_dev }}', which does not exist on {{ inventory_hostname }}.
-      Run the network slice (and keep network_enabled: true) before enabling the
+      Run the network slice (and keep network.enabled: true) before enabling the
       captive portal.
     quiet: true
 

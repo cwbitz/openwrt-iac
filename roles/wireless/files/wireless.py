@@ -326,7 +326,7 @@ def parse_interfaces(raw, network_raw, defaults_raw, keys, enabled_vlans, radios
     interfaces = {}
     for interface, bands in json.loads(raw or "{}").items():
         if interface not in network:
-            fail(f"wireless.interfaces.{interface} has no network_vlans entry.")
+            fail(f"wireless.interfaces.{interface} has no network.interfaces entry.")
         if not isinstance(bands, dict):
             fail(f"wireless.interfaces.{interface} must be a mapping of bands.")
         interfaces[interface] = {}

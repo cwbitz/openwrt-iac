@@ -141,7 +141,7 @@ PORT_PATTERN = re.compile(r"^[A-Za-z0-9_.:-]+$")
 
 
 def parse_ports(raw):
-    """Parse the declared network_ports list passed through the environment."""
+    """Parse the declared network.devices.ports list passed through the environment."""
     text = (raw or "").strip()
     if not text:
         return []
@@ -155,7 +155,7 @@ def parse_ports(raw):
 
 
 def declared_topology(entries, mode, board_ports, board_wan, physical):
-    """Resolve the bridge layout declared through network_ports."""
+    """Resolve the bridge layout declared through network.devices.ports."""
     wan = ""
     trunk = ""
     access = {}
@@ -163,28 +163,28 @@ def declared_topology(entries, mode, board_ports, board_wan, physical):
     seen = {}
     for entry in entries:
         if not isinstance(entry, dict):
-            raise ValueError("every network_ports entry must be a mapping.")
+            raise ValueError("every network.devices.ports entry must be a mapping.")
         port = str(entry.get("port", "")).strip()
         role = str(entry.get("role", "")).strip()
         vlan = str(entry.get("vlan", "")).strip()
         if not port or not PORT_PATTERN.match(port):
-            raise ValueError(f"network_ports has an invalid port {port!r}.")
+            raise ValueError(f"network.devices.ports has an invalid port {port!r}.")
         if port in seen:
-            raise ValueError(f"network_ports lists {port} more than once.")
+            raise ValueError(f"network.devices.ports lists {port} more than once.")
         seen[port] = role
         if role not in PORT_ROLES:
             raise ValueError(
-                f"network_ports role {role!r} on {port} must be one of {', '.join(PORT_ROLES)}."
+                f"network.devices.ports role {role!r} on {port} must be one of {', '.join(PORT_ROLES)}."
             )
         if role == "wan":
             if mode == "ap":
                 raise ValueError("an AP has no WAN port; declare its uplink as role: trunk.")
             if wan:
-                raise ValueError("network_ports declares more than one wan port.")
+                raise ValueError("network.devices.ports declares more than one wan port.")
             wan = port
         elif role == "trunk":
             if trunk:
-                raise ValueError("network_ports declares more than one trunk port.")
+                raise ValueError("network.devices.ports declares more than one trunk port.")
             if vlan:
                 raise ValueError(f"trunk port {port} must not carry a vlan.")
             trunk = port
@@ -197,11 +197,11 @@ def declared_topology(entries, mode, board_ports, board_wan, physical):
                 raise ValueError(f"parked port {port} must not carry a vlan.")
             parked.append(port)
     if not trunk:
-        raise ValueError("network_ports needs exactly one role: trunk port.")
+        raise ValueError("network.devices.ports needs exactly one role: trunk port.")
     known = set(physical) | set(board_ports)
     for port in seen:
         if port not in known:
-            raise ValueError(f"network_ports port {port} is not an Ethernet port on this device.")
+            raise ValueError(f"network.devices.ports port {port} is not an Ethernet port on this device.")
     for port in board_ports:
         if port in seen or port == wan:
             continue

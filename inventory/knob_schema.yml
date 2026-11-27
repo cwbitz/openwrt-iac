@@ -8,10 +8,7 @@ operator_knob_schema:
   firewall: "firewall is not defined or firewall is mapping"
   packages_enabled: "packages_enabled is not defined or packages_enabled is boolean"
   wireless: "wireless is not defined or wireless is mapping"
-  dhcp_enabled: "dhcp_enabled is not defined or dhcp_enabled is boolean"
-  dhcp_zone_addresses: >-
-    dhcp_zone_addresses is not defined or ((dhcp_zone_addresses is sequence) and
-    not (dhcp_zone_addresses is string) and not (dhcp_zone_addresses is mapping))
+  dhcp: "dhcp is not defined or dhcp is mapping"
   apk_mirror: >-
     (apk_mirror | default('', true) | string | trim) == ''
     or (apk_mirror | string) is match('^https?://[^\s]+$')
@@ -27,36 +24,6 @@ operator_knob_schema:
   suricata: "suricata is not defined or suricata is mapping"
   usteer: "usteer is not defined or usteer is mapping"
   sqm: "sqm is not defined or sqm is mapping"
-  network_enabled: "network_enabled is not defined or network_enabled is boolean"
-  network_mode: "network_mode is not defined or (network_mode | string) in [\"router\", \"ap\"]"
-  network_vlans: "network_vlans is not defined or network_vlans is mapping"
-  network_netmask: "network_netmask is not defined or network_netmask is string"
-  network_blackhole_vlan: "network_blackhole_vlan is not defined or ((network_blackhole_vlan is number) and not (network_blackhole_vlan is boolean))"
-  network_wan6_prefix_length: >-
-    network_wan6_prefix_length is not defined or ((network_wan6_prefix_length is number) and
-    not (network_wan6_prefix_length is boolean))
-  network_steering_ram_percent: >-
-    (network_steering_ram_percent | default('', true) | string | trim) == '' or
-    (((network_steering_ram_percent | string) is match('^[0-9]+$')) and
-    ((network_steering_ram_percent | int) >= 0) and ((network_steering_ram_percent | int) <= 100))
-  network_dnsmasq_port: >-
-    (network_dnsmasq_port | default('', true) | string | trim) == '' or
-    (((network_dnsmasq_port | string) is match('^[0-9]+(-[0-9]+)?$')) and
-    ((network_dnsmasq_port | string | regex_replace('-[0-9]+$', '') | int) >= 1) and
-    ((network_dnsmasq_port | string | regex_replace('^[0-9]+-', '') | int) <= 65535))
-  network_domain_suffix: "network_domain_suffix is not defined or network_domain_suffix is string"
-  network_ports: >-
-    network_ports is not defined or ((network_ports is sequence) and
-    not (network_ports is string) and not (network_ports is mapping))
-  network_wan_proto: "network_wan_proto is not defined or (network_wan_proto | string) in [\"pppoe\", \"dhcp\", \"static\", \"none\"]"
-  network_wan_ipaddr: "network_wan_ipaddr is not defined or network_wan_ipaddr is string or network_wan_ipaddr is number"
-  network_wan_netmask: "network_wan_netmask is not defined or network_wan_netmask is string"
-  network_wan_gateway: >-
-    (network_wan_gateway | default('', true) | string | trim) == '' or
-    ((network_wan_gateway | string | trim) is match('^([0-9]{1,3}\.){3}[0-9]{1,3}$'))
-  network_wan_dns: "network_wan_dns is not defined or ((network_wan_dns is sequence) and not (network_wan_dns is string) and not (network_wan_dns is mapping))"
-  network_ipv6_enabled: "network_ipv6_enabled is not defined or network_ipv6_enabled is boolean"
-  network_require_wan: "network_require_wan is not defined or network_require_wan is boolean"
-  network_require_ipv6: "network_require_ipv6 is not defined or network_require_ipv6 is boolean"
+  network: "network is not defined or network is mapping"
   adguardhome_enabled: "adguardhome_enabled is not defined or adguardhome_enabled is boolean"
   honk: "honk is not defined or honk is mapping"

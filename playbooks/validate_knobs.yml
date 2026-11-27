@@ -26,6 +26,65 @@
       loop_control:
         label: "{{ item.key }}"
 
+    - name: Validate the network knobs
+      ansible.builtin.assert:
+        that:
+          - network_cfg is mapping
+          - network_cfg.enabled is boolean
+          - (network_cfg.mode | string) in ['router', 'ap']
+          - network_cfg.netmask is string
+          - network_cfg.interfaces is mapping
+          - network_cfg.interfaces.wan is mapping
+          - network_cfg.devices is mapping
+          - network_cfg.devices.ports is sequence
+          - not (network_cfg.devices.ports is string)
+          - not (network_cfg.devices.ports is mapping)
+          - network_cfg.devices.blackhole_vlan is number
+          - not (network_cfg.devices.blackhole_vlan is boolean)
+          - network_cfg.globals is mapping
+          - (network_cfg.globals.steering_ram_percent | default('', true) | string) is match('^[0-9]+$')
+          - (network_cfg.globals.steering_ram_percent | int) >= 0
+          - (network_cfg.globals.steering_ram_percent | int) <= 100
+          - network_cfg.ipv6 is mapping
+          - network_cfg.ipv6.enabled is boolean
+          - network_cfg.ipv6.wan6_prefix_length is number
+          - not (network_cfg.ipv6.wan6_prefix_length is boolean)
+          - network_cfg.checks is mapping
+          - network_cfg.checks.require_wan is boolean
+          - network_cfg.checks.require_ipv6 is boolean
+        fail_msg: "{{ inventory_hostname }}: invalid network mapping"
+        quiet: true
+
+    - name: Validate the network WAN interface
+      ansible.builtin.assert:
+        that:
+          - (network_cfg.interfaces.wan.proto | string) in ['pppoe', 'dhcp', 'static', 'none']
+          - network_cfg.interfaces.wan.ipv4 is string or network_cfg.interfaces.wan.ipv4 is number
+          - network_cfg.interfaces.wan.netmask is string
+          - (network_cfg.interfaces.wan.gateway | default('', true) | string | trim) == ''
+            or ((network_cfg.interfaces.wan.gateway | string | trim) is match('^([0-9]{1,3}\.){3}[0-9]{1,3}$'))
+          - network_cfg.interfaces.wan.dns is sequence
+          - not (network_cfg.interfaces.wan.dns is string)
+          - not (network_cfg.interfaces.wan.dns is mapping)
+        fail_msg: "{{ inventory_hostname }}: invalid network.interfaces.wan"
+        quiet: true
+
+    - name: Validate the DHCP/DNS knobs
+      ansible.builtin.assert:
+        that:
+          - dhcp_cfg is mapping
+          - dhcp_cfg.enabled is boolean
+          - dhcp_cfg.dnsmasq is mapping
+          - (dhcp_cfg.dnsmasq.port | string) is match('^[0-9]+(-[0-9]+)?$')
+          - (dhcp_cfg.dnsmasq.port | string | regex_replace('-[0-9]+$', '') | int) >= 1
+          - (dhcp_cfg.dnsmasq.port | string | regex_replace('^[0-9]+-', '') | int) <= 65535
+          - dhcp_cfg.dnsmasq.domain is string
+          - dhcp_cfg.dnsmasq.addresses is sequence
+          - not (dhcp_cfg.dnsmasq.addresses is string)
+          - not (dhcp_cfg.dnsmasq.addresses is mapping)
+        fail_msg: "{{ inventory_hostname }}: invalid dhcp mapping"
+        quiet: true
+
     - name: Reject two IDS engines on the same device
       ansible.builtin.assert:
         that:
@@ -132,7 +191,7 @@
           - item.value.ipv4 | default('') is string
           - item.value.enabled | default(false) is boolean
           - item.value.ipv6 | default(false) is boolean
-        fail_msg: "{{ inventory_hostname }}: invalid network_vlans.{{ item.key }}"
+        fail_msg: "{{ inventory_hostname }}: invalid network.interfaces.{{ item.key }}"
         quiet: true
       loop: "{{ network_vlans | dict2items }}"
       loop_control:
@@ -360,7 +419,7 @@
           - (item.role != 'access') or (item.vlan | default('') | string | length) > 0
           - (item.vlan | default('') | string | length) == 0 or item.role == 'access'
           - (item.role != 'access') or (item.vlan in validate_active_vlans)
-        fail_msg: "{{ inventory_hostname }}: invalid network_ports entry {{ item.port | default('?') }}"
+        fail_msg: "{{ inventory_hostname }}: invalid network.devices.ports entry {{ item.port | default('?') }}"
         quiet: true
       loop: "{{ network_ports | default([]) }}"
       loop_control:
@@ -382,7 +441,7 @@
           - (network_mode | default('router')) != 'ap'
             or (validate_declared_ports | selectattr('role', 'equalto', 'wan') | list | length) == 0
         fail_msg: >-
-          {{ inventory_hostname }}: network_ports must list each port once,
+          {{ inventory_hostname }}: network.devices.ports must list each port once,
           declare exactly one trunk, at most one wan (router only), and no wan
           on an AP.
         quiet: true
@@ -394,7 +453,7 @@
           - (item.domain | default('') | string) is match('^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$')
           - (item.address | default('') | string) is match('^([0-9]{1,3}\.){3}[0-9]{1,3}$')
         fail_msg: >-
-          {{ inventory_hostname }}: invalid dhcp_zone_addresses entry — each
+          {{ inventory_hostname }}: invalid dhcp.dnsmasq.addresses entry — each
           needs a lowercase domain and an IPv4 address.
         quiet: true
       loop: "{{ dhcp_zone_addresses | default([]) }}"
@@ -413,7 +472,7 @@
           - 999 not in (network_vlans | dict2items | map(attribute='value') | map(attribute='id') | map('int') | list)
         fail_msg: >-
           {{ inventory_hostname }}: invalid VLAN plan — IDs must be unique in
-          1-4094, network_blackhole_vlan must be 2-4094 and must not collide
+          1-4094, network.devices.blackhole_vlan must be 2-4094 and must not collide
           with an active VLAN, and VLAN 999 is reserved for the switch parking
           PVID.
         quiet: true

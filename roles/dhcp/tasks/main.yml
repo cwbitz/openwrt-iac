@@ -58,7 +58,7 @@
           Nothing listens on UDP 53 after the dhcp slice: dnsmasq is on
           {{ dhcp_dnsmasq_port }} because adguardhome_enabled declares AdGuard
           Home as the :53 owner, but AdGuard Home is not running. Deploy the
-          adguardhome slice, or set network_dnsmasq_port to 53 to keep dnsmasq
+          adguardhome slice, or set dhcp.dnsmasq.port to 53 to keep dnsmasq
           on the standard port.
       when:
         - not (ansible_check_mode | default(false))
