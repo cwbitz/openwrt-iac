@@ -407,7 +407,7 @@ attendedsysupgrade_check_for_upgrades: true
 # is operator-owned.
 adguardhome_enabled: false
 
-# --- honk (honk_enabled) ------------------------------------------------------
+# --- honk (honk.enabled) ------------------------------------------------------
 # eBPF transparent proxy from the signed daeuniverse apk feed (OpenWrt 25.12+,
 # Linux 6.12+). The role installs the package and the geo data, then deploys
 # every top-level *.dae file from inventory/host_vars/<host>/.config/honk/
@@ -416,12 +416,15 @@ adguardhome_enabled: false
 # files, not /etc/honk. A 2*-routing.dae fragment adds operator rules (DNS is
 # optional and merges when present); 99-custom-routing.dae holds the broad
 # catch-alls and loads last.
-honk_enabled: false
-# Deploy the NFQUEUE cleanup guard; only meaningful when honk runs its nft queue.
-honk_nfqueue_enabled: false
-# Where the geosite/geoip assets are downloaded from when the v2ray packages
-# ship none (one `geosite.dat` / `geoip.dat` per directory).
-honk_geodata_base_url: https://gh-proxy.com/https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/release
+honk:
+  enabled: false
+  # Deploy the NFQUEUE cleanup guard; only meaningful when honk runs its nft queue.
+  nfqueue_enabled: false
+  # Start honk at boot (honk.config.enabled); false leaves it stopped until started.
+  start_at_boot: true
+  # Where the geosite/geoip assets are downloaded from when the v2ray packages
+  # ship none (one `geosite.dat` / `geoip.dat` per directory).
+  geodata_base_url: https://gh-proxy.com/https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/release
 
 # --- openNDS captive portal (opennds.enabled) ---------------------------------
 opennds:

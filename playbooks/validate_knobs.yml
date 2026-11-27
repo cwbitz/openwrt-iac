@@ -59,6 +59,17 @@
         fail_msg: "{{ inventory_hostname }}: invalid adguardhome_enabled"
         quiet: true
 
+    - name: Validate the honk knobs
+      ansible.builtin.assert:
+        that:
+          - (honk | default({})).enabled | default(false) is boolean
+          - (honk | default({})).nfqueue_enabled | default(false) is boolean
+          - (honk | default({})).start_at_boot | default(true) is boolean
+          - (honk | default({})).geodata_base_url | default('') | string | trim == ''
+            or ((honk | default({})).geodata_base_url | string) is match('^https?://[^\s]+$')
+        fail_msg: "{{ inventory_hostname }}: invalid honk mapping"
+        quiet: true
+
     - name: Validate the Snort3 knobs
       ansible.builtin.assert:
         that:

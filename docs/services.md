@@ -72,7 +72,7 @@ it crash-loops on startup. Enable it together with `dhcp_enabled` (the dhcp
 slice moves dnsmasq off `:53`).
 
 
-## honk (`honk_enabled`)
+## honk (`honk.enabled`)
 
 Installs honk from the signed daeuniverse apk feed
 (`https://openwrt.daeuniverse.org/`): the slice adds the feed signing key, writes
@@ -89,7 +89,7 @@ images do, which the slice handles.
 `geosite.dat`/`geoip.dat` are required by every `geosite:`/`geoip:` rule. Some
 `v2ray-geo*` builds install only dangling links, so the slice resolves them
 against `/usr/share/xray`, and downloads both files from
-`honk_geodata_base_url` into `/usr/share/v2ray` when the device has none; the
+`honk.geodata_base_url` into `/usr/share/v2ray` when the device has none; the
 `/usr/share/honk` links are then repointed at them. The slice also keeps the
 `v2ray-geoip`/`v2ray-geosite` packages on the feed versions: a package added
 from a local file carries an identity-hash (`><`) world constraint that blocks
@@ -159,6 +159,10 @@ routing {
 
 The role fails with an actionable message when a required file is missing;
 `2*-routing.dae` and `99-custom-routing.dae` extension files are optional.
+
+The slice sets `honk.config.enabled` from `honk.start_at_boot` (default `true`):
+the rc.d link alone does not start honk at boot, because the init script gates
+`boot()` on that UCI option.
 
 ### Routing extensions
 
@@ -514,7 +518,7 @@ group). `domain++` routes on the sniffed SNI/Host instead.
 
 ### LAN resolver failover
 
-`honk-dns-failover` is a procd watcher installed with `honk_enabled`. It
+`honk-dns-failover` is a procd watcher installed with `honk.enabled`. It
 identifies honk's DNS endpoint from the kernel's socket-to-process mapping
 (`netstat -lnup -p`): an IPv4 UDP listener whose program is `honk-core`, with
 a wildcard bind normalized to loopback. That address+port is persisted in
@@ -602,7 +606,7 @@ Upgrades arrive through the feed (`apk upgrade honk`); the LuCI page is
 forwarded LAN UDP in NFQUEUE — honk owns the `inet honk_nfqueue` table (queue
 320). The table is reclaimed when honk starts, but a stopped or crashed honk
 leaves it behind and queued LAN UDP is dropped while no listener exists. While
-`honk_enabled`, the role also installs `honk-nfqueue-guard`: a procd service
+`honk.enabled`, the role also installs `honk-nfqueue-guard`: a procd service
 that watches the `honk-core` process, procd's service state and the kernel's
 NFQUEUE listener list. It deletes the table once honk is gone (both signals
 down for two 5-second polls, ~10 seconds) or once a live honk has not consumed

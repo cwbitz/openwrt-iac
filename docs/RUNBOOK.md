@@ -28,7 +28,7 @@ not a reason to skip.
       added; the internal `make python-remove` removes exactly those, leaves
       `/etc/config/*.orig` intact, and the next `make deploy` reinstalls the
       runtime.
-- [ ] Disabling a service slice (`adguardhome_enabled`, `honk_enabled`,
+- [ ] Disabling a service slice (`adguardhome_enabled`, `honk.enabled`,
       `opennds.enabled`, `snort3.enabled`, `suricata.enabled`,
       `monitoring_enabled`) stops and disables its service(s) without touching
       the rest; re-enabling starts them again.
@@ -64,7 +64,7 @@ not a reason to skip.
       (`apk` path).
 - [ ] Monitoring listens only on the declared interface and port; a probe from
       outside that interface fails.
-- [ ] With `honk_enabled`: the apk feed and `honk`/`luci-app-honk` install and a
+- [ ] With `honk.enabled`: the apk feed and `honk`/`luci-app-honk` install and a
       second run reports `changed=0`.
 - [ ] A per-host `inventory/host_vars/<host>/.config/honk/*.dae` set is deployed
       to `/etc/honk/` (converge), a second run reports `changed=0`, and an edit
@@ -80,12 +80,12 @@ not a reason to skip.
       removes `inet honk_nfqueue` within ~10 seconds (the `honk-nfqueue-guard`
       procd service) and LAN UDP resumes; a SIGKILLed but wedged honk is
       cleaned up within ~30 seconds; starting honk recreates the table.
-- [ ] With `honk_enabled`: stopping honk leaves LAN DNS resolving
+- [ ] With `honk.enabled`: stopping honk leaves LAN DNS resolving
       (`fallback_dns` answers, then `honk-dns-failover` replaces the endpoint it
       confirmed from `netstat -p` with AliDNS within ~10 seconds) instead of
       blackholing the LAN; starting honk moves the resolver back to the endpoint
       honk actually listens on and resolution to its proxy groups.
-- [ ] With `honk_enabled` and `adguardhome_enabled: false`: AGH is stopped,
+- [ ] With `honk.enabled` and `adguardhome_enabled: false`: AGH is stopped,
       dnsmasq moves to 53, and the same switch happens in the `config dnsmasq`
       section's general `list server` entry; a running honk that answers
       `SERVFAIL` to the watcher's probe moves to AliDNS after three probes and

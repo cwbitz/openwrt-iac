@@ -312,10 +312,15 @@
     key: honk.config.config_file
     value: /etc/honk/config.dae
 
+- name: Start the honk service at boot
+  openwrt_uci:
+    key: honk.config.enabled
+    value: "{{ honk_start_at_boot | default(true) | bool | ternary('1', '0') }}"
+
 - name: Enable and start the honk service
   community.general.openwrt_init:
     name: honk
-    enabled: true
+    enabled: "{{ honk_start_at_boot | default(true) | bool }}"
     state: started
 
 - name: Install the NFQUEUE cleanup guard

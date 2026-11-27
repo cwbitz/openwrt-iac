@@ -59,8 +59,4 @@ operator_knob_schema:
   network_require_wan: "network_require_wan is not defined or network_require_wan is boolean"
   network_require_ipv6: "network_require_ipv6 is not defined or network_require_ipv6 is boolean"
   adguardhome_enabled: "adguardhome_enabled is not defined or adguardhome_enabled is boolean"
-  honk_enabled: "honk_enabled is not defined or honk_enabled is boolean"
-  honk_nfqueue_enabled: "honk_nfqueue_enabled is not defined or honk_nfqueue_enabled is boolean"
-  honk_geodata_base_url: >-
-    (honk_geodata_base_url | default('', true) | string | trim) == '' or
-    (honk_geodata_base_url | string) is match('^https?://[^\s]+$')
+  honk: "honk is not defined or honk is mapping"
