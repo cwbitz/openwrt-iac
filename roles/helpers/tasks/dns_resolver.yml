@@ -29,13 +29,12 @@
   loop: >-
     {{ dns_resolver_uci.stdout | default('')
        | regex_findall('(?m)^dhcp\.([^.]+)=dnsmasq$') }}
-  when: not (dhcp_enabled | default(true) | bool)
   register: dns_resolver_port_result
 
 - name: Restart dnsmasq after the resolver port change
   ansible.builtin.command:
     argv: [/etc/init.d/dnsmasq, restart]
   when:
-    - not (dhcp_enabled | default(true) | bool)
+    - dhcp_enabled | default(true) | bool
     - dns_resolver_port_result is changed
   changed_when: true

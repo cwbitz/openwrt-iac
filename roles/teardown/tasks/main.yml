@@ -12,6 +12,8 @@
   ansible.builtin.include_role:
     name: helpers
     tasks_from: dns_resolver
+    apply:
+      tags: [adguardhome]
   when:
     - not (adguardhome_enabled | default(false) | bool)
     - not (ansible_check_mode | default(false))
