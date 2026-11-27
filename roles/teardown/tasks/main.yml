@@ -31,7 +31,9 @@
 - name: "Teardown: converge a disabled openNDS slice off"
   ansible.builtin.import_tasks: off.yml
   vars:
-    teardown_services: [opennds]
+    teardown_services: >-
+      {{ ['opennds']
+         + (['lighttpd'] if (opennds_fas_mode | default('local')) == 'local' else []) }}
   when:
     - not (opennds_enabled | default(false) | bool)
     - not (ansible_check_mode | default(false))
