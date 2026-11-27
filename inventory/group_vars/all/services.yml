@@ -24,7 +24,7 @@ opennds_defaults:
   fas_path: /fas-aes.php
   walled_garden_fqdn: []
   walled_garden_ports: []
-  session_timeout: ""
+  session_timeout: 1440
   uploadrate: ""
   downloadrate: ""
   uploadquota: ""

@@ -465,8 +465,8 @@ opennds:
   # Port entries admit every host on that port; 443 pre-auth opens all HTTPS.
   # A remote FAS already admits its own host and 443 by itself.
   walled_garden_ports: []
-  # Empty = unlimited / openNDS default.
-  session_timeout: ""
+  # Minutes per client session; 1440 = 24 hours.
+  session_timeout: 1440
   uploadrate: ""
   downloadrate: ""
   uploadquota: ""
