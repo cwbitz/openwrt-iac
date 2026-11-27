@@ -68,7 +68,7 @@ Installs AdGuard Home and **converges** `/etc/adguardhome/adguardhome.yaml` from
 The project owns the file, so upstreams, the private PTR resolver, filters,
 rewrites and the admin account are edited in the per-host source, not in the UI. The
 seeded YAML's `schema_version` MUST be >= the schema the installed AGH ships, or
-it crash-loops on startup. Enable it together with `dhcp_enabled` (the dhcp
+it crash-loops on startup. Enable it together with `dhcp.enabled` (the dhcp
 slice moves dnsmasq off `:53`).
 
 
@@ -167,7 +167,7 @@ traffic. The `network` slice builds a VLAN-filtering bridge, so every subnet
 lives on its own `br-lan.<id>` device and a hook on `br-lan` alone sees no
 tagged frame: that VLAN then connects directly, and every proxied site on it
 times out while the router's own traffic still works. List every active VLAN
-device (`network_vlans` plus the always-on `lan`), comma separated. The slice
+device (`network.interfaces` plus the always-on `lan`), comma separated. The slice
 asserts the list covers the active VLANs before it deploys the configuration,
 so a missing device fails the run instead of silently degrading the proxy.
 
@@ -479,7 +479,7 @@ A leak appears only when one of these is changed:
   placed before an IPv6 guard);
 - honk stops intercepting IPv6 while a public prefix is still handed out.
 
-For an IPv4-only node pool, keep LAN IPv6 off (`network_vlans.*.ipv6: false`)
+For an IPv4-only node pool, keep LAN IPv6 off (`network.interfaces.*.ipv6: false`)
 and set AdGuard Home's `aaaa_disabled: true` so the first resolver never returns
 an AAAA answer. If LAN IPv6 is handed out while the pool stays IPv4-only, add
 `ipversion(6) -> block` to `00-default-routing.dae` as a fail-closed guard; it is an
@@ -500,12 +500,12 @@ dip(geoip:private) -> direct(must)
 `must` is what keeps :53 away from honk's DNS module. honk listens on a loopback
 address (`dns { bind: '127.0.0.1:53535' }`) and AGH forwards non-local names to
 it (`dns.upstream_dns: [127.0.0.1:53535]`), while `*.<domain_suffix>` keeps
-going to dnsmasq on `network_dnsmasq_port`. Any local zone that still reaches
+going to dnsmasq on `dhcp.dnsmasq.port`. Any local zone that still reaches
 honk (e.g. `lan` when AGH has no explicit server for it) must point at dnsmasq,
 not AGH, or the query loops AGH -> honk -> AGH. The watcher also keeps dnsmasq
 free of a general public upstream, so it resolves only the zones AGH forwards
 to it. The `adguardhome` and `honk` roles converge the switch: AGH enabled
-keeps dnsmasq on `network_dnsmasq_port` and starts AGH; AGH disabled stops it
+keeps dnsmasq on `dhcp.dnsmasq.port` and starts AGH; AGH disabled stops it
 and moves dnsmasq to 53, whether or not the `dhcp` slice is enabled. AGH
 therefore depends on honk for external resolution, so its `fallback_dns`
 carries direct resolvers (`223.5.5.5`, `119.29.29.29`): a stopped or crashed
@@ -552,7 +552,7 @@ position in an upstream list is assumed. It manages the LAN resolver:
 The `dhcp`, `adguardhome` and `honk` roles share the resolver task
 (`roles/helpers/tasks/dns_resolver.yml`): it stops AGH when the slice is
 disabled and, without the `dhcp` slice owning `/etc/config/dhcp`, moves dnsmasq
-between 53 and `network_dnsmasq_port`. The `dhcp` role renders the same port
+between 53 and `dhcp.dnsmasq.port`. The `dhcp` role renders the same port
 when it manages the file.
 
 The watcher probes the discovered endpoint with a foreign DNS query
@@ -600,7 +600,7 @@ therefore stays with dnsmasq instead of going to a public resolver; AdGuard Home
 answers only the private zones it explicitly forwards.
 
 An internal service zone the operator owns (a public domain used split-horizon,
-for example) belongs to dnsmasq as well: declare it in `dhcp_zone_addresses`,
+for example) belongs to dnsmasq as well: declare it in `dhcp.dnsmasq.addresses`,
 which renders `address=/<domain>/<address>` into every dnsmasq instance, and add
 `[/<domain>/]127.0.0.1:54` to AdGuard Home's upstreams plus one `suffix:` to the
 honk `local` routing rule. Write the zone once, in the authoritative server; a
@@ -765,7 +765,7 @@ The package's post-install script otherwise enables and starts openNDS with the
 default `br-lan` config before the guest interface exists, which blocks HTTP for
 clients outside its DHCP leases (LuCI included); skipping the script keeps it
 stopped until the slice has set `gatewayinterface` and the firewall hook. The
-slice requires `network_enabled`, `firewall_enabled` and `dhcp_enabled`, and
+slice requires `network.enabled`, `firewall.enabled` and `dhcp.enabled`, and
 asserts the guest kernel device exists before it starts the service. `opennds.fas_mode` is
 `local` (a PHP FAS on the router, `fas_secure 2`) or `remote` (an external HTTPS
 FAS, `fas_secure 3`; also set `opennds.fas_host`, `opennds.fas_port: 443`).

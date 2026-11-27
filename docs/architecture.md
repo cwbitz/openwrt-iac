@@ -9,13 +9,13 @@ openwrt`:
 | --- | --- | --- | --- |
 | `bootstrap` | `always` | — | installs the minimal Python runtime and records it for rollback |
 | `secrets` | `always` | — | provisions the per-host vault through `roles/helpers` |
-| `network` | `network` | `network_enabled` | link/switch preflight, VLAN bridge, WAN, IPv4/IPv6 |
+| `network` | `network` | `network.enabled` | link/switch preflight, VLAN bridge, WAN, IPv4/IPv6 |
 | `system` | `system` | `system_enabled` | hostname, timezone, NTP, dropbear, root key, LuCI theme |
 | `packages` | `packages` | `packages_enabled` | AdGuard Home/extra packages, SQM shaping |
 | `wireless` | `wireless` | `wireless.enabled` | radio Device Configuration, per-band SSID/security/advanced/roaming |
 | `usteer` | `usteer` | `usteer.enabled` | 802.11k/v/BTM client and band steering; requires a full wpad |
-| `dhcp` | `dhcp` | `dhcp_enabled` | per-zone dnsmasq instances; renders the resolver port when it owns `/etc/config/dhcp` |
-| `firewall` | `firewall` | `firewall_enabled` | default-deny zones + `firewall_custom_rules` |
+| `dhcp` | `dhcp` | `dhcp.enabled` | per-zone dnsmasq instances; renders the resolver port when it owns `/etc/config/dhcp` |
+| `firewall` | `firewall` | `firewall.enabled` | default-deny zones + `firewall.custom_rules` |
 | `adguardhome` | `adguardhome` | `adguardhome_enabled` | seeds the per-host `.config/adguardhome/AdGuardHome.yaml` once; owns the AGH service state and the resolver switch |
 | `honk` | `honk` | `honk.enabled` | honk install + geo data; deploys the split per-host `.config/honk/*.dae` configuration (converge); runs the shared resolver switch and the DNS failover watcher |
 | `opennds` | `opennds` | `opennds.enabled` | captive portal, local/remote FAS |
@@ -38,14 +38,16 @@ service state and the dnsmasq 53/54 port) stays correct even when the `dhcp`
 slice is disabled.
 
 Roles are listed statically in the play, so every role's `defaults/` and `vars/`
-load before the first task and the knob namespace stays flat: a role may consume
-a knob another role declares (e.g. `dhcp`, `firewall`, `wireless` and `opennds`
-read `network_vlans`), while exactly one role declares each default. Each role
-follows the same layout:
+load before the first task. The operator surface is nested per UCI package, and
+the committed `inventory/group_vars/all/` files derive the flat names the roles
+consume: a role may read another family's derived names (e.g. `dhcp`,
+`firewall`, `wireless` and `opennds` read `network_vlans`), while the defaults
+live in one place. Each role follows the same layout:
 
-- `defaults/main.yml` — the operator-knob fallbacks (mirrored by
+- `defaults/main.yml` — the role's operator-knob fallbacks (mirrored by
   `inventory/host_vars/example/main.yml`, audited by
-  `scripts/audit_example_knobs.py`).
+  `scripts/audit_example_knobs.py`); the `network` and `dhcp` defaults live in
+  `inventory/group_vars/all/` like the other nested families.
 - `vars/main.yml` — secret bridges (`vault_*` → de-prefixed name) and
   role-internal constants.
 - `tasks/main.yml` — the slice's tasks; extra task files are `import_tasks`-ed

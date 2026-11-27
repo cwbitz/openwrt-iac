@@ -32,16 +32,16 @@ not a reason to skip.
       `opennds.enabled`, `snort3.enabled`, `suricata.enabled`,
       `monitoring_enabled`) stops and disables its service(s) without touching
       the rest; re-enabling starts them again.
-- [ ] Disabling a core slice (`network_enabled`, `system_enabled`,
-      `packages_enabled`, `wireless.enabled`, `dhcp_enabled`,
-      `firewall_enabled`) stops managing it: the last applied state keeps
+- [ ] Disabling a core slice (`network.enabled`, `system_enabled`,
+      `packages_enabled`, `wireless.enabled`, `dhcp.enabled`,
+      `firewall.enabled`) stops managing it: the last applied state keeps
       running (the documented way to keep a network while migrating), and
       re-enabling converges it again.
 
 ### Network, DHCP/DNS and wireless
 
 - [ ] VLANs, bridge and WAN match the declared topology; the WAN protocol
-      (PPPoE/DHCP/static/none) comes up and IPv6 follows `network_ipv6_enabled`.
+      (PPPoE/DHCP/static/none) comes up and IPv6 follows `network.ipv6.enabled`.
 - [ ] The LAN management address behaves as documented: a change away from
       `ansible_host` fails the run with one actionable message, then
       `ansible_host` is updated and the next run converges; `make hostkeys`
@@ -139,7 +139,7 @@ not a reason to skip.
       errors"), which leaves the previous ruleset running and no firewall after
       a reboot.
 - [ ] The `dhcp` slice leaves a working resolver on port 53: when
-      `adguardhome_enabled` is true, dnsmasq moves to `network_dnsmasq_port` and
+      `adguardhome_enabled` is true, dnsmasq moves to `dhcp.dnsmasq.port` and
       AdGuard Home must own 53. Deploying `dhcp` without `adguardhome` leaves
       53 empty and breaks DNS for every VLAN; the slice now fails the run with
       that guidance instead of reporting success.

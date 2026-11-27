@@ -22,7 +22,7 @@ Each concern is a slice with its own enable toggle and `--tags` value:
 - **network** — VLAN-aware `br-lan` bridge, 802.1Q VLANs, a parameterized WAN
   (`pppoe`/`dhcp`/`static`/`none`), a global IPv6 switch (WAN6 DHCPv6 + prefix
   delegation, per-VLAN IPv6 and RA), per-VLAN static IPv4 and packet steering;
-  `network_mode: ap` bridges the uplink into `br-lan` for a pure access point.
+  `network.mode: ap` bridges the uplink into `br-lan` for a pure access point.
 - **system** — hostname, timezone, NTP sync, key-only dropbear, LuCI theme.
 - **packages** — apk mirror, AdGuard Home, openNDS, Attended Sysupgrade, SQM
   (cake) and an arbitrary extra-package list (`openwrt_extra_packages`). The
@@ -119,12 +119,12 @@ settings live in each device's `inventory/host_vars/<host>/main.yml` (see
 
 | Setting | Main router | Bypass router | Pure AP |
 | --- | --- | --- | --- |
-| `network_mode` | `router` | `router` | `ap` |
-| `network_wan_proto` | `pppoe` | `dhcp` (or `static`) | forced `none` |
-| `network_vlans` | `192.168.x.1` | own subnets | `192.168.x.2` (same VLANs) |
-| `network_ipv6_enabled` | `true` | `false` | `false` |
-| `dhcp_enabled` | `true` | `false` | `false` |
-| `firewall_enabled` | `true` | `true` | `true` (permissive, LAN-only) |
+| `network.mode` | `router` | `router` | `ap` |
+| `network.interfaces.wan.proto` | `pppoe` | `dhcp` (or `static`) | forced `none` |
+| `network.interfaces` | `192.168.x.1` | own subnets | `192.168.x.2` (same VLANs) |
+| `network.ipv6.enabled` | `true` | `false` | `false` |
+| `dhcp.enabled` | `true` | `false` | `false` |
+| `firewall.enabled` | `true` | `true` | `true` (permissive, LAN-only) |
 | Router-only extras | SQM/AdGuard | as needed | all off |
 
 Every slice has an enable toggle, overridable per host (see
@@ -251,10 +251,10 @@ the manifest and `CHANGELOG.md` are owned by release-please.
 `network`, `dhcp` and `firewall` rebuild the management path (VLANs/IP, DNS/DHCP,
 zones) and `system` can disable SSH password auth, so each can lock you out.
 `system` refuses to disable password auth unless `root_ssh_pubkey_file` is set.
-The `network` slice applies `network_vlans.lan.ipv4` and does **not** follow a
+The `network` slice applies `network.interfaces.lan.ipv4` and does **not** follow a
 changed LAN management IP: the run fails with an actionable message, you set
 `ansible_host` in the gitignored `inventory/hosts.yml` and re-run (`make
 hostkeys` then trusts the new address). The roles never edit the
 inventory. An initial run is disruptive by design; the `network` slice always
-runs, so for test devices keep `dhcp_enabled` and `firewall_enabled` off until
+runs, so for test devices keep `dhcp.enabled` and `firewall.enabled` off until
 you have physical or console access.

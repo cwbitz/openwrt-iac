@@ -103,6 +103,13 @@ category, not as flat `<package>_<key>` names:
 - `system:` — `/etc/config/system` and dropbear (`hostname`, `timezone`,
   `timezone_code`, `ntp_servers`, `luci_mediaurlbase`, `manage_dropbear`,
   `password_auth`, `enabled`).
+- `network:` — `enabled`, `mode`, `netmask`, `interfaces`, `devices`, `globals`,
+  `ipv6`, `checks`. `interfaces.<zone>` is a VLAN (`id`, `ipv4`, `enabled`,
+  `ipv6`); `interfaces.wan` is the uplink (`proto`, `ipv4`, `netmask`,
+  `gateway`, `dns`). `devices` holds `ports` and `blackhole_vlan`, `globals`
+  holds `steering_ram_percent`, `ipv6` holds `enabled`/`wan6_prefix_length`, and
+  `checks` holds `require_wan`/`require_ipv6`.
+- `dhcp:` — `enabled` and `dnsmasq` (`port`, `domain`, `addresses`).
 - `firewall:` — `enabled`, `custom_rules`, `custom_redirects`.
 - `wireless:` — `enabled`, `country`, `radios` and `interfaces`, laid out like
   LuCI. `radios.<band>` is Device Configuration (`enabled`, `mode`, `channel`,
@@ -119,14 +126,16 @@ The defaults and the `combine()` merge live in a committed
 keeps its stable internals while the operator only edits the nested mapping.
 Every sub-knob of a service takes effect only through that service's
 `enabled: true` gate. New knobs MUST follow this layout; the remaining flat
-families (`network`, `dhcp`, `monitoring`) are migrated incrementally.
+family (`monitoring`) is migrated incrementally.
 
 ## Secrets & Local Files (Mandatory)
 
 - Operator knobs live in `inventory/host_vars/<host>/main.yml` (template
   `inventory/host_vars/example/main.yml`; every device keeps the FULL set, so a
-  host file is self-describing). Each slice role's `defaults/main.yml` mirrors
-  its own knobs as fallbacks so the role still runs when a knob is absent.
+  host file is self-describing). The nested family defaults live in
+  `inventory/group_vars/all/`; a slice role's `defaults/main.yml` mirrors the
+  remaining standalone knobs as fallbacks so the role still runs when a knob is
+  absent.
 - User-owned application configs live under
   `inventory/host_vars/<host>/.config/<application>/` (e.g.
   `.config/adguardhome/AdGuardHome.yaml`, `.config/honk/*.dae`; template
@@ -193,8 +202,8 @@ Safe to run without extra approval: `packages`, `wireless` (no radios = no-op),
 and `system` while `system_password_auth: true`.
 
 Before an approved network/firewall run, confirm the operator has physical or
-console access to the device. Keep `network_enabled`, `dhcp_enabled` and
-`firewall_enabled` set to `false` in `host_vars/<host>/main.yml` until the
+console access to the device. Keep `network.enabled`, `dhcp.enabled` and
+`firewall.enabled` set to `false` in `host_vars/<host>/main.yml` until the
 operator lifts those toggles (for a test device, or while the hardware or the
 VLAN topology is in flux), so a full deploy cannot rewrite the running network.
 
