@@ -30,15 +30,23 @@ Each entry uses: `sid`, `name`, `src`, `dest`, `proto`, `dport`, `target`,
 firewall_custom_rules:
   - { sid: wan_allow_icmp, name: WAN-Allow-ICMP, src: wan, dest: "", proto: [icmp], dport: "", target: ACCEPT, family: ipv4, icmp_type: [echo-request] }
   - { sid: lan_allow_ssh, name: LAN-Allow-SSH, src: lan, dest: "", proto: [tcp], dport: "22", target: ACCEPT }
-  - { sid: lan_to_wan_all, name: LAN-to-WAN-All, src: lan, dest: wan, proto: [], dport: "", target: ACCEPT }
+  - { sid: lan_to_wan_all, name: LAN-to-WAN-All, src: lan, dest: wan, proto: [all], dport: "", target: ACCEPT }
   - { sid: prod_to_nas_smb, name: PROD-to-NAS-SMB, src: prod, dest: lan, proto: [tcp], dport: "445", target: ACCEPT, dest_ip: "10.0.10.11" }
   - { sid: dev_block_public_dns, name: DEV-Block-Public-DNS, src: dev, dest: wan, proto: [udp, tcp], dport: "53", target: REJECT }
 ```
 
-`proto: []` (or omitting `proto`) matches every protocol; `dport: ""` matches
-every port. Rules are rendered in list order, so put a broad accept after the
-specific rejects it must not shadow. The base WAN ICMP/ICMPv6/DHCPv6 rules are
-part of this list; omitting them breaks IPv6/WAN control traffic.
+`proto` follows fw4's own semantics: a missing `proto` becomes `tcpudp`, so a
+rule renders one TCP and one UDP rule and a rule named `*-All` with `proto: []`
+carries no ICMP (and no GRE, ESP or any other protocol). Write `[all]` to match
+every protocol — it renders `list proto 'all'` — or name the protocols
+(`[tcp, udp]`, `[icmp]`, `[udp]`).
+
+ICMP is a protocol of its own: a broad `[tcp, udp]` accept does not carry ping,
+and `[all]` does. `icmp_type` narrows an ICMP entry (`[echo-request]` for ping
+input). `dport: ""` matches every port. Rules are rendered in list order, so put
+a broad accept after the specific rejects it must not shadow. The base WAN
+ICMP/ICMPv6/DHCPv6 rules are part of this list; omitting them breaks IPv6/WAN
+control traffic.
 
 ## Port forwards
 

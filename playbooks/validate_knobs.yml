@@ -230,7 +230,7 @@
           - item.dest | default('') == '' or item.dest in (validate_enabled_vlan_names + ['wan', '*'])
           - item.proto | default([]) is sequence
           - item.proto | default([]) is not string
-          - item.proto | default([]) | difference(['tcp', 'udp', 'icmp', 'ipv6-icmp', 'igmp', 'any']) | length == 0
+          - item.proto | default([]) | difference(['tcp', 'udp', 'icmp', 'ipv6-icmp', 'igmp', 'all', 'any']) | length == 0
           - item.target in ['ACCEPT', 'REJECT', 'DROP']
           - item.family | default('') in ['', 'ipv4', 'ipv6']
           - item.dport | default('') | string is match('^[0-9]+(-[0-9]+)?( [0-9]+(-[0-9]+)?)*$') or (item.dport | default('') | string | length == 0)

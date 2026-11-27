@@ -110,7 +110,7 @@ firewall:
     - { sid: lan_allow_luci_https, name: LAN-Allow-LuCI-HTTPS, src: lan, dest: "", proto: [tcp], dport: "443", target: ACCEPT }
     - { sid: lan_allow_agh_ui, name: LAN-Allow-AGH-UI, src: lan, dest: "", proto: [tcp], dport: "8080", target: ACCEPT }
     - { sid: lan_allow_honk_ui, name: LAN-Allow-honk-UI, src: lan, dest: "", proto: [tcp], dport: "9527", target: ACCEPT }
-    - { sid: lan_to_wan_all, name: LAN-to-WAN-All, src: lan, dest: wan, proto: [], dport: "", target: ACCEPT }
+    - { sid: lan_to_wan_all, name: LAN-to-WAN-All, src: lan, dest: wan, proto: [all], dport: "", target: ACCEPT }
 
 # --- Network ------------------------------------------------------------------
 # router (routes/NATs, terminates the WAN) | ap (pure L2 access point).
