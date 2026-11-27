@@ -156,10 +156,11 @@ family (`monitoring`) is migrated incrementally.
   `roles/helpers` role generates missing secrets with `openssl` on the control
   node, never rotates existing values and loads them into the run. Generate a
   secret only when its consumer is active: an interface's
-  `vault_wifi_key.<interface>.<band>` only when the interface is active,
-  `wireless.enabled` is true, that band is enabled in
+  `vault_wifi_key.<interface>.<band>` only when `wireless.enabled` is true, the
+  interface is active, that band is enabled in
   `wireless.interfaces.<interface>.<band>` and
-  `wireless.radios.<band>.enabled` is true (lan is always on),
+  `wireless.radios.<band>.enabled` is true (lan is always on), and its vault
+  entry is still empty,
   `vault_opennds_faskey` only when
   `opennds.enabled`, and `vault_honk_ui_secret` only when `honk.enabled` — see
   [docs/wireless.md](docs/wireless.md) and [docs/services.md](docs/services.md).

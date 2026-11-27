@@ -113,8 +113,11 @@ wireless:
 VLAN id (`lan` id 10 → `000a`).
 
 The Wi-Fi key is not an operator YAML value: it lives in the vault at
-`vault_wifi_key.<network>.<band>` (8–63 characters) and is generated once by the
-`secrets` role for every published band of an active interface.
+`vault_wifi_key.<network>.<band>` (8–63 characters). While `wireless.enabled` is
+true, the `secrets` role generates a band's key when that band is enabled on an
+active interface (`wireless.interfaces.<network>.<band>.enabled`) and its vault
+entry is still empty; it never rotates an existing key. A band that is disabled
+gets no key.
 
 ## Older 2.4 GHz clients
 
