@@ -1,9 +1,9 @@
 # LuCI functional hierarchy and knob mapping
 
 This page records the LuCI (OpenWrt 25.12) menu/tab tree this project follows,
-and maps the parts that are exposed as operator knobs. The wireless hierarchy is
-implemented; the DHCP/DNS, Routing and Firewall families are listed for the
-incremental migration described in `AGENTS.md`.
+and maps the parts that are exposed as operator knobs. Wireless, Interfaces,
+DHCP/DNS and Firewall are implemented LuCI-shaped; the remaining families and
+tabs below are marked role-internal or future.
 
 ## Main menu topology
 
@@ -163,25 +163,171 @@ A pinned channel bypasses ACS and makes both inert.
 | min connect/keep SNR, roam trigger | `usteer.min_connect_snr`, `usteer.min_snr`, `usteer.roam_trigger_snr` | implemented |
 | SSID filter | `usteer.ssid_list` | implemented |
 
-## Other LuCI families (current / future)
+## Other LuCI families: LuCI field → knob
 
-| LuCI family | Current project knob | Migration |
+`implemented` means an operator knob renders the field (nested under its UCI
+package); `role-internal` means the role derives the field from other knobs or
+fixed policy; `future` means the field is planned but not exposed; `not exposed`
+means it is deliberately outside the operator surface; `not managed` means the
+device keeps its firmware-generated value.
+
+### Interfaces
+
+`network.interfaces` holds the VLAN blocks and the WAN uplink,
+`network.devices` the bridge/port roles and `network.globals` the packet
+steering; `roles/network/templates/network.j2` renders the whole
+`/etc/config/network`.
+
+#### Interfaces → Interfaces
+
+| LuCI (tab → field) | Knob | Status |
 | --- | --- | --- |
-| Interfaces → Interfaces | `network_vlans`, `network_ports`, `network_mode`, WAN knobs | flat, partial |
-| Interfaces → Devices | `network_ports`, `network_vlans` | flat, partial |
-| Interfaces → Global network options | `network_steering_ram_percent` | partial |
-| Wireless | `wireless.*` | **implemented, LuCI-shaped** |
-| DHCP/DNS → Leases | — | future: static leases |
-| DHCP/DNS → dnsmasq | `dhcp_zone_addresses`, resolver knobs | flat, partial |
-| DHCP/DNS → odhcpd | role-managed | role-internal |
-| Routing → Static IPv4/IPv6 | — | future |
-| Routing → IPv4/IPv6 Rules | — | future |
-| Firewall → General Settings | `firewall.enabled` | flat |
-| Firewall → Zones | role-managed from `network_vlans` | role-internal |
-| Firewall → Port Forwards | `firewall.custom_redirects` | implemented |
-| Firewall → Traffic Rules | `firewall.custom_rules` | implemented |
-| Firewall → NAT Rules | — | future |
-| Firewall → IP Sets | — | future |
+| Interfaces list (`lan`, `kid`, ..., `wan`, `wan6`) | `network.interfaces` keys (VLANs plus `wan`; `wan6` is role-managed) | implemented |
+| General Settings → Protocol | `network.interfaces.wan.proto` (`pppoe`/`dhcp`/`static`/`none`; `none` is forced in AP mode) | implemented |
+| General Settings → Device | `network.devices.ports` (`role: wan`; auto-detected when empty) | implemented |
+| General Settings → PAP/CHAP username / password | `vault_pppoe_username` / `vault_pppoe_password` | implemented (vault only) |
+| General Settings → IPv4 address / netmask / gateway | `network.interfaces.wan.ipv4` / `.netmask` / `.gateway` | implemented (`static` WAN and AP uplink) |
+| General Settings → Use custom DNS servers | `network.interfaces.wan.dns` | implemented |
+| General Settings → IPv4 address / netmask (per VLAN) | `network.interfaces.<zone>.ipv4` / `network.netmask` | implemented |
+| General Settings → Delegate IPv6 prefixes (WAN6) | `network.ipv6.enabled` | implemented |
+| General Settings → IPv6 assignment length / hint / suffix | role-managed (`ip6assign`, `ip6hint`, `ip6ifaceid`) | role-internal |
+| Advanced Settings → Use built-in IPv6-management (WAN6) | `network.ipv6.enabled` | implemented |
+| Advanced Settings → IPv6 prefix filter | — | not exposed; `network.ipv6.wan6_prefix_length` only enforces the received PD limit |
+| Advanced Settings → Use gateway metric / MTU / MAC address / DNS weight | — | not exposed |
+| Post-connect uplink checks (no LuCI field) | `network.checks.require_wan` / `.require_ipv6` | implemented |
 
-The remaining flat families are migrated incrementally; the wireless tree is the
-reference for how a LuCI tab maps to a nested `main.yml` block.
+#### Interfaces → Devices
+
+| LuCI (tab → field) | Knob | Status |
+| --- | --- | --- |
+| Device list (`br-lan`, `br-lan.<vlan>`, WAN device) | role-managed from `network.interfaces` / `network.devices.ports` | role-internal |
+| General device options → Bridge ports | `network.devices.ports` (`trunk` / `access` roles) | implemented |
+| General device options → Enable VLAN filtering | role-managed (`vlan_filtering` is always on) | role-internal |
+| Bridge VLAN filtering → VLAN ID / Local / Ports | `network.interfaces.<zone>.id` plus `network.devices.ports` roles | implemented |
+| Bridge VLAN filtering → Reserved parking VLAN | `network.devices.blackhole_vlan` | implemented |
+| Advanced device options → MTU / MAC address / TX queue length | — | not exposed |
+
+#### Interfaces → Global network options
+
+| LuCI (tab → field) | Knob | Status |
+| --- | --- | --- |
+| Packet Steering | role-managed (`packet_steering` is always `2`) | role-internal |
+| Packet steering flows | `network.globals.steering_ram_percent` | implemented |
+| IPv6 ULA-Prefix | — | not managed |
+
+### DHCP/DNS
+
+`dhcp.enabled` gates the slice; `roles/dhcp/templates/dhcp.j2` renders
+`/etc/config/dhcp` whole. There is one dnsmasq instance per active VLAN and one
+shared odhcpd section.
+
+#### Leases
+
+| LuCI (tab → field) | Knob | Status |
+| --- | --- | --- |
+| Static Leases | — | future: no `config host` section is rendered |
+| Active Leases (IPv4 / IPv6) | — | read-only runtime state |
+
+#### dnsmasq
+
+| LuCI (tab → field) | Knob | Status |
+| --- | --- | --- |
+| General → Local domain | `dhcp.dnsmasq.domain` | implemented |
+| General → Authoritative / Max. DHCP leases | role-managed (`1` / `512`) | role-internal |
+| Devices & Ports → Listen interfaces / addresses | role-managed (one non-wildcard instance per active VLAN) | role-internal |
+| Port (UCI `port`, no LuCI field) | `dhcp.dnsmasq.port` | implemented |
+| Files → Lease file | role-managed (`/tmp/dhcp.leases.<zone>`) | role-internal |
+| PXE/TFTP → Enable TFTP server | role-managed (disabled) | role-internal |
+| Address (UCI `address`, no LuCI field) | `dhcp.dnsmasq.addresses` | implemented |
+| DNS forwardings / resolver options | role-managed (`noresolv`, rebind protection, cache size, EDNS) | role-internal |
+
+#### DHCP Server (per-interface tab)
+
+| LuCI (tab → field) | Knob | Status |
+| --- | --- | --- |
+| General Settings → Start / Limit / Lease time | role-managed (`100`/`150`/`12h`; `iot` uses `10`/`240`) | role-internal |
+| IPv6 Settings / IPv6 RA Settings | role-managed from `network.ipv6.enabled` and `network.interfaces.<zone>.ipv6` | role-internal |
+
+#### odhcpd
+
+| LuCI (tab → field) | Knob | Status |
+| --- | --- | --- |
+| General → Lease file / Lease trigger / Hosts file / PIO directory / Log level | role-managed | role-internal |
+| IPv6 RA / DHCPv6 service (per interface) | role-managed from `network.ipv6.enabled` and `network.interfaces.<zone>.ipv6` | role-internal |
+| PXE over IPv6 | — | not exposed |
+
+### Routing
+
+No routing knobs exist yet: the rendered `network` config has no `config route`
+or `config rule` section. In AP mode `network.interfaces.wan.gateway` writes a
+gateway on the `lan` interface, not a static route.
+
+#### Routing → Static IPv4 / IPv6 Routes
+
+| LuCI (tab → field) | Knob | Status |
+| --- | --- | --- |
+| Static IPv4 Routes | — | future |
+| Static IPv6 Routes | — | future |
+
+#### Routing → IPv4 / IPv6 Rules
+
+| LuCI (tab → field) | Knob | Status |
+| --- | --- | --- |
+| IPv4 Rules | — | future |
+| IPv6 Rules | — | future |
+
+### Firewall
+
+`roles/firewall/templates/firewall.j2` renders `/etc/config/firewall` whole;
+`firewall.enabled` gates the slice. Router mode is default-deny per zone, AP
+mode is fully permissive.
+
+#### General Settings
+
+| LuCI (tab → field) | Knob | Status |
+| --- | --- | --- |
+| Enable firewall | `firewall.enabled` | implemented (gates the slice) |
+| Enable IPv6 | `network.ipv6.enabled` | implemented |
+| Input / Output / Forward | role-managed per mode | role-internal |
+| Enable SYN-flood protection / Drop invalid packets / Flow offloading / TCP hardening | role-managed per mode | role-internal |
+
+#### Zones
+
+| LuCI (tab → field) | Knob | Status |
+| --- | --- | --- |
+| Zones (`wan` plus one per active VLAN) | role-managed from `network.interfaces` and `network.mode` | role-internal |
+| General Settings → Input / Output / Forward | role-managed (default-deny on a router, permissive on an AP) | role-internal |
+| General Settings → Masquerading / MSS clamping (wan) | role-managed | role-internal |
+| Advanced Settings → Covered networks | role-managed from `network.interfaces.<zone>.enabled` | role-internal |
+| Advanced Settings → Restrict to address family / conntrack helpers | — | not exposed |
+
+#### Port Forwards
+
+| LuCI (tab → field) | Knob | Status |
+| --- | --- | --- |
+| General Settings → Name / Protocol / Source zone / External port / Internal zone / Internal IP / Internal port | `firewall.custom_redirects` | implemented |
+| Advanced Settings → SNAT / reflection / helper | — | not exposed |
+
+#### Traffic Rules
+
+| LuCI (tab → field) | Knob | Status |
+| --- | --- | --- |
+| General Settings → Name / Protocol / Source zone / Source address / Destination zone / Destination address / Destination port / Action / Family / Limit / ICMP type | `firewall.custom_rules` | implemented |
+| Advanced Settings → Direction / Device / IP set / Set helper | — | not exposed |
+| Time Restrictions | — | not exposed |
+
+#### NAT Rules
+
+| LuCI (tab → field) | Knob | Status |
+| --- | --- | --- |
+| SNAT / DNAT entries | — | future |
+
+#### IP Sets
+
+| LuCI (tab → field) | Knob | Status |
+| --- | --- | --- |
+| IP set definitions | — | future |
+
+The wireless tree above is the reference for how a LuCI tab maps to a nested
+`main.yml` block; Routing and the remaining DHCP/DNS/firewall tabs are the
+future work.
