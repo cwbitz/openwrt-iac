@@ -349,6 +349,42 @@
     enabled: "{{ honk_start_at_boot | default(true) | bool }}"
     state: started
 
+- name: Read the deployed honk global configuration
+  ansible.builtin.slurp:
+    src: /etc/honk/global.dae
+  register: honk_global_dae
+
+- name: Require the nfqueue guard switch to match the honk configuration
+  ansible.builtin.assert:
+    that:
+      - (((honk_global_dae.content | b64decode)
+           is search('(?m)^\s*nfqueue_enable:\s*true')) | bool)
+        == (honk_nfqueue_enabled | default(false) | bool)
+    fail_msg: >-
+      honk.nfqueue_enabled and /etc/honk/global.dae disagree. Set
+      `nfqueue_enable` in the per-host .config/honk/global.dae to the same value
+      as the guard switch, then re-run.
+    quiet: true
+
+- name: Check the honk nfqueue table
+  ansible.builtin.command:
+    argv: [nft, list, table, inet, honk_nfqueue]
+  register: honk_nfqueue_table
+  changed_when: false
+  failed_when: false
+  when: honk_nfqueue_enabled | default(false) | bool
+
+- name: Fail when the installed honk build cannot create the nfqueue table
+  ansible.builtin.assert:
+    that:
+      - honk_nfqueue_table.rc | default(1) == 0
+    fail_msg: >-
+      honk.nfqueue_enabled is true, but the installed honk build did not create
+      inet honk_nfqueue. Keep nfqueue_enable false until the honk build supports
+      nfqueue without breaking its loopback DNS listener.
+    quiet: true
+  when: honk_nfqueue_enabled | default(false) | bool
+
 - name: Install the NFQUEUE cleanup guard
   when: honk_nfqueue_enabled | default(false) | bool
   ansible.builtin.copy:
