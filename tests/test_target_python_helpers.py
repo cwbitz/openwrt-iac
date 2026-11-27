@@ -494,6 +494,8 @@ def test_wireless_band_encryption_prefers_the_band_config():
         "psk2",
         "ccmp",
     )
+    assert wireless.band_encryption("2g", {"encryption": "owe"}, "x") == ("owe", "auto")
+    assert wireless.band_encryption("2g", {"encryption": "none"}, "x") == ("none", "auto")
 
 
 def test_wireless_rejects_an_unknown_band_encryption():

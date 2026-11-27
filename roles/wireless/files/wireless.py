@@ -19,7 +19,7 @@ BANDS = ("2g", "5g", "6g")
 MODES = ("legacy", "n", "ac", "ax")
 WIDTHS = ("20", "40", "80", "160")
 CELL_DENSITY = {"disabled": 0, "normal": 1, "high": 2, "very_high": 3}
-ENCRYPTIONS = ("psk", "psk2", "psk-mixed", "sae", "sae-mixed")
+ENCRYPTIONS = ("psk", "psk2", "psk-mixed", "sae", "sae-mixed", "owe", "none")
 CIPHERS = ("auto", "ccmp", "tkip", "tkip+ccmp")
 PMF = {"disabled": 0, "optional": 1, "required": 2}
 MAC_FILTER = ("disable", "allow", "deny")
@@ -289,8 +289,8 @@ def band_encryption(band, config, where):
     cipher = str(config.get("cipher", "auto")).strip().lower()
     if cipher not in CIPHERS:
         fail(f"{where}.security.cipher must be one of {', '.join(CIPHERS)}, not '{cipher}'.")
-    if encryption in ("sae", "sae-mixed") and cipher not in ("auto", "ccmp"):
-        fail(f"{where}.security.cipher must be auto or ccmp with WPA3, not '{cipher}'.")
+    if encryption in ("sae", "sae-mixed", "owe") and cipher not in ("auto", "ccmp"):
+        fail(f"{where}.security.cipher must be auto or ccmp with WPA3/OWE, not '{cipher}'.")
     return encryption, cipher
 
 
@@ -299,9 +299,11 @@ def band_pmf(config, encryption, where):
     if pmf not in ("auto",) + tuple(PMF):
         fail(f"{where}.security.pmf must be auto, disabled, optional or required.")
     if pmf == "auto":
-        pmf = "required" if encryption == "sae" else ("optional" if encryption == "sae-mixed" else "disabled")
-    if encryption in ("sae", "sae-mixed") and pmf == "disabled":
-        fail(f"{where}.security.pmf cannot be disabled with WPA3 ({encryption}).")
+        pmf = "required" if encryption in ("sae", "owe") else (
+            "optional" if encryption == "sae-mixed" else "disabled"
+        )
+    if encryption in ("sae", "sae-mixed", "owe") and pmf == "disabled":
+        fail(f"{where}.security.pmf cannot be disabled with WPA3/OWE ({encryption}).")
     return pmf
 
 
@@ -345,8 +347,9 @@ def parse_interfaces(raw, network_raw, defaults_raw, keys, enabled_vlans, radios
                 and interface in enabled_vlans
                 and bool((radios.get(band) or {}).get("enabled", False))
             )
-            key = band_key(keys, interface, band) if active else ""
-            if active and not 8 <= len(key) <= 63:
+            needs_key = encryption not in ("owe", "none")
+            key = band_key(keys, interface, band) if active and needs_key else ""
+            if active and needs_key and not 8 <= len(key) <= 63:
                 fail(f"Wi-Fi key for {interface}.{band} must be 8-63 characters.")
             mac_filter = cfg.get("mac_filter") or {}
             policy = as_enum(
@@ -380,6 +383,8 @@ def parse_interfaces(raw, network_raw, defaults_raw, keys, enabled_vlans, radios
             )
             if active and encryption in ("sae", "sae-mixed") and not features["sae"]:
                 fail(f"{where}.security.encryption={encryption} needs wpad with SAE; install wpad-mbedtls.")
+            if active and encryption == "owe" and not features["full"]:
+                fail(f"{where}.security.encryption=owe needs full wpad (wpad-mbedtls); install it first.")
             interfaces[interface][band] = {
                 "enabled": as_bool(cfg.get("enabled", True), f"{where}.enabled"),
                 "ssid": as_string(cfg.get("ssid", ""), f"{where}.ssid"),
@@ -553,7 +558,10 @@ def create_ap(section, radio, interface, band, cfg, timezone_code):
     if cfg["cipher"] != "auto":
         encryption = f"{encryption}+{cfg['cipher']}"
     uci("set", f"wireless.{section}.encryption={encryption}")
-    uci("set", f"wireless.{section}.key={cfg['key']}")
+    if cfg["encryption"] in ("owe", "none"):
+        uci("-q", "delete", f"wireless.{section}.key", check=False)
+    else:
+        uci("set", f"wireless.{section}.key={cfg['key']}")
     uci("set", f"wireless.{section}.ieee80211w={PMF[cfg['pmf']]}")
     if cfg["krack"]:
         uci("set", f"wireless.{section}.wpa_disable_eapol_key_retries=1")

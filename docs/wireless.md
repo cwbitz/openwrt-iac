@@ -69,7 +69,7 @@ wireless:
         hidden: false
         wmm: true
         security:
-          encryption: psk2      # psk | psk2 | psk-mixed | sae | sae-mixed
+          encryption: psk2      # psk | psk2 | psk-mixed | sae | sae-mixed | owe | none
           cipher: auto          # auto | ccmp | tkip | tkip+ccmp
           pmf: auto             # auto | disabled | optional | required
           krack: false
@@ -133,6 +133,15 @@ rest of the network keeps WPA3:
 A client that still fails to associate with a known-good WPA mode usually needs
 802.11r off for its band: set `roaming.enabled: false` under that band. A client
 that cannot use 802.11k/v/BTM simply ignores those options.
+
+## Open and OWE guest networks
+
+`encryption: owe` (Opportunistic Wireless Encryption, "Enhanced Open") gives a
+guest SSID link-layer encryption without a Wi-Fi password, so the client reaches
+the captive portal directly. It needs a full `wpad-mbedtls` and PMF required;
+the role sets `ieee80211w=2`. `encryption: none` is the plain open alternative
+for clients that do not support OWE. Both skip the Wi-Fi key, and neither is
+allowed on 6 GHz. Keep `roaming.enabled: false` for an open/OWE portal SSID.
 
 ## Feature probing
 

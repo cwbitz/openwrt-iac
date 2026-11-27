@@ -294,12 +294,12 @@
           - item.config.hidden is boolean
           - item.config.wmm is boolean
           - item.config.security is mapping
-          - (item.config.security.encryption | string | lower) in ['psk', 'psk2', 'psk-mixed', 'sae', 'sae-mixed']
+          - (item.config.security.encryption | string | lower) in ['psk', 'psk2', 'psk-mixed', 'sae', 'sae-mixed', 'owe', 'none']
           - (item.config.security.cipher | default('auto', true) | string | lower) in ['auto', 'ccmp', 'tkip', 'tkip+ccmp']
           - (item.config.security.pmf | default('auto', true) | string | lower) in ['auto', 'disabled', 'optional', 'required']
-          - not ((item.config.security.encryption | string | lower) in ['sae', 'sae-mixed']
+          - not ((item.config.security.encryption | string | lower) in ['sae', 'sae-mixed', 'owe']
                  and (item.config.security.pmf | default('auto', true) | string | lower) == 'disabled')
-          - not ((item.config.security.encryption | string | lower) in ['sae', 'sae-mixed']
+          - not ((item.config.security.encryption | string | lower) in ['sae', 'sae-mixed', 'owe']
                  and (item.config.security.cipher | default('auto', true) | string | lower) in ['tkip', 'tkip+ccmp'])
           - item.config.security.krack is boolean
           - item.config.security.wps is boolean
