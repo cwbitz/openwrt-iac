@@ -474,6 +474,8 @@ monitoring:
 snort3:
   enabled: false
   metrics: false
+  # UCI interface name (resolved to its kernel device) or a kernel device.
+  interface: lan
   update_rules: true
   # Free community rules by default. For the VRT registered/subscriber ruleset,
   # use the snapshot matching the installed snort3 version (the 3.10 feed is

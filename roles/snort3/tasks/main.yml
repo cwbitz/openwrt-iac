@@ -153,6 +153,21 @@
     - /tmp/snort3-rules
   when: snort3_update_rules | bool
 
+- name: Resolve the Snort3 capture interface to its kernel device
+  ansible.builtin.command:
+    argv: [uci, -q, get, "network.{{ snort3_interface | default('lan') }}.device"]
+  register: snort3_iface_device
+  changed_when: false
+  failed_when: false
+
+- name: Select the kernel device to capture
+  ansible.builtin.set_fact:
+    snort3_capture_device: >-
+      {{ (snort3_iface_device.stdout | default('', true) | trim)
+         if (snort3_iface_device.rc | default(1) == 0
+             and (snort3_iface_device.stdout | default('', true) | trim) | length > 0)
+         else (snort3_interface | default('br-lan')) }}
+
 - name: Configure the Snort3 service and capture interface
   openwrt_uci:
     key: "snort.snort.{{ item.key }}"
@@ -161,7 +176,7 @@
     - { key: enabled, value: "1" }
     - { key: manual, value: "1" }
     - { key: method, value: "afpacket" }
-    - { key: interface, value: "br-lan" }
+    - { key: interface, value: "{{ snort3_capture_device }}" }
     - { key: mode, value: "ids" }
     - { key: logging, value: "1" }
   loop_control:

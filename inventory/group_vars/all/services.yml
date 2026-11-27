@@ -54,12 +54,14 @@ opennds_fup_download_throttle_rate: "{{ opennds_cfg.fup_download_throttle_rate }
 snort3_defaults:
   enabled: false
   metrics: false
+  interface: lan
   update_rules: true
   rule_url: https://www.snort.org/downloads/community/snort3-community-rules.tar.gz
 
 snort3_cfg: "{{ snort3_defaults | combine(snort3 | default({}, true), recursive=True) }}"
 snort3_enabled: "{{ snort3_cfg.enabled }}"
 snort3_metrics: "{{ snort3_cfg.metrics }}"
+snort3_interface: "{{ snort3_cfg.interface }}"
 snort3_update_rules: "{{ snort3_cfg.update_rules }}"
 snort3_rule_url: "{{ snort3_cfg.rule_url }}"
 
