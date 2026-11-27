@@ -1,0 +1,12 @@
+/var/log/alert_json.txt
+{
+    daily
+    rotate {{ snort3_log_rotate_days | default(30) }}
+    maxsize {{ snort3_log_rotate_max_size | default('50M') }}
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+    su root root
+}

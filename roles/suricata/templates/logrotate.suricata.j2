@@ -1,0 +1,15 @@
+/var/log/suricata/eve.json
+/var/log/suricata/fast.log
+/var/log/suricata/stats.log
+/var/log/suricata/suricata.log
+{
+    daily
+    rotate {{ suricata_log_rotate_days | default(30) }}
+    maxsize {{ suricata_log_rotate_max_size | default('50M') }}
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+    su root root
+}

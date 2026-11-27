@@ -202,3 +202,34 @@
     enabled: true
     state: started
   failed_when: false
+
+- name: Check whether logrotate is available for the Snort3 logs
+  ansible.builtin.command:
+    argv: [apk, info, -e, logrotate]
+  register: snort3_logrotate_pkg
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Install logrotate when the image does not carry it
+  community.general.apk:
+    name: logrotate
+    state: present
+  when: snort3_logrotate_pkg.rc | default(1) != 0
+
+- name: Install the logrotate policy for the Snort3 alert log
+  ansible.builtin.template:
+    src: logrotate.snort3.j2
+    dest: /etc/logrotate.d/snort3
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Rotate the Snort3 log daily
+  ansible.builtin.lineinfile:
+    path: /etc/crontabs/root
+    regexp: '^15 3 \* \* \* /usr/sbin/logrotate /etc/logrotate.conf$'
+    line: "15 3 * * * /usr/sbin/logrotate /etc/logrotate.conf"
+    create: true
+    mode: "0600"
+  notify: Restart cron

@@ -477,6 +477,9 @@ snort3:
   # UCI interface name (resolved to its kernel device) or a kernel device.
   interface: lan
   update_rules: true
+  # Daily log rotation with a size cap; the IDS log lives on the data partition.
+  log_rotate_days: 30
+  log_rotate_max_size: "50M"
   # Free community rules by default. For the VRT registered/subscriber ruleset,
   # use the snapshot matching the installed snort3 version (the 3.10 feed is
   # snortrules-snapshot-31000.tar.gz) and put the Oinkcode in
@@ -502,6 +505,9 @@ suricata:
   rules_tier: 1
   # Refresh the rule set on every run; set false to keep the device copy.
   update_rules: true
+  # Daily log rotation with a size cap; the IDS log lives on the data partition.
+  log_rotate_days: 30
+  log_rotate_max_size: "50M"
   # Must match the installed Suricata major.minor (the 8.0 package uses 8.0).
   rule_base_url: https://rules.emergingthreats.net/open/suricata-8.0
   # Ship EVE off the RAM-backed /var/log so records survive a reboot. `url` is

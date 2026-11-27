@@ -57,6 +57,8 @@ snort3_defaults:
   interface: lan
   update_rules: true
   rule_url: https://www.snort.org/downloads/community/snort3-community-rules.tar.gz
+  log_rotate_days: 30
+  log_rotate_max_size: "50M"
 
 snort3_cfg: "{{ snort3_defaults | combine(snort3 | default({}, true), recursive=True) }}"
 snort3_enabled: "{{ snort3_cfg.enabled }}"
@@ -64,6 +66,8 @@ snort3_metrics: "{{ snort3_cfg.metrics }}"
 snort3_interface: "{{ snort3_cfg.interface }}"
 snort3_update_rules: "{{ snort3_cfg.update_rules }}"
 snort3_rule_url: "{{ snort3_cfg.rule_url }}"
+snort3_log_rotate_days: "{{ snort3_cfg.log_rotate_days }}"
+snort3_log_rotate_max_size: "{{ snort3_cfg.log_rotate_max_size }}"
 
 suricata_defaults:
   enabled: false
@@ -72,6 +76,8 @@ suricata_defaults:
   rules_tier: 1
   update_rules: true
   rule_base_url: https://rules.emergingthreats.net/open/suricata-8.0
+  log_rotate_days: 30
+  log_rotate_max_size: "50M"
   forward:
     enabled: false
     source: /var/log/suricata/eve.json
@@ -93,6 +99,8 @@ suricata_interface: "{{ suricata_cfg.interface }}"
 suricata_rules_tier: "{{ suricata_cfg.rules_tier }}"
 suricata_update_rules: "{{ suricata_cfg.update_rules }}"
 suricata_rule_base_url: "{{ suricata_cfg.rule_base_url }}"
+suricata_log_rotate_days: "{{ suricata_cfg.log_rotate_days }}"
+suricata_log_rotate_max_size: "{{ suricata_cfg.log_rotate_max_size }}"
 
 sqm_defaults:
   enabled: false

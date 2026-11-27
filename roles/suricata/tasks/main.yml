@@ -301,3 +301,34 @@
 - name: Converge a disabled EVE forwarder off
   ansible.builtin.include_tasks: forward_off.yml
   when: not (suricata_forward_enabled | bool)
+
+- name: Check whether logrotate is available
+  ansible.builtin.command:
+    argv: [apk, info, -e, logrotate]
+  register: suricata_logrotate_pkg
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Install logrotate when the image does not carry it
+  community.general.apk:
+    name: logrotate
+    state: present
+  when: suricata_logrotate_pkg.rc | default(1) != 0
+
+- name: Install the logrotate policy for the IDS logs
+  ansible.builtin.template:
+    src: logrotate.suricata.j2
+    dest: /etc/logrotate.d/suricata
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Rotate the IDS logs daily
+  ansible.builtin.lineinfile:
+    path: /etc/crontabs/root
+    regexp: '^15 3 \* \* \* /usr/sbin/logrotate /etc/logrotate.conf$'
+    line: "15 3 * * * /usr/sbin/logrotate /etc/logrotate.conf"
+    create: true
+    mode: "0600"
+  notify: Restart cron
