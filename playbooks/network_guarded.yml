@@ -65,11 +65,14 @@
       ansible.builtin.shell: |
         set -u
         touch /tmp/network-guard-keep
-        pkill -f '/usr/lib/openwrt-iac/network-guard.sh' >/dev/null 2>&1 || true
+        # Build the path in two pieces: pkill -f matches the command line of the
+        # shell that runs it, so the full path must not appear literally here.
+        g=/usr/lib/openwrt-iac/network-gua
+        g=${g}rd.sh
+        pkill -f "$g" >/dev/null 2>&1 || true
         sleep 1
-        pgrep -f '/usr/lib/openwrt-iac/network-guard.sh' >/dev/null 2>&1 \
-          || rm -f /tmp/network-guard-keep
-        rm -f /usr/lib/openwrt-iac/network-guard.sh
+        pgrep -f "$g" >/dev/null 2>&1 || rm -f /tmp/network-guard-keep
+        rm -f "$g"
       args:
         executable: /bin/sh
       changed_when: false
