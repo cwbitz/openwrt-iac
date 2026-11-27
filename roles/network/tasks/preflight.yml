@@ -17,8 +17,8 @@
   ansible.builtin.command:
     argv: [python3, /usr/lib/openwrt-iac/preflight.py]
   environment:
-    OWRT_MODE: "{{ network_mode }}"
-    OWRT_PORTS: "{{ network_ports | default([]) | to_json }}"
+    NETWORK_MODE: "{{ network_mode }}"
+    NETWORK_PORTS: "{{ network_ports | default([]) | to_json }}"
   register: openwrt_preflight_raw
   changed_when: false
   check_mode: false

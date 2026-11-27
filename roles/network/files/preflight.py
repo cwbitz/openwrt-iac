@@ -148,9 +148,9 @@ def parse_ports(raw):
     try:
         entries = json.loads(text)
     except ValueError as error:
-        fail(f"OWRT_PORTS is not valid JSON: {error}")
+        fail(f"NETWORK_PORTS is not valid JSON: {error}")
     if not isinstance(entries, list):
-        fail("OWRT_PORTS must be a JSON list of {port, role, vlan} mappings.")
+        fail("NETWORK_PORTS must be a JSON list of {port, role, vlan} mappings.")
     return entries
 
 
@@ -220,7 +220,7 @@ def declared_topology(entries, mode, board_ports, board_wan, physical):
 def main():
     ensure_ethernet_session(client_mac())
 
-    mode = os.environ.get("OWRT_MODE", "router")
+    mode = os.environ.get("NETWORK_MODE", "router")
     sw_mode = switch_mode()
     ports = ethernet_ports()
     if len(ports) <= 1:
@@ -240,7 +240,7 @@ def main():
         if port and port not in board_ports:
             board_ports.append(port)
 
-    entries = parse_ports(os.environ.get("OWRT_PORTS", ""))
+    entries = parse_ports(os.environ.get("NETWORK_PORTS", ""))
     if entries:
         try:
             topology = declared_topology(entries, mode, board_ports, board_wan, ports)

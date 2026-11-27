@@ -635,21 +635,21 @@ def create_ap(section, radio, interface, band, cfg, timezone_code):
 def main():
     features = probe_features()
     radios = parse_radios(
-        os.environ.get("OWRT_WIFI_RADIOS", "{}"),
-        os.environ.get("OWRT_WIFI_RADIO_DEFAULTS", "{}"),
+        os.environ.get("WIFI_RADIOS", "{}"),
+        os.environ.get("WIFI_RADIO_DEFAULTS", "{}"),
     )
-    enabled_vlans = os.environ.get("OWRT_ENABLED_VLANS", "").split()
+    enabled_vlans = os.environ.get("ENABLED_VLANS", "").split()
     interfaces = parse_interfaces(
-        os.environ.get("OWRT_WIFI_INTERFACES", "{}"),
-        os.environ.get("OWRT_VLANS", "{}"),
-        os.environ.get("OWRT_WIFI_BAND_DEFAULTS", "{}"),
-        json.loads(os.environ.get("OWRT_WIFI_KEYS", "{}")),
+        os.environ.get("WIFI_INTERFACES", "{}"),
+        os.environ.get("VLANS", "{}"),
+        os.environ.get("WIFI_BAND_DEFAULTS", "{}"),
+        json.loads(os.environ.get("WIFI_KEYS", "{}")),
         enabled_vlans,
         radios,
         features,
     )
-    country = os.environ.get("OWRT_WIFI_COUNTRY", "CN")
-    timezone_code = os.environ.get("OWRT_TIMEZONE_CODE", "UTC0")
+    country = os.environ.get("WIFI_COUNTRY", "CN")
+    timezone_code = os.environ.get("TIMEZONE_CODE", "UTC0")
 
     show = uci_show("wireless")
     detected = {}
