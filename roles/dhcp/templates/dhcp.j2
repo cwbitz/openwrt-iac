@@ -74,7 +74,7 @@ config dhcp '{{ iface }}'
 	list dhcp_option '15,{{ iface }}.{{ network_domain_suffix }}'
 	option dhcpv6 'disabled'
 {% if iface == opennds_interface and opennds_enabled | bool %}
-	list dhcp_option_force '114,http://{{ opennds_gateway_fqdn }}'
+	list dhcp_option_force '114,http://{{ opennds_gateway_fqdn }}:{{ opennds_gateway_port }}'
 {% endif %}
 {% if iface == 'iot' %}
 	option start '10'

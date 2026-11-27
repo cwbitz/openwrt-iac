@@ -215,10 +215,11 @@
     - { key: enabled, value: "1" }
     - { key: fwhook_enabled, value: "1" }
     - { key: gatewayinterface, value: "{{ opennds_iface_dev }}" }
-    - { key: gatewayport, value: "2050" }
+    - { key: gatewayport, value: "{{ opennds_gateway_port }}" }
     - { key: gatewayname, value: "{{ opennds_gateway_name }}" }
     - { key: gatewayfqdn, value: "{{ opennds_gateway_fqdn }}" }
     - { key: dhcp_default_url_enable, value: "0" }
+    - { key: dhcp_leases_file, value: "/tmp/dhcp.leases.{{ opennds_interface }}" }
     - { key: fasport, value: "{{ opennds_fas_port }}" }
     - { key: faspath, value: "{{ opennds_fas_path }}" }
     - { key: faskey, value: "{{ opennds_faskey }}" }

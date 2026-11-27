@@ -16,6 +16,7 @@ opennds_defaults:
   interface: guest
   gateway_name: Guest WiFi
   gateway_fqdn: status.client
+  gateway_port: 2050
   fas_mode: local
   fas_secure_enabled: 2
   fas_host: ""
@@ -36,6 +37,7 @@ opennds_enabled: "{{ opennds_cfg.enabled }}"
 opennds_interface: "{{ opennds_cfg.interface }}"
 opennds_gateway_name: "{{ opennds_cfg.gateway_name }}"
 opennds_gateway_fqdn: "{{ opennds_cfg.gateway_fqdn }}"
+opennds_gateway_port: "{{ opennds_cfg.gateway_port }}"
 opennds_fas_mode: "{{ opennds_cfg.fas_mode }}"
 opennds_fas_secure_enabled: "{{ opennds_cfg.fas_secure_enabled }}"
 opennds_fas_host: "{{ opennds_cfg.fas_host }}"

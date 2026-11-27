@@ -452,6 +452,7 @@ opennds:
   interface: guest
   gateway_name: Guest WiFi
   gateway_fqdn: status.client
+  gateway_port: 2050
   fas_mode: local
   fas_secure_enabled: 2
   fas_host: ""
