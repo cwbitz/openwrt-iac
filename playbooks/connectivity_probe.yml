@@ -30,6 +30,10 @@
   become: false
   vars:
     probe_ssh_opts: "-o StrictHostKeyChecking=accept-new -o ConnectTimeout=5"
+    probe_targets: >-
+      {{ (ansible_limit | default('', true) | split(',') | map('trim')
+          | select('in', groups['openwrt'] | default([])) | list)
+         or (groups['openwrt'] | default([])) }}
   tasks:
     - name: "Probe: stage the root passwords in private files"
       block:
@@ -47,7 +51,7 @@
             content: "{{ hostvars[item].vault_root_password | default('') }}"
             dest: "{{ probe_dir.path }}/{{ item }}.pw"
             mode: "0600"
-          loop: "{{ groups['openwrt'] }}"
+          loop: "{{ probe_targets }}"
           loop_control:
             label: "{{ item }}"
           no_log: true
@@ -72,7 +76,7 @@
               result="root:password"
             fi
             printf '%s\n' "$result"
-          loop: "{{ groups['openwrt'] }}"
+          loop: "{{ probe_targets }}"
           loop_control:
             loop_var: probe_host
             label: "{{ probe_host }}"
