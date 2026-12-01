@@ -26,17 +26,19 @@ format; read by mise, asdf and compatible managers).
 
 ## SSH agent & Keychain (Mandatory)
 
-The connection probe tries a `root` SSH-agent key first, then the `root`
-password; no `-i` key path is passed, so Ansible relies on `SSH_AUTH_SOCK`.
+The connection probe tries the host's configured `root_ssh_privkey_file` first
+(`ssh -i` with `IdentitiesOnly`), then a `root` key held by an SSH agent or a
+default identity, then the `root` password. The selected credential reaches
+Ansible as `ansible_ssh_private_key_file`, the agent, or `ansible_password`; a
+password connection still prefers `publickey`.
 
-- **Default (permissions fixable)**: no agent manager is needed. Load the private
-  key into any running agent (`ssh-add`, a desktop keyring, ...); the alternative
-  is the root password.
-- **Fallback (permissions NOT fixable, e.g. WSL `/mnt/c` mode 0777)**: the pinned
-  **Keychain 3** (`keychain.pin`) is the long-running agent. `make install` wires
-  it into `~/.bashrc`; the internal `make ssh-agent-load` loads each host's
-  explicitly configured `root_ssh_privkey_file` (the private-key path is
-  never derived from `root_ssh_pubkey_file`).
+- **Default (plain key file)**: no agent manager is needed. The probe uses the
+  configured path directly.
+- **Passphrase-protected key, or permissions NOT fixable (e.g. WSL `/mnt/c` mode
+  0777)**: the pinned **Keychain 3** (`keychain.pin`) is the long-running agent.
+  `make install` wires it into `~/.bashrc`; the internal `make ssh-agent-load`
+  loads each host's explicitly configured `root_ssh_privkey_file` (the
+  private-key path is never derived from `root_ssh_pubkey_file`).
 - Every SSH-consuming target runs through the shared
   `scripts/run-with-ssh-agent.sh`: it prepares the agent only when a configured
   key has permissions OpenSSH would refuse (`agent-needed` probe; `agent-ensure`

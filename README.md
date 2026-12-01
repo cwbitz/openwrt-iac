@@ -151,12 +151,13 @@ rotates existing values. The vault password lives outside the repo at
 
 ## SSH access
 
-The connection probe tries a `root` SSH-agent key first, then the `root` password
-(`vault_root_password`); `hosts.yml` never sets a connection user. In the normal
-case no agent manager is required — load your key with `ssh-add`, or just use the
-root password. When the private key's permissions cannot be fixed (e.g. the WSL
-`/mnt/c` mount, mode 0777), `make install` wires the pinned **Keychain 3** in and
-`make ssh-agent-load` loads each host's configured `root_ssh_privkey_file`.
+The connection probe tries the host's configured `root_ssh_privkey_file` first,
+then a `root` SSH-agent/default key, then the `root` password
+(`vault_root_password`); `hosts.yml` never sets a connection user. A usable key
+path needs no agent manager; a passphrase-protected key is loaded with
+`make ssh-agent-load` (pinned **Keychain 3**, wired into `~/.bashrc` by
+`make install`), which is also the escape hatch when the key's permissions
+cannot be fixed (e.g. the WSL `/mnt/c` mount, mode 0777).
 See [docs/control-node.md](docs/control-node.md).
 
 SSH host keys are verified. The first connection to a device trusts its key and

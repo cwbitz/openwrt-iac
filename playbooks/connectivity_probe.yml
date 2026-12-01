@@ -59,16 +59,24 @@
           check_mode: false
           tags: [always]
 
-        - name: "Probe every OpenWrt host (root agent key, then root password)"
+        - name: "Probe every OpenWrt host (configured key, agent key, then root password)"
           ansible.builtin.shell: |
             set -u
             addr="{{ hostvars[probe_host].ansible_host | default(probe_host) }}"
             opts="{{ probe_ssh_opts }}"
             pw="{{ probe_dir.path }}/{{ probe_host }}.pw"
+            key="{{ hostvars[probe_host].root_ssh_privkey_file | default('') }}"
+            case "$key" in
+              "~/"*) key="$HOME/${key#\~/}" ;;
+            esac
             result="none"
-            if ssh $opts -o BatchMode=yes -o PreferredAuthentications=publickey \
-                 "root@$addr" true 2>/dev/null; then
+            if [ -n "$key" ] && [ -f "$key" ] && \
+               ssh $opts -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes \
+                 -o PreferredAuthentications=publickey "root@$addr" true 2>/dev/null; then
               result="root:key"
+            elif ssh $opts -o BatchMode=yes -o PreferredAuthentications=publickey \
+                 "root@$addr" true 2>/dev/null; then
+              result="root:agent"
             elif [ -s "$pw" ] && \
                  sshpass -f "$pw" ssh $opts \
                    -o PreferredAuthentications=password -o PubkeyAuthentication=no \
@@ -82,6 +90,7 @@
             label: "{{ probe_host }}"
           changed_when: false
           failed_when: false
+          check_mode: false
           no_log: true
           tags: [always]
           register: openwrt_probe
@@ -102,10 +111,12 @@
           - (probe_result.stdout | default('none') | trim) != 'none'
         fail_msg: >-
           Host '{{ probe_result.probe_host }}': no working SSH credential. Tried
-          a 'root' SSH-agent key and the 'root' password (vault_root_password).
-          Load the key with `make ssh-agent-load` (or `ssh-add`), or set
-          vault_root_password in host_vars/{{ probe_result.probe_host }}/vault.yml
-          (`make edit`), then re-run.
+          the configured root_ssh_privkey_file, an SSH-agent/default key and the
+          'root' password (vault_root_password). Point root_ssh_privkey_file at a
+          usable key (load it with `make ssh-agent-load` when it has a
+          passphrase), or set vault_root_password in
+          host_vars/{{ probe_result.probe_host }}/vault.yml (`make edit`), then
+          re-run.
         success_msg: "{{ probe_result.probe_host }}: connecting as {{ probe_result.stdout | trim }}"
       loop: "{{ openwrt_probe.results }}"
       loop_control:
@@ -117,11 +128,14 @@
       ansible.builtin.add_host:
         name: "{{ probe_result.probe_host }}"
         ansible_user: root
+        ansible_ssh_private_key_file: >-
+          {{ hostvars[probe_result.probe_host].root_ssh_privkey_file | default('')
+             if (probe_result.stdout | trim) == 'root:key' else omit }}
         ansible_password: >-
           {{ hostvars[probe_result.probe_host].vault_root_password | default('')
              if (probe_result.stdout | trim) == 'root:password' else omit }}
         ansible_ssh_common_args: >-
-          {{ '-o PreferredAuthentications=password,publickey'
+          {{ '-o PreferredAuthentications=publickey,password'
              if (probe_result.stdout | trim) == 'root:password' else omit }}
       loop: "{{ openwrt_probe.results }}"
       loop_control:
