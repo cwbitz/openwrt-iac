@@ -176,7 +176,3 @@ not a reason to skip.
       AdGuard Home must own 53. Deploying `dhcp` without `adguardhome` leaves
       53 empty and breaks DNS for every VLAN; the slice now fails the run with
       that guidance instead of reporting success.
-- [ ] After a deliberate reflash, the router's LAN is untagged while a
-      tag-only switch port expects tagged: set the switch port back to untagged
-      for the first `REBUILD=1 make deploy HOST=<host> TAGS=network` and flip it
-      to tagged inside the run's `wait_for_connection` window.
