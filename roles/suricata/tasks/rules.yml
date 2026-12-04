@@ -46,6 +46,26 @@
   changed_when: false
   when: (suricata_rules_tier | int) == 3
 
+- name: Find the extracted Emerging Threats rule files
+  ansible.builtin.find:
+    paths: "{{ suricata_staging_dir }}/extracted/rules"
+    patterns: "*.rules"
+    file_type: file
+  register: suricata_extracted_rules
+  when: (suricata_rules_tier | int) == 3
+
+- name: Read the managed rule file manifest
+  ansible.builtin.slurp:
+    src: "{{ suricata_rules_manifest }}"
+  register: suricata_rules_manifest_raw
+  failed_when: false
+
+- name: Select the previously managed rule files
+  ansible.builtin.set_fact:
+    suricata_previous_managed_rules: >-
+      {{ (suricata_rules_manifest_raw.content | default('', true) | b64decode).splitlines()
+         | map('trim') | reject('equalto', '') | list }}
+
 - name: Select the tiered rule files
   ansible.builtin.set_fact:
     suricata_selected_rules: >-
@@ -86,10 +106,10 @@
     label: "{{ item | basename }}"
   notify: Restart suricata
 
-- name: Find the installed managed rule files
+- name: Find the installed rule files
   ansible.builtin.find:
     paths: "{{ suricata_rule_dir }}"
-    patterns: "emerging-*.rules"
+    patterns: "*.rules"
     file_type: file
   register: suricata_installed_rules
 
@@ -100,8 +120,20 @@
   loop: "{{ suricata_installed_rules.files | default([]) }}"
   loop_control:
     label: "{{ item.path | basename }}"
-  when: (item.path | basename) not in (suricata_selected_rules | map('basename') | list)
+  when:
+    - (item.path | basename) not in (suricata_selected_rules | map('basename') | list)
+    - >-
+      (item.path | basename) is match('^emerging-.*\.rules$')
+      or (item.path | basename) in suricata_previous_managed_rules
   notify: Restart suricata
+
+- name: Record the managed rule file manifest
+  ansible.builtin.copy:
+    content: "{{ (suricata_selected_rules | map('basename') | list | sort | join('\n')) ~ '\n' }}"
+    dest: "{{ suricata_rules_manifest }}"
+    owner: root
+    group: root
+    mode: "0644"
 
 - name: Remove the rule staging directory
   ansible.builtin.file:

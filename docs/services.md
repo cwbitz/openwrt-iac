@@ -706,19 +706,39 @@ its kernel device through `uci get network.<name>.device`, or a kernel device
 such as `br-lan`. The slice runs passively (`af-packet`) on that device; IPS /
 NFQUEUE is not wired.
 
-`suricata.rules_tier` selects the rule set: `0` built-in event rules only, `1`
-minimal (exploit, malware, mobile malware, web server, coinminer), `2` standard
-(adds DoS, DNS, scan, worm, user-agent, attack-response and adware/PUP rules),
-`3` the full ET Open archive. Tier 1 is the default. `suricata.update_rules` refreshes
-the set from `suricata.rule_base_url` on every run; the base path must match the
+`suricata.rules_tier` is a project/package convention, not a Suricata setting:
+upstream Suricata only knows the files listed in `rule-files`, and the gromfeeds
+LuCI package introduces the `0`-`3` names. This slice defines its own category
+lists: `0` built-in event rules only, `1` minimal (exploit, malware, mobile
+malware, web server, coinminer), `2` standard (adds DoS, DNS, scan, worm,
+user-agent, attack-response and adware/PUP rules), `3` every `.rules` file in the
+ET Open archive. Tier 1 is the default. `suricata.update_rules` refreshes the set
+from `suricata.rule_base_url` on every run; the base path must match the
 installed Suricata major.minor (`.../open/suricata-8.0` for this package).
 Tier 3 needs overlay space for the full archive, so keep tier 1 or 2 on a device
-with a small overlay.
-Rules live in `/etc/suricata/rules` so they survive a reboot: the package's
-`suricata-rules` helper writes to the tmpfs `/var/lib/suricata/rules`, so the
-slice disables its daily cron (`rules_autoupdate 0`) and owns the rule set
-instead. A shrinking tier prunes only the managed `emerging-*.rules` files, so
-private rules left in that directory survive.
+with a small overlay. The archive's `classification.config` is not installed:
+the package's version-matched file stays in place.
+
+Rules live in `/etc/suricata/rules` so they survive a reboot. The package's
+`suricata-rules` helper is not used: it downloads into the tmpfs
+`/var/lib/suricata/rules`, which the seeded configuration does not load, and its
+tier lists name several files that the current feed does not serve. The slice
+sets `rules_autoupdate 0` and removes a stale `suricata-autoupdate` cron line, so
+Ansible is the single owner of the rule set. Each refresh records the installed
+file names in `/etc/suricata/rules.managed`; a shrinking tier removes
+every managed file (including the archive's non-`emerging-` files such as `botcc`
+and `dshield`) and any legacy `emerging-*.rules`, while files Ansible never
+installed survive.
+
+The slice's interface to a future rule-management package is fixed by these
+paths: the persistent rule directory `/etc/suricata/rules`, the version file
+`/etc/suricata/rules.version` (`tier`, `files`, `base`, read by
+`suricata_rules_info`), and the managed list `/etc/suricata/rules.managed`.
+A package that takes over rule management must keep the directory configurable
+and persistent, replace the set atomically without touching files it does not
+own, and leave no auto-update cron of its own when Ansible drives the refresh;
+`suricata.rules_tier`, `suricata.update_rules` and `suricata.rule_base_url` stay
+the operator surface.
 
 The seeded configuration keeps the package's `classification.config` and owns
 `threshold.config` (from the host's `.config/suricata/threshold.config`, which
@@ -784,9 +804,9 @@ OpenSearch Dashboards is for the alert documents.
 
 ### Rule set version and PCAP (`suricata.pcap`)
 
-`suricata.update_rules: true` writes `/etc/openwrt-iac/suricata-rules.version`
+`suricata.update_rules: true` writes `/etc/suricata/rules.version`
 (`tier`, `files`, `base`) after a refresh; the collector exposes it as
-`ids_rules_info`/`ids_rules_files`, so "which ET Open snapshot is on the device"
+`suricata_rules_info`/`suricata_rules_files`, so "which ET Open snapshot is on the device"
 is answerable without SSH.
 
 `suricata.pcap` is a forensic ring on persistent storage: the slice creates

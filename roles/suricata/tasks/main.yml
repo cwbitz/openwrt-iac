@@ -115,7 +115,6 @@
     - /etc/suricata
     - "{{ suricata_rule_dir }}"
     - /var/log/suricata
-    - /etc/openwrt-iac
 
 - name: Check the installed Suricata configuration
   ansible.builtin.stat:
@@ -323,6 +322,15 @@
     owner: root
     group: root
     mode: "0644"
+
+- name: Remove the package rule auto-update schedule
+  ansible.builtin.lineinfile:
+    path: /etc/crontabs/root
+    regexp: suricata-autoupdate
+    state: absent
+    create: true
+    mode: "0600"
+  notify: Restart cron
 
 - name: Rotate the IDS logs daily
   ansible.builtin.lineinfile:
