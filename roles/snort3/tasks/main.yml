@@ -67,17 +67,16 @@
     mode: "0755"
   when: snort3_update_rules | bool
 
-- name: Assert the VRT rule URL carries an Oinkcode
+- name: Assert the VRT rule source carries an Oinkcode
   ansible.builtin.assert:
     that:
       - >-
-        ('snort.org/rules/' not in snort3_rule_url)
+        snort3_rules_source != 'vrt'
         or (vault_snort3_oinkcode | default('', true) | string | trim | length > 0)
     fail_msg: >-
-      snort3_rule_url points at the snort.org VRT rules but
-      vault_snort3_oinkcode is empty. Set it in the vault
-      (`make edit HOST={{ inventory_hostname }}`) or use the free
-      community rules.
+      snort3.rules_source is vrt but vault_snort3_oinkcode is empty.
+      Set it in the vault (`make edit HOST={{ inventory_hostname }}`)
+      or use rules_source: community.
     quiet: true
   when: snort3_update_rules | bool
 
@@ -106,7 +105,7 @@
 - name: Locate the extracted Snort rules
   ansible.builtin.find:
     paths: /tmp/snort3-rules
-    patterns: "*.rules"
+    patterns: "snort3-*.rules"
     recurse: true
     file_type: file
   register: snort3_rules_found
@@ -123,8 +122,24 @@
     label: "{{ item.path | basename }}"
   when:
     - snort3_update_rules | bool
-    - snort3_rules_found is defined
     - snort3_rules_found.files | length > 0
+
+- name: Check the installed Snort rule file
+  ansible.builtin.stat:
+    path: /etc/snort/rules/snort3.rules
+  register: snort3_rules_current
+  when: snort3_update_rules | bool
+
+- name: Back up the installed Snort rules
+  ansible.builtin.copy:
+    src: /etc/snort/rules/snort3.rules
+    dest: /etc/snort/rules/snort3.rules.prev
+    remote_src: true
+    mode: "0644"
+  when:
+    - snort3_update_rules | bool
+    - snort3_rules_current is defined
+    - snort3_rules_current.stat.exists
 
 - name: Assemble the Snort rule file
   ansible.builtin.assemble:
@@ -134,15 +149,47 @@
     mode: "0644"
   when:
     - snort3_update_rules | bool
-    - snort3_rules_found is defined
     - snort3_rules_found.files | length > 0
   notify: Restart snort
+
+- name: Drop VRT rules the packaged engine cannot load
+  ansible.builtin.lineinfile:
+    path: /etc/snort/rules/snort3.rules
+    regexp: 'soid:|file_type:JAR'
+    state: absent
+  when:
+    - snort3_update_rules | bool
+    - snort3_rules_found.files | length > 0
 
 - name: Remove the Snort rule staging directory
   ansible.builtin.file:
     path: /etc/snort/rules.d
     state: absent
   when: snort3_update_rules | bool
+
+- name: Count the assembled Snort rules
+  ansible.builtin.command:
+    argv: [grep, -c, 'sid:', /etc/snort/rules/snort3.rules]
+  register: snort3_rule_count
+  changed_when: false
+  failed_when: false
+  when:
+    - snort3_update_rules | bool
+    - snort3_rules_found.files | length > 0
+
+- name: Record the installed Snort rule set
+  ansible.builtin.copy:
+    content: |
+      source={{ snort3_rule_url }}
+      files={{ snort3_rules_found.files | length }}
+      rules={{ snort3_rule_count.stdout | default('0') | int }}
+    dest: /etc/snort/rules.version
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - snort3_update_rules | bool
+    - snort3_rules_found.files | length > 0
 
 - name: Remove the downloaded Snort rule archive and extraction directory
   ansible.builtin.file:
@@ -189,12 +236,31 @@
   changed_when: false
   failed_when: false
 
+- name: Restore the previous Snort rules after a failed validation
+  ansible.builtin.copy:
+    src: /etc/snort/rules/snort3.rules.prev
+    dest: /etc/snort/rules/snort3.rules
+    remote_src: true
+    mode: "0644"
+  when:
+    - snort3_validate.rc | default(0) != 0
+    - snort3_rules_current is defined
+    - snort3_rules_current.stat.exists
+
 - name: Fail when the Snort3 configuration is invalid
   ansible.builtin.fail:
     msg: >-
       Snort3 rejected /etc/snort/snort.lua:
       {{ snort3_validate.stderr | default('') | trim }}
   when: snort3_validate.rc | default(0) != 0
+
+- name: Remove the Snort rules backup
+  ansible.builtin.file:
+    path: /etc/snort/rules/snort3.rules.prev
+    state: absent
+  when:
+    - snort3_update_rules | bool
+    - snort3_validate.rc | default(0) == 0
 
 - name: Enable and start Snort3
   community.general.openwrt_init:
@@ -233,3 +299,11 @@
     create: true
     mode: "0600"
   notify: Restart cron
+
+- name: Converge the Snort3 forwarder
+  ansible.builtin.include_tasks: forward.yml
+  when: snort3_forward_enabled | bool
+
+- name: Converge a disabled Snort3 forwarder off
+  ansible.builtin.include_tasks: forward_off.yml
+  when: not (snort3_forward_enabled | bool)

@@ -1,0 +1,5 @@
+---
+- name: Stop and disable the Snort3 alert forwarder
+  ansible.builtin.include_role:
+    name: fluent_bit
+    tasks_from: off.yml

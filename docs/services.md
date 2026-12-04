@@ -632,20 +632,24 @@ router that carries the management path.
 
 ## Snort3 IDS (`snort3.enabled`)
 
-Installs the `snort3` and `libdaq3` packages, seeds
+Installs the `snort3` and `libdaq3` packages, converges
 `inventory/host_vars/<host>/.config/snort3/snort.lua` into
-`/etc/snort/snort.lua` once (operator-owned afterwards), optionally refreshes
-the Snort rules from `snort3.rule_url` into the assembled
-`/etc/snort/rules/snort3.rules`, validates the configuration with
-`snort -T`, and enables the `snort` service. The seeded configuration is
-passive IDS (`afpacket`) on `br-lan` with `HOME_NET 10.0.0.0/8`; edit the
-per-host config to change the interface or networks. IPS/NFQUEUE is not wired
-by the role. The default `snort3.rule_url` is the free Snort community rules.
-For the VRT registered/subscriber ruleset, set `snort3.rule_url` to the
-versioned snapshot URL (`https://www.snort.org/rules/snortrules-snapshot-<code>.tar.gz`,
-where the 3.10 feed is `31000`) and put the Oinkcode in
-`vault_snort3_oinkcode`; the role appends `?oinkcode=<value>` at download time.
-The snapshot must match the installed `snort3` version. `snort3.enabled` and
+`/etc/snort/snort.lua` (the project owns the file, so a device-side edit is
+overwritten on the next run), optionally refreshes the Snort rules selected by
+`snort3.rules_source` into the assembled `/etc/snort/rules/snort3.rules`, validates
+the configuration with `snort -T`, and enables the `snort` service. The seeded
+configuration is passive IDS (`afpacket`) on `br-lan` with `HOME_NET
+10.0.0.0/8`; edit the per-host config to change the interface or networks.
+IPS/NFQUEUE is not wired by the role. `snort3.rules_source: community` uses the
+free community rules; `snort3.rules_source: vrt` downloads the
+registered/subscriber snapshot (Oinkcode in `vault_snort3_oinkcode`) and keeps
+only its text rules: only `rules/snort3-*.rules` are assembled, `soid:` rules
+and `file_type:JAR` rules are dropped. That is **text-only VRT** (about 48k
+rules); the compiled SO rules are not usable because the snapshot ships glibc
+`.so` files and the OpenWrt package is musl with no compatible SO rules.
+`snort3.rules_version` is the VRT snapshot matching the installed engine
+(3.13 -> `31300`). For full VRT, a custom musl Snort build plus the SO rules
+compiled from `so_rules/src` is required. `snort3.enabled` and
 `suricata.enabled` are mutually exclusive: the knob validation gate rejects a
 host that enables both.
 
@@ -654,6 +658,32 @@ The seeded configuration enables `alert_json` (`/var/log/alert_json.txt`) and
 `alert_syslog` (LuCI Status -> System Log), and the slice installs
 `coreutils-sort` so `snort-mgr report` summarises incidents. A graphical view
 needs an external collector or a third-party LuCI app.
+
+`snort3.metrics: true` installs the same `engine-metrics.py` helper and reads
+`perf_monitor_base.csv` (under `output.logdir`, `/var/log` in the seeded
+configuration), which is why the seeded `snort.lua` enables `perf_monitor` at a
+60 s interval. It publishes `snort3_packets_total`, `snort3_alerts_total`,
+`snort3_drops_total` and `snort3_sessions_total` with `engine="snort3"`, plus
+`snort3_engine_up` (1 while the process runs and the CSV is younger than 180 s),
+`snort3_rules_info`/`snort3_rules_files`/`snort3_rules_count` from
+`/etc/snort/rules.version`, and the forwarder counters.
+`alert_json.txt` is rotated by `/etc/logrotate.d/snort3`; the CSV rolls at
+`perf_monitor.max_file_size` (50 MiB in the seeded configuration).
+
+### Shipping Snort3 alerts off the device (`snort3.forward`)
+
+`/var/log` is tmpfs, so `snort3.forward.enabled` runs the shared `fluent_bit`
+role, which deploys Fluent Bit as the `fluent-bit` procd service. It tails
+`alert_json.txt` with the JSON parser and sends `json_lines` to `url` (Vector or
+another NDJSON endpoint) or uses Fluent Bit's `loki` output. The tail database
+lives in `/etc/fluent-bit/fluent-bit-snort3.db`; `max_pending_mb` maps to
+Fluent Bit's `Mem_Buf_Limit`, and retry is unbounded. Fluent Bit's metrics
+endpoint on `127.0.0.1:2021` feeds `snort3_forward_*`; the HTTP output sends
+`vault_snort3_forward_token` as a bearer header when set. The Loki output uses
+ingest time, while the OpenSearch path keeps the record's `seconds`/`alert_time`.
+`alert_syslog` plus `monitoring.syslog_target` remains the fallback path; see
+[IDS observability stack](#ids-observability-stack) for the shared collector and
+dashboard layout.
 
 ## Suricata IDS (`suricata.enabled`)
 

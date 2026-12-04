@@ -135,8 +135,17 @@
           - (snort3 | default({})).enabled | default(false) is boolean
           - (snort3 | default({})).metrics | default(false) is boolean
           - (snort3 | default({})).update_rules | default(true) is boolean
-          - (snort3 | default({})).rule_url | default('') | string | trim == ''
-            or ((snort3 | default({})).rule_url | string) is match('^https?://[^\s]+$')
+          - (snort3 | default({})).rules_source | default('community') in ['community', 'vrt']
+          - ((snort3 | default({})).rules_version | default('31300') | string) is match('^[0-9]{4,5}$')
+          - ((snort3 | default({})).rules_source | default('community')) != 'vrt'
+            or (vault_snort3_oinkcode | default('', true) | string | trim | length > 0)
+          - ((snort3 | default({})).forward | default({})).enabled | default(false) is boolean
+          - ((snort3 | default({})).forward | default({})).format | default('ndjson') in ['ndjson', 'loki']
+          - ((snort3 | default({})).forward | default({})).source | default('/var/log/alert_json.txt') is string
+          - ((snort3 | default({})).forward | default({})).url | default('', true) | string | trim == ''
+            or (((snort3 | default({})).forward | default({})).url | string) is match('^https?://[^\s]+$')
+          - ((snort3 | default({})).forward | default({})).max_pending_mb | default(8) | int >= 1
+          - ((snort3 | default({})).forward | default({})).timeout | default(10) | int >= 1
         fail_msg: "{{ inventory_hostname }}: invalid snort3 mapping"
         quiet: true
 

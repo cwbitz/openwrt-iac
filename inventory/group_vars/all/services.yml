@@ -58,18 +58,38 @@ snort3_defaults:
   metrics: false
   interface: lan
   update_rules: true
-  rule_url: https://www.snort.org/downloads/community/snort3-community-rules.tar.gz
+  rules_source: community
+  rules_version: "31300"
   log_rotate_days: 30
   log_rotate_max_size: "50M"
+  forward:
+    enabled: false
+    source: /var/log/alert_json.txt
+    url: ""
+    format: ndjson
+    max_pending_mb: 8
+    timeout: 10
 
 snort3_cfg: "{{ snort3_defaults | combine(snort3 | default({}, true), recursive=True) }}"
 snort3_enabled: "{{ snort3_cfg.enabled }}"
 snort3_metrics: "{{ snort3_cfg.metrics }}"
 snort3_interface: "{{ snort3_cfg.interface }}"
 snort3_update_rules: "{{ snort3_cfg.update_rules }}"
-snort3_rule_url: "{{ snort3_cfg.rule_url }}"
+snort3_rules_source: "{{ snort3_cfg.rules_source }}"
+snort3_rules_version: "{{ snort3_cfg.rules_version }}"
+snort3_rule_url: >-
+  {{ ('https://www.snort.org/downloads/community/snort3-community-rules.tar.gz'
+      if snort3_rules_source == 'community'
+      else 'https://www.snort.org/rules/snortrules-snapshot-' ~ snort3_rules_version ~ '.tar.gz') }}
 snort3_log_rotate_days: "{{ snort3_cfg.log_rotate_days }}"
 snort3_log_rotate_max_size: "{{ snort3_cfg.log_rotate_max_size }}"
+snort3_forward: "{{ snort3_cfg.forward | default({}, true) }}"
+snort3_forward_enabled: "{{ snort3_forward.enabled | default(false) | bool }}"
+snort3_forward_source: "{{ snort3_forward.source | default('/var/log/alert_json.txt') }}"
+snort3_forward_url: "{{ snort3_forward.url | default('', true) }}"
+snort3_forward_format: "{{ snort3_forward.format | default('ndjson') }}"
+snort3_forward_max_pending_bytes: "{{ (snort3_forward.max_pending_mb | default(8) | int) * 1048576 }}"
+snort3_forward_timeout: "{{ snort3_forward.timeout | default(10) | int }}"
 
 suricata_defaults:
   enabled: false
