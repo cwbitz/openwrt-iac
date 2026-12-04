@@ -133,7 +133,9 @@ per-host).
 
 ## Secrets
 
-Per-host application files live under `host_vars/<host>/.config/<application>/` (for example `.config/adguardhome/`, `.config/honk/`); move any older top-level `AdGuardHome.yaml` / `config.dae` into those subdirectories before deploying.
+Per-host application files live under
+`host_vars/<host>/.config/<application>/` (for example
+`.config/adguardhome/`, `.config/honk/`).
 
 Every device keeps its secrets in its own encrypted vault
 (`host_vars/<host>/vault.yml`); there is no shared group vault. Keys are

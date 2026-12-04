@@ -125,31 +125,3 @@ to the new subnet.
 `known_hosts` is keyed by host and port, so the new address needs its own entry
 even though the device key does not change: run `make hostkeys` once the
 inventory carries the new address.
-
-## Migrating an existing host file
-
-The flat `network_*`/`dhcp_*` keys were replaced by the nested block. Move them
-as follows (values are unchanged):
-
-| Old key | New key |
-| --- | --- |
-| `network_enabled` | `network.enabled` |
-| `network_mode` | `network.mode` |
-| `network_vlans.<zone>` | `network.interfaces.<zone>` |
-| `network_netmask` | `network.netmask` |
-| `network_ports` | `network.devices.ports` |
-| `network_blackhole_vlan` | `network.devices.blackhole_vlan` |
-| `network_steering_ram_percent` | `network.globals.steering_ram_percent` |
-| `network_wan_proto` | `network.interfaces.wan.proto` |
-| `network_wan_ipaddr` | `network.interfaces.wan.ipv4` |
-| `network_wan_netmask` | `network.interfaces.wan.netmask` |
-| `network_wan_gateway` | `network.interfaces.wan.gateway` |
-| `network_wan_dns` | `network.interfaces.wan.dns` |
-| `network_ipv6_enabled` | `network.ipv6.enabled` |
-| `network_wan6_prefix_length` | `network.ipv6.wan6_prefix_length` |
-| `network_require_wan` | `network.checks.require_wan` |
-| `network_require_ipv6` | `network.checks.require_ipv6` |
-| `dhcp_enabled` | `dhcp.enabled` |
-| `network_dnsmasq_port` | `dhcp.dnsmasq.port` |
-| `network_domain_suffix` | `dhcp.dnsmasq.domain` |
-| `dhcp_zone_addresses` | `dhcp.dnsmasq.addresses` |
