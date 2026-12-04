@@ -1,4 +1,4 @@
-local path = "/usr/lib/openwrt-iac/ids-metrics.py"
+local path = "/usr/lib/openwrt-iac/engine-metrics.py"
 
 local function scrape()
   local handle = io.popen(path .. " 2>/dev/null")

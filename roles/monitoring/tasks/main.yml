@@ -166,7 +166,7 @@
 
 - name: Resolve whether an engine asked for its IDS metrics
   ansible.builtin.set_fact:
-    monitoring_ids_metrics: >-
+    monitoring_engine_metrics: >-
       {{ ((suricata_enabled | default(false) | bool)
           and (suricata_metrics | default(false) | bool))
          or ((snort3_enabled | default(false) | bool)
@@ -178,27 +178,27 @@
     path: /usr/lib/openwrt-iac
     state: directory
     mode: "0755"
-  when: monitoring_ids_metrics | bool
+  when: monitoring_engine_metrics | bool
   tags: [monitoring]
 
 - name: Install the IDS metrics helper
   ansible.builtin.copy:
-    src: ids-metrics.py
-    dest: /usr/lib/openwrt-iac/ids-metrics.py
+    src: engine-metrics.py
+    dest: /usr/lib/openwrt-iac/engine-metrics.py
     owner: root
     group: root
     mode: "0755"
-  when: monitoring_ids_metrics | bool
+  when: monitoring_engine_metrics | bool
   tags: [monitoring]
 
 - name: Install the IDS metrics collector
   ansible.builtin.copy:
-    src: ids.lua
-    dest: /usr/lib/lua/prometheus-collectors/ids.lua
+    src: engine.lua
+    dest: /usr/lib/lua/prometheus-collectors/engine.lua
     owner: root
     group: root
     mode: "0644"
-  when: monitoring_ids_metrics | bool
+  when: monitoring_engine_metrics | bool
   notify: Restart node exporter
   tags: [monitoring]
 
@@ -207,8 +207,8 @@
     path: "{{ item }}"
     state: absent
   loop:
-    - /usr/lib/lua/prometheus-collectors/ids.lua
-    - /usr/lib/openwrt-iac/ids-metrics.py
-  when: not (monitoring_ids_metrics | bool)
+    - /usr/lib/lua/prometheus-collectors/engine.lua
+    - /usr/lib/openwrt-iac/engine-metrics.py
+  when: not (monitoring_engine_metrics | bool)
   notify: Restart node exporter
   tags: [monitoring]

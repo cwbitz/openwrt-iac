@@ -702,10 +702,11 @@ the EVE `stats` type stay off, and the separate `stats` output is enabled and
 rewritten in place every five minutes, so `stats.log` holds one ~10 KB snapshot.
 
 `suricata.metrics: true` publishes the engine counters through the node
-exporter: the `monitoring` slice installs `ids-metrics.py` (which reads
-`/var/log/suricata/stats.log`) plus the `ids.lua` collector shim, and exposes
-`ids_packets_total`, `ids_bytes_total`, `ids_alerts_total`, `ids_drops_total`
-and `ids_flows_total` with `engine="suricata"`. Metrics and the stats output are
+exporter: the `monitoring` slice installs `engine-metrics.py` (which reads
+`/var/log/suricata/stats.log`) plus the `engine.lua` collector shim, and exposes
+`suricata_packets_total`, `suricata_bytes_total`, `suricata_alerts_total`,
+`suricata_drops_total` and `suricata_flows_total` with `engine="suricata"`, plus `suricata_engine_up` (1 while
+`stats.log` is younger than 600 s). Metrics and the stats output are
 coupled: with the output disabled the counters read zero, and with `metrics`
 off the helper is not installed.
 
