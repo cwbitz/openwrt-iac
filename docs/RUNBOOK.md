@@ -29,7 +29,7 @@ not a reason to skip.
       `/etc/config/*.orig` intact, and the next `make deploy` reinstalls the
       runtime.
 - [ ] Disabling a service slice (`adguardhome_enabled`, `honk.enabled`,
-      `opennds.enabled`, `snort3.enabled`, `suricata.enabled`,
+      `opennds.enabled`, `snort3.enabled`,
       `monitoring_enabled`) stops and disables its service(s) without touching
       the rest; re-enabling starts them again.
 - [ ] Disabling a core slice (`network.enabled`, `system_enabled`,
@@ -121,33 +121,12 @@ not a reason to skip.
       the node exporter exposes `snort3_*` with `engine="snort3"` and
       `snort3_engine_up 1`, and `snort3_rules_info`/`snort3_rules_files`/
       `snort3_rules_count` match `/etc/snort/rules.version`.
-- [ ] The external IDS views show the active engine: OSD `Snort3 IDS (OpenSearch)` and the Grafana `Snort3` dashboard plus the
-      `Anomaly detector results` panel; the OSD monitor delivers to `snort_alerts`.
-- [ ] The forwarder uses the package `fluent-bit` service with the active
-      engine configuration (tail database `/etc/fluent-bit/fluent-bit-snort3.db`,
-      metrics on `127.0.0.1:2021`); switching engines rewrites that configuration
-      instead of running two instances.
-- [ ] After switching a host from `suricata.enabled` to `snort3.enabled`:
-      `pidof suricata` is empty, `/etc/init.d/suricata` is disabled,
-      `/etc/fluent-bit/fluent-bit.yaml` points at `alert_json.txt`,
-      `/etc/crontabs/root` has no `suricata-autoupdate` line; `pidof snort` is
-      non-empty, and the Snort3 rule/config/log checks above pass.
-- [ ] Switching back stops `snort`, re-enables Suricata, and the next deploy
-      restores the selected ET tier in `/etc/suricata/rules`.
-- [ ] With `suricata.enabled`: the per-host `.config/suricata/suricata.yaml` is
-      converged, `/etc/suricata/rules` holds the selected tier after a reboot,
-      `suricata -T` is clean, the service captures on the declared interface,
-      `eve.json` carries `alert` and `dns`/`tls`/`http` records, and a second
-      run with `suricata.update_rules: false` reports `changed=0`.
-- [ ] With `suricata.metrics: true`: `/var/log/suricata/stats.log` is refreshed
-      and the node exporter exposes `<engine>_*` series with `engine="suricata"`,
-      including `suricata_rules_info` for the installed rule set.
-- [ ] With `suricata.forward.enabled`: the `fluent-bit` service runs, the
-      collector receives records, `/etc/fluent-bit/fluent-bit-snort3.db` advances,
-      and `suricata_forward_up` is 1 with `suricata_forward_dropped_total` flat.
-- [ ] With `suricata.pcap.enabled`: `pcap.dir` exists, the pcap ring fills and
-      rotates at `pcap.max_files`, and the slice warns when `pcap-log` is still
-      disabled in the seeded configuration.
+- [ ] The external IDS views show Snort3 alerts: OSD `Snort3 IDS (OpenSearch)`
+      and the Grafana `Snort3` dashboard plus the `Anomaly detector results`
+      panel; the OSD monitor delivers to `snort_alerts`.
+- [ ] The forwarder uses the package `fluent-bit` service with the Snort3
+      configuration (tail database `/etc/fluent-bit/fluent-bit-snort3.db`,
+      metrics on `127.0.0.1:2021`).
 - [ ] With SSH hardening enabled: password login is refused, keyed login works,
       and a broken key setup keeps the previous config.
 - [ ] The vault is `0600` and encrypted; `make view`/`edit` work and a

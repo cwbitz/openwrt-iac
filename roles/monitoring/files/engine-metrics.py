@@ -1,33 +1,19 @@
 #!/usr/bin/python3
-"""Emit Prometheus metrics for the running IDS engine.
+"""Emit Prometheus metrics for the running Snort3 engine.
 
-Reads Suricata's stats.log (enabled by the per-host suricata.yaml) or Snort3's
-perf_monitor_base.csv, so the node exporter collector stays engine-agnostic:
-both publish `<engine>_*` families with an `engine` label.
+Reads Snort3's perf_monitor_base.csv and rule/update status files, and publishes
+`snort3_*` families with an `engine="snort3"` label.
 """
 
-import json
 import os
-import re
 import subprocess
 import time
 import urllib.request
 
-SURICATA_STATS = "/var/log/suricata/stats.log"
 SNORT_PERF = "/var/log/perf_monitor_base.csv"
-SURICATA_RULES = "/etc/suricata/rules.version"
 SNORT_RULES = "/etc/snort/rules.version"
 SNORT_UPDATE = "/etc/snort/rules.update"
 SNORT_FRESH_SECONDS = 180
-SURICATA_FRESH_SECONDS = 600
-
-SURICATA_MAP = {
-    "packets_total": ("decoder.pkts", "capture.kernel_packets"),
-    "bytes_total": ("decoder.bytes",),
-    "alerts_total": ("detect.alert", "detect.alerts"),
-    "drops_total": ("capture.kernel_drops",),
-    "flows_total": ("flow.total", "flow.mgr.total"),
-}
 
 SNORT_MAP = {
     "packets_total": ("daq.analyzed", "daq.received", "total_pkts"),
@@ -51,29 +37,6 @@ def running(name):
 def emit(name, labels, value):
     rendered = ",".join('%s="%s"' % (key, val) for key, val in labels.items())
     print("%s{%s} %s" % (name, rendered, value))
-
-
-def suricata_stats():
-    try:
-        with open(SURICATA_STATS, encoding="utf-8", errors="replace") as handle:
-            text = handle.read()
-    except OSError:
-        return {}
-    index = text.rfind("Date:")
-    block = text[index:] if index >= 0 else text
-    stats = {}
-    for line in block.splitlines():
-        parts = [part.strip() for part in line.split("|")]
-        if len(parts) != 3:
-            continue
-        name, _, value = parts
-        if not re.fullmatch(r"[A-Za-z0-9_.]+", name):
-            continue
-        try:
-            stats[name] = int(value)
-        except ValueError:
-            continue
-    return stats
 
 
 def snort_stats():
@@ -146,16 +109,6 @@ def publish(engine, stats, mapping):
         value = lookup(stats, keys)
         if value is not None:
             emit(f"{engine}_{metric}", {"engine": engine}, value)
-
-
-def publish_suricata_rules():
-    rules = read_version(SURICATA_RULES, ("tier", "files", "base"))
-    if not rules:
-        return
-    labels = {"engine": "suricata", "tier": rules.get("tier", ""), "base": rules.get("base", "")}
-    emit(f"{labels['engine']}_rules_info", labels, 1)
-    if rules.get("files", "").isdigit():
-        emit(f"{labels['engine']}_rules_files", labels, rules["files"])
 
 
 def publish_snort_rules():
@@ -242,24 +195,7 @@ def snort_health():
     )
 
 
-def suricata_health():
-    emit(
-        "suricata_engine_up",
-        {"engine": "suricata"},
-        1 if file_fresh(SURICATA_STATS, SURICATA_FRESH_SECONDS) else 0,
-    )
-
-
 ENGINES = (
-    {
-        "name": "suricata",
-        "process": "Suricata-Main",
-        "stats": suricata_stats,
-        "mapping": SURICATA_MAP,
-        "rules": publish_suricata_rules,
-        "forward": 2021,
-        "health": suricata_health,
-    },
     {
         "name": "snort3",
         "process": "snort",
@@ -277,8 +213,7 @@ def main():
         if not running(engine["process"]):
             continue
         publish(engine["name"], engine["stats"](), engine["mapping"])
-        if "health" in engine:
-            engine["health"]()
+        engine["health"]()
         engine["rules"]()
         publish_snort_update()
         publish_forward(engine["name"], engine["forward"])

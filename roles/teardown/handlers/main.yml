@@ -1,5 +1,0 @@
----
-- name: Restart cron after the Suricata teardown
-  community.general.openwrt_init:
-    name: cron
-    state: restarted

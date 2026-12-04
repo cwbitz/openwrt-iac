@@ -167,10 +167,8 @@
 - name: Resolve whether an engine asked for its IDS metrics
   ansible.builtin.set_fact:
     monitoring_engine_metrics: >-
-      {{ ((suricata_enabled | default(false) | bool)
-          and (suricata_metrics | default(false) | bool))
-         or ((snort3_enabled | default(false) | bool)
-             and (snort3_metrics | default(false) | bool)) }}
+      {{ (snort3_enabled | default(false) | bool)
+         and (snort3_metrics | default(false) | bool) }}
   tags: [monitoring]
 
 - name: Ensure the target-side helper directory exists

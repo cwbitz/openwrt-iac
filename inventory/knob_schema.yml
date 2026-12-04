@@ -21,7 +21,6 @@ operator_knob_schema:
     attendedsysupgrade_check_for_upgrades is boolean
   opennds: "opennds is not defined or opennds is mapping"
   snort3: "snort3 is not defined or snort3 is mapping"
-  suricata: "suricata is not defined or suricata is mapping"
   usteer: "usteer is not defined or usteer is mapping"
   sqm: "sqm is not defined or sqm is mapping"
   network: "network is not defined or network is mapping"

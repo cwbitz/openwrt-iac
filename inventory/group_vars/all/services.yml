@@ -93,38 +93,6 @@ snort3_forward_format: "{{ snort3_forward.format | default('ndjson') }}"
 snort3_forward_max_pending_bytes: "{{ (snort3_forward.max_pending_mb | default(8) | int) * 1048576 }}"
 snort3_forward_timeout: "{{ snort3_forward.timeout | default(10) | int }}"
 
-suricata_defaults:
-  enabled: false
-  metrics: false
-  interface: lan
-  rules_tier: 1
-  update_rules: true
-  rule_base_url: https://rules.emergingthreats.net/open/suricata-8.0
-  log_rotate_days: 30
-  log_rotate_max_size: "50M"
-  forward:
-    enabled: false
-    source: /var/log/suricata/eve.json
-    url: ""
-    format: ndjson
-    max_pending_mb: 8
-    timeout: 10
-  pcap:
-    enabled: false
-    dir: ""
-    limit_mb: 64
-    max_files: 4
-
-suricata_cfg: "{{ suricata_defaults | combine(suricata | default({}, true), recursive=True) }}"
-suricata_enabled: "{{ suricata_cfg.enabled }}"
-suricata_metrics: "{{ suricata_cfg.metrics }}"
-suricata_interface: "{{ suricata_cfg.interface }}"
-suricata_rules_tier: "{{ suricata_cfg.rules_tier }}"
-suricata_update_rules: "{{ suricata_cfg.update_rules }}"
-suricata_rule_base_url: "{{ suricata_cfg.rule_base_url }}"
-suricata_log_rotate_days: "{{ suricata_cfg.log_rotate_days }}"
-suricata_log_rotate_max_size: "{{ suricata_cfg.log_rotate_max_size }}"
-
 sqm_defaults:
   enabled: false
   download_mbps: []

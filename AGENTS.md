@@ -52,7 +52,7 @@ All source files, comments and markdown docs are **English**.
 This project manages EXACTLY ONE layer: the **OpenWrt device(s)** listed in
 `inventory/hosts.yml` under the `openwrt` group. It configures the network/VLANs
 (router or pure-AP mode), system, packages, wireless, DHCP/DNS, firewall and the
-opt-in services (AdGuard Home, honk, openNDS, Snort3 and Suricata). The repo
+opt-in services (AdGuard Home, honk, openNDS and Snort3). The repo
 root IS the Ansible project root (there is no nested `ansible/` directory);
 paths here are relative to the repo root.
 
@@ -117,7 +117,7 @@ category, not as flat `<package>_<key>` names:
   beacon/LDPC). `interfaces.<network>.<band>` is one Interface Configuration
   (`ssid`, `hidden`, `wmm`, `security`, `mac_filter`, `advanced`, `roaming`);
   there is no global `ssid_basename`, `roaming` or `vlans` key.
-- Service slices — `honk`, `opennds`, `snort3`, `suricata`, `sqm`, `usteer`, each
+- Service slices — `honk`, `opennds`, `snort3`, `sqm`, `usteer`, each
   with `enabled` plus its own keys.
 
 The defaults and the `combine()` merge live in a committed
@@ -125,8 +125,8 @@ The defaults and the `combine()` merge live in a committed
 (`system_enabled`, `firewall_custom_rules`, ...) are derived there, so a role
 keeps its stable internals while the operator only edits the nested mapping.
 Every sub-knob of a service takes effect only through that service's
-`enabled: true` gate. New knobs MUST follow this layout; the remaining flat
-family (`monitoring`) is migrated incrementally.
+`enabled: true` gate. New knobs MUST follow this layout; the `monitoring`
+family is still flat.
 
 ## Secrets & Local Files (Mandatory)
 
@@ -167,7 +167,7 @@ family (`monitoring`) is migrated incrementally.
 - Configuration deployment goes through `roles/helpers/tasks/seed_config.yml` in
   one mode, `converge`: every managed artifact is rebuilt from the per-host
   source on every run, so the project owns it and device/UI edits are overwritten.
-  Use `format: file` for a single file (AdGuard Home, Snort3, Suricata), `format:
+  Use `format: file` for a single file (AdGuard Home, Snort3), `format:
   copy` for a directory of operator files (honk's split `*.dae`), and `format:
   text`/`yaml` for a rendered artifact (`experimental.dae`). Do not hand-roll
   stat/copy/stamp blocks in a role.
@@ -365,8 +365,8 @@ Topic guides under `docs/`; the mandatory rules above win on conflict.
   the knob mapping.
 - [docs/firewall.md](docs/firewall.md) — zones, forwarding matrix and the
   per-zone rule blocks.
-- [docs/services.md](docs/services.md) — AdGuard Home, honk, openNDS, Snort3,
-  Suricata and usteer; the package-vs-service toggle rule.
+- [docs/services.md](docs/services.md) — AdGuard Home, honk, openNDS, Snort3
+  and usteer; the package-vs-service toggle rule.
 - [docs/firmware.md](docs/firmware.md) — what the image bakes vs what Ansible
   owns.
 

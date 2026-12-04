@@ -85,16 +85,6 @@
         fail_msg: "{{ inventory_hostname }}: invalid dhcp mapping"
         quiet: true
 
-    - name: Reject two IDS engines on the same device
-      ansible.builtin.assert:
-        that:
-          - not (((snort3 | default({})).enabled | default(false) | bool) and ((suricata | default({})).enabled | default(false) | bool))
-        fail_msg: >-
-          {{ inventory_hostname }}: snort3.enabled and suricata.enabled are both
-          true. Enable exactly one IDS engine in
-          inventory/host_vars/{{ inventory_hostname }}/main.yml.
-        quiet: true
-
     - name: Validate the openNDS knobs
       ansible.builtin.assert:
         that:
@@ -148,33 +138,6 @@
           - ((snort3 | default({})).forward | default({})).max_pending_mb | default(8) | int >= 1
           - ((snort3 | default({})).forward | default({})).timeout | default(10) | int >= 1
         fail_msg: "{{ inventory_hostname }}: invalid snort3 mapping"
-        quiet: true
-
-    - name: Validate the Suricata knobs
-      ansible.builtin.assert:
-        that:
-          - (suricata | default({})).enabled | default(false) is boolean
-          - (suricata | default({})).metrics | default(false) is boolean
-          - (suricata | default({})).interface | default('lan') is string
-          - ((suricata | default({})).rules_tier | default(1) | string) is match('^[0-9]+$')
-          - (suricata | default({})).rules_tier | default(1) | int >= 0
-          - (suricata | default({})).rules_tier | default(1) | int <= 3
-          - (suricata | default({})).update_rules | default(true) is boolean
-          - (suricata | default({})).rule_base_url | default('') | string | trim == ''
-            or ((suricata | default({})).rule_base_url | string) is match('^https?://[^\s]+$')
-          - ((suricata | default({})).forward | default({})).enabled | default(false) is boolean
-          - ((suricata | default({})).forward | default({})).format | default('ndjson') in ['ndjson', 'loki']
-          - ((suricata | default({})).forward | default({})).source | default('/var/log/suricata/eve.json') is string
-          - ((suricata | default({})).forward | default({})).url | default('', true) | string | trim == ''
-            or (((suricata | default({})).forward | default({})).url | string) is match('^https?://[^\s]+$')
-          - ((suricata | default({})).forward | default({})).max_pending_mb | default(8) | int >= 1
-          - ((suricata | default({})).forward | default({})).timeout | default(10) | int >= 1
-          - ((suricata | default({})).pcap | default({})).enabled | default(false) is boolean
-          - ((suricata | default({})).pcap | default({})).dir | default('', true) | string | trim == ''
-            or (((suricata | default({})).pcap | default({})).dir | string) is match('^/[^\s]*$')
-          - ((suricata | default({})).pcap | default({})).limit_mb | default(64) | int >= 1
-          - ((suricata | default({})).pcap | default({})).max_files | default(4) | int >= 1
-        fail_msg: "{{ inventory_hostname }}: invalid suricata mapping"
         quiet: true
 
     - name: Validate the SQM knobs

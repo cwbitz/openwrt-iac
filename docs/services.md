@@ -670,9 +670,7 @@ a single-admin setup: a compromised router or firmware backup exposes the
 credential. Rotate it at snort.org if that happens.
 
 For full VRT, a custom musl Snort build plus the SO rules compiled from
-`so_rules/src` is required. `snort3.enabled` and
-`suricata.enabled` are mutually exclusive: the knob validation gate rejects a
-host that enables both.
+`so_rules/src` is required.
 
 The official 25.12 feed has no `luci-app-snort`, so Snort3 has no LuCI page.
 The seeded configuration enables `alert_json` (`/var/log/alert_json.txt`) and
@@ -703,139 +701,22 @@ endpoint on `127.0.0.1:2021` feeds `snort3_forward_*`; the HTTP output sends
 `vault_snort3_forward_token` as a bearer header when set. The Loki output uses
 ingest time, while the OpenSearch path keeps the record's `seconds`/`alert_time`.
 `alert_syslog` plus `monitoring.syslog_target` remains the fallback path; see
-[IDS observability stack](#ids-observability-stack) for the shared collector and
+[IDS observability stack](#ids-observability-stack) for the collector and
 dashboard layout.
-
-## Suricata IDS (`suricata.enabled`)
-
-Requires the `suricata` package built into the firmware from the
-[gromfeeds](https://github.com/Grommish/gromfeeds) **source** feed (Suricata 8
-with AF_PACKET). gromfeeds is a build-time feed, not an apk repository:
-`apk add suricata` against the official feeds or a custom binary feed does not
-install it, and the slice never tries. Build the image with the package
-selected — see [firmware.md](firmware.md), which recommends
-[cwbitz/openwrt-source-builder-iac](https://github.com/cwbitz/openwrt-source-builder-iac)
-for the build. The slice then converges
-`inventory/host_vars/<host>/.config/suricata/suricata.yaml` into
-`/etc/suricata/suricata.yaml` (the project owns the file, so a device-side edit
-is overwritten on the next run), writes the `/etc/config/suricata` UCI section,
-refreshes the selected Emerging Threats Open tier into `/etc/suricata/rules`,
-validates with `suricata -T`, and enables the `suricata` service.
-
-`suricata.interface` is a UCI interface name (`lan`, `guest`, ...) resolved to
-its kernel device through `uci get network.<name>.device`, or a kernel device
-such as `br-lan`. The slice runs passively (`af-packet`) on that device; IPS /
-NFQUEUE is not wired.
-
-`suricata.rules_tier` is a project/package convention, not a Suricata setting:
-upstream Suricata only knows the files listed in `rule-files`, and the gromfeeds
-LuCI package introduces the `0`-`3` names. This slice defines its own category
-lists: `0` built-in event rules only, `1` minimal (exploit, malware, mobile
-malware, web server, coinminer), `2` standard (adds DoS, DNS, scan, worm,
-user-agent, attack-response and adware/PUP rules), `3` every `.rules` file in the
-ET Open archive. Tier 1 is the default. `suricata.update_rules` refreshes the set
-from `suricata.rule_base_url` on every run; the base path must match the
-installed Suricata major.minor (`.../open/suricata-8.0` for this package).
-Tier 3 needs overlay space for the full archive, so keep tier 1 or 2 on a device
-with a small overlay. The archive's `classification.config` is not installed:
-the package's version-matched file stays in place.
-
-Rules live in `/etc/suricata/rules` so they survive a reboot. The package's
-`suricata-rules` helper is not used: it downloads into the tmpfs
-`/var/lib/suricata/rules`, which the seeded configuration does not load, and its
-tier lists name several files that the current feed does not serve. The slice
-sets `rules_autoupdate 0` and removes a stale `suricata-autoupdate` cron line, so
-Ansible is the single owner of the rule set. Each refresh records the installed
-file names in `/etc/suricata/rules.managed`; a shrinking tier removes
-every managed file (including the archive's non-`emerging-` files such as `botcc`
-and `dshield`) and any legacy `emerging-*.rules`, while files Ansible never
-installed survive.
-
-The slice's interface to a future rule-management package is fixed by these
-paths: the persistent rule directory `/etc/suricata/rules`, the version file
-`/etc/suricata/rules.version` (`tier`, `files`, `base`, read by
-`suricata_rules_info`), and the managed list `/etc/suricata/rules.managed`.
-A package that takes over rule management must keep the directory configurable
-and persistent, replace the set atomically without touching files it does not
-own, and leave no auto-update cron of its own when Ansible drives the refresh;
-`suricata.rules_tier`, `suricata.update_rules` and `suricata.rule_base_url` stay
-the operator surface.
-
-The seeded configuration keeps the package's `classification.config` and owns
-`threshold.config` (from the host's `.config/suricata/threshold.config`, which
-rate-limits the built-in stream events). EVE JSON goes to
-`/var/log/suricata/eve.json` rather than syslog, so `logread` carries the engine
-log only and per-alert JSON does not rotate the syslog ring buffer out within
-minutes. The seeded `types` block emits `alert` plus field-minimal `dns`, `tls`
-and `http` records; unidirectional `flow` records stay commented out because
-their volume grows with every connection rather than every alert. `anomaly` and
-the EVE `stats` type stay off, and the separate `stats` output is enabled and
-rewritten in place every five minutes, so `stats.log` holds one ~10 KB snapshot.
-
-`suricata.metrics: true` publishes the engine counters through the node
-exporter: the `monitoring` slice installs `engine-metrics.py` (which reads
-`/var/log/suricata/stats.log`) plus the `engine.lua` collector shim, and exposes
-`suricata_packets_total`, `suricata_bytes_total`, `suricata_alerts_total`,
-`suricata_drops_total` and `suricata_flows_total` with `engine="suricata"`, plus `suricata_engine_up` (1 while
-`stats.log` is younger than 600 s). Metrics and the stats output are
-coupled: with the output disabled the counters read zero, and with `metrics`
-off the helper is not installed.
-
-The AF_PACKET source skips kernel checksum validation, which a proxied TUN
-egress would otherwise report as a decode error on every QUIC flow, and
-`threshold.config` suppresses the truncated-packet events that offloaded bridge
-traffic produces on every GSO burst. Expect the `dns`/`tls`/`http` records to
-raise the log volume well above the alert-only baseline; on a device with a
-small RAM-backed `/var/log`, leave `flow` off. `suricata.enabled` and
-`snort3.enabled` are mutually exclusive; the knob validation gate rejects a host
-that enables both.
-
-### Shipping EVE off the device (`suricata.forward`)
-
-`/var/log` is tmpfs, so records only survive a reboot if they leave the device.
-`suricata.forward.enabled` runs the shared `fluent_bit` role, which deploys
-Fluent Bit as the `fluent-bit` procd service. It tails `eve.json` with the
-JSON parser and sends `json_lines` to `url` (Vector or another NDJSON endpoint)
-or uses Fluent Bit's `loki` output. The tail database lives in
-`/etc/fluent-bit/fluent-bit-snort3.db`; `max_pending_mb` maps to Fluent Bit's
-`Mem_Buf_Limit`, and retry is unbounded. The metrics endpoint on
-`127.0.0.1:2021` feeds `suricata_forward_events_total`,
-`suricata_forward_dropped_total` and `suricata_forward_up`, so a stalled shipper
-is visible as a flat events line and `suricata_forward_up 0`.
-`vault_suricata_forward_token` is sent as a bearer header for the HTTP output;
-the Loki output uses ingest time. Snort3 uses the same role as a separate
-`fluent-bit` instance; the two engines do not share state.
-
-`monitoring.syslog_target` is the complementary path: it forwards `logd`
-(dnsmasq, honk, firewall) to the same collector, which is what puts DNS and
-system events on the IDS timeline. Suricata's own `filetype: syslog` EVE output
-would do the same job in one hop but is unreliable on the 8.0 package.
 
 ### IDS observability stack
 
-Both engines emit JSON-lines records, so one pipeline serves both: the forwarder
-POSTs to a collector (Vector, Loki, OpenObserve, VictoriaLogs, or an
-OpenSearch-compatible ingest gateway), and Prometheus scrapes the node exporter
-`<engine>_*` series. A Vector -> OpenSearch -> OpenSearch Dashboards deployment can
-reuse the Suricata dashboard only after field normalization (`src_addr` ->
-`src_ip`, `seconds` -> `@timestamp`, `sid` -> `signature_id`, and the
-engine-specific `action` values); without it, keep one index pattern per engine
-and copy the saved objects. Grafana is the metrics view in both cases;
-OpenSearch Dashboards is for the alert documents.
+Snort3 emits JSON-lines alert records: the forwarder POSTs them to a collector
+(Vector, Loki, OpenObserve, VictoriaLogs, or an OpenSearch-compatible ingest
+gateway), and Prometheus scrapes the node exporter `snort3_*` series. A
+Vector -> OpenSearch -> OpenSearch Dashboards deployment maps the seeded alert
+fields to the index schema (`timestamp`/`seconds` -> `@timestamp`, `src_addr` ->
+`src_ip`, `sid` -> `signature_id`); Grafana is the metrics view, OpenSearch
+Dashboards is for the alert documents.
 
-### Rule set version and PCAP (`suricata.pcap`)
-
-`suricata.update_rules: true` writes `/etc/suricata/rules.version`
-(`tier`, `files`, `base`) after a refresh; the collector exposes it as
-`suricata_rules_info`/`suricata_rules_files`, so "which ET Open snapshot is on the device"
-is answerable without SSH.
-
-`suricata.pcap` is a forensic ring on persistent storage: the slice creates
-`pcap.dir` and warns when `.config/suricata/suricata.yaml` still has `pcap-log`
-disabled. Keep `pcap.limit_mb`/`pcap.max_files` in step with the `limit` and
-`max-files` in that block. EVE carries `community_id`, so an alert can be
-pivoted to the packet that produced it (`communityId=<id>` in an Arkime-style
-index, or the pcap ring by time window).
+`monitoring.syslog_target` is the complementary path: it forwards `logd`
+(dnsmasq, honk, firewall) to the same collector, which is what puts DNS and
+system events on the IDS timeline.
 
 ## openNDS (`opennds.enabled`)
 

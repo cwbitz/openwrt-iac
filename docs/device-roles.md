@@ -42,7 +42,7 @@ migrated to other hardware or its VLAN topology is unknown, so a full deploy
 keeps the running network; the other core toggles stay independent.
 
 Disabling a slice never reverts the device. A disabled **service** slice
-(`adguardhome`, `honk`, `opennds`, `snort3`, `suricata`, `monitoring`) stops and
+(`adguardhome`, `honk`, `opennds`, `snort3`, `monitoring`) stops and
 disables its service(s) through the `teardown` role. A disabled **core** slice
 (`network`, `system`, `packages`, `wireless`, `dhcp`, `firewall`) is no longer
 managed and keeps its last applied state; that is what makes
