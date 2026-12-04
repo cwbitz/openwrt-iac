@@ -17,6 +17,7 @@ SURICATA_STATS = "/var/log/suricata/stats.log"
 SNORT_PERF = "/var/log/perf_monitor_base.csv"
 SURICATA_RULES = "/etc/suricata/rules.version"
 SNORT_RULES = "/etc/snort/rules.version"
+SNORT_UPDATE = "/etc/snort/rules.update"
 SNORT_FRESH_SECONDS = 180
 SURICATA_FRESH_SECONDS = 600
 
@@ -168,6 +169,24 @@ def publish_snort_rules():
             emit(metric, labels, rules[key])
 
 
+def publish_snort_update():
+    status = read_version(SNORT_UPDATE, ("last_success", "success", "http_status"))
+    if not status:
+        return
+    try:
+        success = int(status.get("success", "0"))
+        http_status = int(status.get("http_status", "0"))
+        last_success = int(status.get("last_success", "0"))
+    except ValueError:
+        return
+    labels = {"engine": "snort3"}
+    emit("snort3_rules_update_success", labels, success)
+    emit("snort3_rules_update_http_status", labels, http_status)
+    if last_success > 0:
+        emit("snort3_rules_update_last_success_timestamp_seconds", labels, last_success)
+        emit("snort3_rules_age_seconds", labels, max(0, int(time.time()) - last_success))
+
+
 def fluentbit_stats_from_text(text):
     """Return events/dropped from Fluent Bit's Prometheus metrics endpoint."""
     values = {}
@@ -261,6 +280,7 @@ def main():
         if "health" in engine:
             engine["health"]()
         engine["rules"]()
+        publish_snort_update()
         publish_forward(engine["name"], engine["forward"])
 
 

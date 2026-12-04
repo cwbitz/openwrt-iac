@@ -60,6 +60,7 @@ snort3_defaults:
   update_rules: true
   rules_source: community
   rules_version: "31300"
+  self_update: false
   log_rotate_days: 30
   log_rotate_max_size: "50M"
   forward:
@@ -77,6 +78,7 @@ snort3_interface: "{{ snort3_cfg.interface }}"
 snort3_update_rules: "{{ snort3_cfg.update_rules }}"
 snort3_rules_source: "{{ snort3_cfg.rules_source }}"
 snort3_rules_version: "{{ snort3_cfg.rules_version }}"
+snort3_self_update: "{{ snort3_cfg.self_update | default(false) | bool }}"
 snort3_rule_url: >-
   {{ ('https://www.snort.org/downloads/community/snort3-community-rules.tar.gz'
       if snort3_rules_source == 'community'

@@ -1,8 +1,9 @@
 ---
 snort3_config_source: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/snort3/snort.lua"
+snort3_oinkcode_effective: "{{ vault_snort3_oinkcode | default('', true) | string | trim }}"
 snort3_rules_url: >-
   {{ snort3_rule_url
-     ~ (('?oinkcode=' ~ vault_snort3_oinkcode)
+     ~ (('?oinkcode=' ~ snort3_oinkcode_effective)
         if (snort3_rules_source | default('community')) == 'vrt'
         else '') }}
 snort3_forward_token: "{{ vault_snort3_forward_token | default('', true) }}"

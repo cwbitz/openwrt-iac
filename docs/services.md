@@ -646,14 +646,31 @@ configuration is passive IDS (`afpacket`) on `br-lan` with `HOME_NET
 10.0.0.0/8`; edit the per-host config to change the interface or networks.
 IPS/NFQUEUE is not wired by the role. `snort3.rules_source: community` uses the
 free community rules; `snort3.rules_source: vrt` downloads the
-registered/subscriber snapshot (Oinkcode in `vault_snort3_oinkcode`) and keeps
+registered/subscriber snapshot and keeps
 only its text rules: only `rules/snort3-*.rules` are assembled, `soid:` rules
 and `file_type:JAR` rules are dropped. That is **text-only VRT** (about 48k
 rules); the compiled SO rules are not usable because the snapshot ships glibc
 `.so` files and the OpenWrt package is musl with no compatible SO rules.
 `snort3.rules_version` is the VRT snapshot matching the installed engine
-(3.13 -> `31300`). For full VRT, a custom musl Snort build plus the SO rules
-compiled from `so_rules/src` is required. `snort3.enabled` and
+(3.13 -> `31300`).
+
+The registered and subscriber Oinkcode both live in
+`vault_snort3_oinkcode`; there is no plaintext Oinkcode knob. With
+`snort3.self_update: true` the role writes it to `/etc/snort/oinkcode` (0600)
+and installs `/usr/sbin/snort3-rules-update` plus a daily cron entry; the
+sensor refreshes its own rules and validates them with `snort -T` before
+restarting Snort. The helper writes `/etc/snort/rules.update`
+(`last_attempt`, `last_success`, `success`, `http_status`, `rules`), which
+`engine-metrics.py` exposes as `snort3_rules_update_success`,
+`snort3_rules_update_http_status`,
+`snort3_rules_update_last_success_timestamp_seconds` and
+`snort3_rules_age_seconds`; Grafana alerts on a rejected Oinkcode, a failed
+update and stale rules. Keeping the code on the sensor is an explicit trade-off for
+a single-admin setup: a compromised router or firmware backup exposes the
+credential. Rotate it at snort.org if that happens.
+
+For full VRT, a custom musl Snort build plus the SO rules compiled from
+`so_rules/src` is required. `snort3.enabled` and
 `suricata.enabled` are mutually exclusive: the knob validation gate rejects a
 host that enables both.
 

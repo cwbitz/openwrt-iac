@@ -94,3 +94,22 @@ def test_publish_forward_marks_down(monkeypatch, capsys):
 
     out = capsys.readouterr().out
     assert 'snort3_forward_up{engine="snort3"} 0' in out
+
+
+def test_publish_snort_update_emits_health_metrics(tmp_path, capsys):
+    status = tmp_path / "rules.update"
+    status.write_text(
+        "last_attempt=1796400000\nlast_success=1796390000\nsuccess=0\n"
+        "http_status=401\nrules=48032\n",
+        encoding="utf-8",
+    )
+    metrics = load()
+    metrics.SNORT_UPDATE = str(status)
+
+    metrics.publish_snort_update()
+
+    out = capsys.readouterr().out
+    assert 'snort3_rules_update_success{engine="snort3"} 0' in out
+    assert 'snort3_rules_update_http_status{engine="snort3"} 401' in out
+    assert 'snort3_rules_update_last_success_timestamp_seconds{engine="snort3"} 1796390000' in out
+    assert 'snort3_rules_age_seconds{engine="snort3"}' in out

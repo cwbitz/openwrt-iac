@@ -506,6 +506,9 @@ snort3:
   rules_source: community
   # Snapshot matching the installed snort3 (3.13 -> 31300).
   rules_version: "31300"
+  # Registered/subscriber Oinkcode lives only in vault_snort3_oinkcode.
+  # self_update writes it to the sensor (0600) and installs the daily helper.
+  self_update: false
   # Ship alert_json off the RAM-backed /var/log through the shared fluent_bit
   # role (service fluent-bit). `url` is the collector endpoint; `format:
   # ndjson` posts JSON lines (Vector, VictoriaLogs, OpenObserve bulk APIs),

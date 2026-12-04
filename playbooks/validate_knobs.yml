@@ -137,6 +137,7 @@
           - (snort3 | default({})).update_rules | default(true) is boolean
           - (snort3 | default({})).rules_source | default('community') in ['community', 'vrt']
           - ((snort3 | default({})).rules_version | default('31300') | string) is match('^[0-9]{4,5}$')
+          - (snort3 | default({})).self_update | default(false) is boolean
           - ((snort3 | default({})).rules_source | default('community')) != 'vrt'
             or (vault_snort3_oinkcode | default('', true) | string | trim | length > 0)
           - ((snort3 | default({})).forward | default({})).enabled | default(false) is boolean

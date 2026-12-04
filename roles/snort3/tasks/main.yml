@@ -5,6 +5,8 @@
       - snort3
       - libdaq3
       - coreutils-sort
+      - curl
+      - ca-bundle
     state: present
   register: snort3_install
 
@@ -70,15 +72,14 @@
 - name: Assert the VRT rule source carries an Oinkcode
   ansible.builtin.assert:
     that:
-      - >-
-        snort3_rules_source != 'vrt'
-        or (vault_snort3_oinkcode | default('', true) | string | trim | length > 0)
+      - snort3_rules_source != 'vrt' or snort3_oinkcode_effective | length > 0
     fail_msg: >-
       snort3.rules_source is vrt but vault_snort3_oinkcode is empty.
-      Set it in the vault (`make edit HOST={{ inventory_hostname }}`)
-      or use rules_source: community.
+      Put the registered or subscriber Oinkcode in vault_snort3_oinkcode
+      (make edit HOST={{ inventory_hostname }}) or use rules_source: community.
     quiet: true
   when: snort3_update_rules | bool
+
 
 - name: Download the Snort rules
   ansible.builtin.get_url:
@@ -262,6 +263,32 @@
     - snort3_update_rules | bool
     - snort3_validate.rc | default(0) == 0
 
+- name: Read the epoch for the Snort rule update status
+  ansible.builtin.command: date +%s
+  register: snort3_status_epoch
+  changed_when: false
+  when:
+    - snort3_update_rules | bool
+    - snort3_rules_found.files | length > 0
+    - snort3_validate.rc | default(0) == 0
+
+- name: Record the successful Snort rule update for the metrics collector
+  ansible.builtin.copy:
+    content: |
+      last_attempt={{ snort3_status_epoch.stdout }}
+      last_success={{ snort3_status_epoch.stdout }}
+      success=1
+      http_status=200
+      rules={{ snort3_rule_count.stdout | default('0') | int }}
+    dest: /etc/snort/rules.update
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - snort3_update_rules | bool
+    - snort3_rules_found.files | length > 0
+    - snort3_validate.rc | default(0) == 0
+
 - name: Enable and start Snort3
   community.general.openwrt_init:
     name: snort
@@ -299,6 +326,60 @@
     create: true
     mode: "0600"
   notify: Restart cron
+
+- name: Install the Snort3 rules self-update helper
+  ansible.builtin.copy:
+    src: snort3-rules-update.sh
+    dest: /usr/sbin/snort3-rules-update
+    owner: root
+    group: root
+    mode: "0755"
+  when: snort3_self_update | bool
+
+- name: Remove the Snort3 rules self-update helper
+  ansible.builtin.file:
+    path: /usr/sbin/snort3-rules-update
+    state: absent
+  when: not (snort3_self_update | bool)
+
+- name: Store the Oinkcode for the self-updater
+  ansible.builtin.copy:
+    content: "{{ snort3_oinkcode_effective }}\n"
+    dest: /etc/snort/oinkcode
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  when:
+    - snort3_self_update | bool
+    - snort3_rules_source == 'vrt'
+
+- name: Remove the self-updater Oinkcode
+  ansible.builtin.file:
+    path: /etc/snort/oinkcode
+    state: absent
+  when: not (snort3_self_update | bool and snort3_rules_source == 'vrt')
+
+- name: Schedule the Snort3 rules self-update
+  ansible.builtin.lineinfile:
+    path: /etc/crontabs/root
+    regexp: 'snort3-rules-update'
+    line: >-
+      30 4 * * * /usr/sbin/snort3-rules-update {{ snort3_rules_source }}{{ (' ' ~ snort3_rules_version) if snort3_rules_source == 'vrt' else '' }}
+    create: true
+    mode: "0600"
+  notify: Restart cron
+  when: snort3_self_update | bool
+
+- name: Remove the Snort3 rules self-update schedule
+  ansible.builtin.lineinfile:
+    path: /etc/crontabs/root
+    regexp: 'snort3-rules-update'
+    state: absent
+    create: true
+    mode: "0600"
+  notify: Restart cron
+  when: not (snort3_self_update | bool)
 
 - name: Converge the Snort3 forwarder
   ansible.builtin.include_tasks: forward.yml
