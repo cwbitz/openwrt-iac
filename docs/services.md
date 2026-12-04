@@ -752,24 +752,35 @@ that enables both.
 ### Shipping EVE off the device (`suricata.forward`)
 
 `/var/log` is tmpfs, so records only survive a reboot if they leave the device.
-`suricata.forward.enabled` installs `ids-forwarder.py` plus an `ids-forwarder`
-procd service that tails `eve.json`, batches records and POSTs them:
-`format: ndjson` sends JSON lines (Vector, VictoriaLogs, OpenObserve bulk
-APIs), `format: loki` sends a Loki push payload to `url`. The helper persists
-`(inode, offset)` in `/etc/openwrt-iac/ids-forwarder.state` and resumes after a
-restart; a failed POST keeps the offset, retries with backoff and, once the
-unacknowledged buffer reaches `max_pending_mb`, drops the oldest records and
-counts them. Rotation and truncation restart from the beginning of the new file.
-`vault_suricata_forward_token` becomes a bearer token when set. The counters
-`ids_forward_events_total`, `ids_forward_dropped_total` and `ids_forward_up`
-(stats file `/var/run/ids-forwarder.json`) feed the node exporter alongside the
-engine counters, so a stalled shipper is visible as a flat events line and
-`ids_forward_up 0`.
+`suricata.forward.enabled` runs the shared `fluent_bit` role, which deploys
+Fluent Bit as the `fluent-bit` procd service. It tails `eve.json` with the
+JSON parser and sends `json_lines` to `url` (Vector or another NDJSON endpoint)
+or uses Fluent Bit's `loki` output. The tail database lives in
+`/etc/fluent-bit/fluent-bit-snort3.db`; `max_pending_mb` maps to Fluent Bit's
+`Mem_Buf_Limit`, and retry is unbounded. The metrics endpoint on
+`127.0.0.1:2021` feeds `suricata_forward_events_total`,
+`suricata_forward_dropped_total` and `suricata_forward_up`, so a stalled shipper
+is visible as a flat events line and `suricata_forward_up 0`.
+`vault_suricata_forward_token` is sent as a bearer header for the HTTP output;
+the Loki output uses ingest time. Snort3 uses the same role as a separate
+`fluent-bit` instance; the two engines do not share state.
 
 `monitoring.syslog_target` is the complementary path: it forwards `logd`
 (dnsmasq, honk, firewall) to the same collector, which is what puts DNS and
 system events on the IDS timeline. Suricata's own `filetype: syslog` EVE output
 would do the same job in one hop but is unreliable on the 8.0 package.
+
+### IDS observability stack
+
+Both engines emit JSON-lines records, so one pipeline serves both: the forwarder
+POSTs to a collector (Vector, Loki, OpenObserve, VictoriaLogs, or an
+OpenSearch-compatible ingest gateway), and Prometheus scrapes the node exporter
+`<engine>_*` series. A Vector -> OpenSearch -> OpenSearch Dashboards deployment can
+reuse the Suricata dashboard only after field normalization (`src_addr` ->
+`src_ip`, `seconds` -> `@timestamp`, `sid` -> `signature_id`, and the
+engine-specific `action` values); without it, keep one index pattern per engine
+and copy the saved objects. Grafana is the metrics view in both cases;
+OpenSearch Dashboards is for the alert documents.
 
 ### Rule set version and PCAP (`suricata.pcap`)
 

@@ -20,11 +20,15 @@ openwrt`:
 | `honk` | `honk` | `honk.enabled` | honk install + geo data; deploys the split per-host `.config/honk/*.dae` configuration (converge); runs the shared resolver switch and the DNS failover watcher |
 | `opennds` | `opennds` | `opennds.enabled` | captive portal, local/remote FAS |
 | `monitoring` | `monitoring` | `monitoring_enabled` | prometheus-node-exporter-lua |
-| `snort3` | `snort3` | `snort3.enabled` | passive IDS: package, config seed, Snort community rules |
-| `suricata` | `suricata` | `suricata.enabled` | passive IDS: config seed, Emerging Threats rules |
+| `snort3` | `snort3` | `snort3.enabled` | passive IDS: package, config, Snort rules, alert forwarding and metrics |
+| `suricata` | `suricata` | `suricata.enabled` | passive IDS: config, Emerging Threats rules, alert forwarding and metrics |
 
 `snort3` and `suricata` are mutually exclusive: `playbooks/validate_knobs.yml`
-rejects a host that enables both. `usteer` requires `wireless.enabled` and a full
+rejects a host that enables both. Both include the shared `roles/fluent_bit`
+role when their `forward.enabled` is set; it is not a slice (no toggle of its
+own) and runs the package `fluent-bit` procd service with the active engine configuration. It has no operator defaults: the engine roles pass its
+instance parameters. The node exporter helper that publishes `<engine>_*` lives in
+`roles/monitoring/files/engine-metrics.py`. `usteer` requires `wireless.enabled` and a full
 wpad; it runs after the wireless role so it can read the detected features.
 
 The enable toggle is the `when:` of the role entry in `playbooks/openwrt.yml`, so

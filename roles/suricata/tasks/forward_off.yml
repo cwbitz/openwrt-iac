@@ -1,21 +1,5 @@
 ---
-- name: Check the EVE forwarder init script
-  ansible.builtin.stat:
-    path: /etc/init.d/ids-forwarder
-  register: suricata_forward_init
-
 - name: Stop and disable the EVE forwarder
-  community.general.openwrt_init:
-    name: ids-forwarder
-    enabled: false
-    state: stopped
-  when: suricata_forward_init.stat.exists
-
-- name: Remove the EVE forwarder runtime state
-  ansible.builtin.file:
-    path: "{{ item }}"
-    state: absent
-  loop:
-    - /etc/openwrt-iac/ids-forwarder.json
-    - /etc/openwrt-iac/ids-forwarder.state
-    - /var/run/ids-forwarder.json
+  ansible.builtin.include_role:
+    name: fluent_bit
+    tasks_from: off.yml

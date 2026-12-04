@@ -166,8 +166,6 @@
           - ((suricata | default({})).forward | default({})).source | default('/var/log/suricata/eve.json') is string
           - ((suricata | default({})).forward | default({})).url | default('', true) | string | trim == ''
             or (((suricata | default({})).forward | default({})).url | string) is match('^https?://[^\s]+$')
-          - ((suricata | default({})).forward | default({})).batch | default(200) | int >= 1
-          - ((suricata | default({})).forward | default({})).batch | default(200) | int <= 5000
           - ((suricata | default({})).forward | default({})).max_pending_mb | default(8) | int >= 1
           - ((suricata | default({})).forward | default({})).timeout | default(10) | int >= 1
           - ((suricata | default({})).pcap | default({})).enabled | default(false) is boolean

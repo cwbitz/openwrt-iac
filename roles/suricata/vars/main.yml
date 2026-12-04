@@ -13,7 +13,6 @@ suricata_forward_enabled: "{{ suricata_forward.enabled | default(false) | bool }
 suricata_forward_source: "{{ suricata_forward.source | default('/var/log/suricata/eve.json') }}"
 suricata_forward_url: "{{ suricata_forward.url | default('', true) }}"
 suricata_forward_format: "{{ suricata_forward.format | default('ndjson') }}"
-suricata_forward_batch: "{{ suricata_forward.batch | default(200) | int }}"
 suricata_forward_max_pending_bytes: "{{ (suricata_forward.max_pending_mb | default(8) | int) * 1048576 }}"
 suricata_forward_timeout: "{{ suricata_forward.timeout | default(10) | int }}"
 suricata_forward_token: "{{ vault_suricata_forward_token | default('', true) }}"

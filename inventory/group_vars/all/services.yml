@@ -105,7 +105,6 @@ suricata_defaults:
     source: /var/log/suricata/eve.json
     url: ""
     format: ndjson
-    batch: 200
     max_pending_mb: 8
     timeout: 10
   pcap:

@@ -97,11 +97,35 @@
 - name: "Teardown: converge a disabled Suricata slice off"
   ansible.builtin.import_tasks: off.yml
   vars:
-    teardown_services: [suricata, ids-forwarder]
+    teardown_services: [suricata]
   when:
     - not (suricata_enabled | default(false) | bool)
     - not (ansible_check_mode | default(false))
   tags: [suricata]
+
+- name: "Teardown: remove the Suricata package rule schedule"
+  ansible.builtin.lineinfile:
+    path: /etc/crontabs/root
+    regexp: suricata-autoupdate
+    state: absent
+    create: true
+    mode: "0600"
+  when:
+    - not (suricata_enabled | default(false) | bool)
+    - not (ansible_check_mode | default(false))
+  notify: Restart cron after the Suricata teardown
+  tags: [suricata]
+
+- name: "Teardown: stop Fluent Bit when no IDS forwarder is active"
+  community.general.openwrt_init:
+    name: fluent-bit
+    enabled: false
+    state: stopped
+  when:
+    - not ((suricata_enabled | default(false) | bool) and (suricata_forward_enabled | default(false) | bool))
+    - not ((snort3_enabled | default(false) | bool) and (snort3_forward_enabled | default(false) | bool))
+    - not (ansible_check_mode | default(false))
+  tags: [suricata, snort3]
 
 - name: "Teardown: converge a disabled usteer slice off"
   ansible.builtin.import_tasks: off.yml

@@ -553,8 +553,7 @@ suricata:
     source: /var/log/suricata/eve.json
     url: ""
     format: ndjson
-    # Records per POST and the retry/buffer budget while the collector is down.
-    batch: 200
+    # Retry/buffer budget while the collector is down.
     max_pending_mb: 8
     timeout: 10
   # Packet capture ring on persistent storage for post-hoc forensics. Enable

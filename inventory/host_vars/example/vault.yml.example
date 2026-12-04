@@ -60,3 +60,8 @@ vault_snort3_oinkcode: ""
 # Bearer token for the Snort3 alert forwarder; empty sends no Authorization
 # header.
 vault_snort3_forward_token: ""
+
+# --- Suricata EVE forwarder (optional) ----------------------------------------
+# Bearer token for the Suricata EVE forwarder; empty sends no Authorization
+# header.
+vault_suricata_forward_token: ""
