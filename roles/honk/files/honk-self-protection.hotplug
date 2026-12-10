@@ -1,0 +1,9 @@
+#!/bin/sh
+# Re-render the self-protection rule on interface address changes; the procd
+# poll is the backstop for prefix renewals that raise no hotplug event.
+
+[ "$ACTION" = ifup ] || [ "$ACTION" = ifupdate ] || exit 0
+[ "$INTERFACE" = loopback ] && exit 0
+[ -x /usr/libexec/honk-self-protection ] || exit 0
+/usr/libexec/honk-self-protection
+exit 0

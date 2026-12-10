@@ -225,6 +225,18 @@ The slice sets `honk.config.enabled` from `honk.start_at_boot` (default `true`):
 the rc.d link alone does not start honk at boot, because the init script gates
 `boot()` on that UCI option.
 
+### Router-mode self-protection
+
+When `network.mode` is `router` and `honk.enabled` is true, the slice installs
+`honk-self-protection` (a 60-second procd poll plus the `ifup`/`ifupdate`
+hotplug) and seeds `/etc/honk/10-self-protection.dae`. The updater re-renders
+that fragment from the router's own global IPv4/IPv6 addresses as the ISP
+prefix delegation renews and reloads honk only when the content changes.
+`config.dae` includes the fragment before the operator routing rules, so the
+gateway's own addresses stay `direct(must)` across a prefix change. The updater
+is not installed in AP mode or while honk is disabled, and the generated file is
+excluded from the operator-config prune.
+
 ### Routing extensions
 
 honk merges the entry file's own sections first, then the includes in

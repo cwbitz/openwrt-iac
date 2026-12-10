@@ -10,3 +10,8 @@ honk_config_reload_sources: >-
       | difference([honk_config_global_source, honk_config_experimental_source]))
      | sort }}
 honk_ui_secret: "{{ vault_honk_ui_secret | default('', true) }}"
+honk_self_protection_enabled: >-
+  {{ (honk_enabled | default(false) | bool)
+     and (network_mode | default('router')) == 'router' }}
+honk_self_protection_file: /etc/honk/10-self-protection.dae
+honk_self_protection_script: /usr/libexec/honk-self-protection

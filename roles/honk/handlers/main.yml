@@ -22,3 +22,9 @@
     argv: [/etc/init.d/honk-dns-failover, restart]
   changed_when: false
   failed_when: false
+
+- name: Restart honk self-protection updater
+  ansible.builtin.command:
+    argv: [/etc/init.d/honk-self-protection, restart]
+  changed_when: false
+  failed_when: false

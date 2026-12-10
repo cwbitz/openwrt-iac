@@ -74,6 +74,31 @@
     - not (ansible_check_mode | default(false))
   tags: [honk]
 
+- name: "Teardown: stop the router-mode self-protection updater"
+  community.general.openwrt_init:
+    name: honk-self-protection
+    enabled: false
+    state: stopped
+  failed_when: false
+  when:
+    - not (honk_enabled | default(false) | bool)
+    - not (ansible_check_mode | default(false))
+  tags: [honk]
+
+- name: "Teardown: remove the router-mode self-protection updater"
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/init.d/honk-self-protection
+    - /etc/hotplug.d/iface/98-honk-self-protection
+    - /usr/libexec/honk-self-protection
+    - /etc/honk/10-self-protection.dae
+  when:
+    - not (honk_enabled | default(false) | bool)
+    - not (ansible_check_mode | default(false))
+  tags: [honk]
+
 - name: "Teardown: converge a disabled openNDS slice off"
   ansible.builtin.import_tasks: off.yml
   vars:

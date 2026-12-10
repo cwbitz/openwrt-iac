@@ -308,6 +308,7 @@
     seed_config_exclude:
       - global.dae
       - experimental.dae
+      - 10-self-protection.dae
     seed_config_stamp: /etc/honk/.config.dae.sha256
     seed_config_secret: true
     seed_config_notify: Reload honk
@@ -330,6 +331,48 @@
     seed_config_stamp: /etc/honk/.global.dae.sha256
     seed_config_notify: Restart honk
 
+- name: Install the router-mode self-protection updater
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - { src: honk-self-protection.sh, dest: "{{ honk_self_protection_script }}" }
+    - { src: honk-self-protection.init, dest: /etc/init.d/honk-self-protection }
+    - { src: honk-self-protection.hotplug, dest: /etc/hotplug.d/iface/98-honk-self-protection }
+  when: honk_self_protection_enabled | bool
+  notify: Restart honk self-protection updater
+
+- name: Create the router-mode self-protection fragment
+  ansible.builtin.copy:
+    content: "# Rendered by honk-self-protection from the router's own addresses.\n"
+    dest: "{{ honk_self_protection_file }}"
+    owner: root
+    group: root
+    mode: "0600"
+    force: false
+  when: honk_self_protection_enabled | bool
+
+- name: Stop the router-mode self-protection updater
+  community.general.openwrt_init:
+    name: honk-self-protection
+    enabled: false
+    state: stopped
+  when: not (honk_self_protection_enabled | bool)
+  failed_when: false
+
+- name: Remove the router-mode self-protection updater
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/init.d/honk-self-protection
+    - /etc/hotplug.d/iface/98-honk-self-protection
+    - "{{ honk_self_protection_script }}"
+  when: not (honk_self_protection_enabled | bool)
+
 - name: Create the honk service section
   openwrt_uci:
     key: honk.config
@@ -345,11 +388,24 @@
     key: honk.config.enabled
     value: "{{ honk_start_at_boot | default(true) | bool | ternary('1', '0') }}"
 
+- name: Seed the router-mode self-protection rule
+  ansible.builtin.command:
+    argv: ["{{ honk_self_protection_script }}"]
+  changed_when: false
+  when: honk_self_protection_enabled | bool
+
 - name: Enable and start the honk service
   community.general.openwrt_init:
     name: honk
     enabled: "{{ honk_start_at_boot | default(true) | bool }}"
     state: started
+
+- name: Enable and start the router-mode self-protection updater
+  community.general.openwrt_init:
+    name: honk-self-protection
+    enabled: true
+    state: started
+  when: honk_self_protection_enabled | bool
 
 - name: Read the deployed honk global configuration
   ansible.builtin.slurp:
