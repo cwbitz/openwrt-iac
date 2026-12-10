@@ -119,11 +119,10 @@
     - not (ansible_check_mode | default(false))
   tags: [snort3]
 
-- name: "Teardown: stop Fluent Bit when the Snort3 forwarder is inactive"
-  community.general.openwrt_init:
-    name: fluent-bit
-    enabled: false
-    state: stopped
+- name: "Teardown: converge Fluent Bit off when the Snort3 forwarder is inactive"
+  ansible.builtin.import_tasks: off.yml
+  vars:
+    teardown_services: [fluent-bit]
   when:
     - not ((snort3_enabled | default(false) | bool) and (snort3_forward_enabled | default(false) | bool))
     - not (ansible_check_mode | default(false))
