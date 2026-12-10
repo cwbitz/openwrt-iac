@@ -149,7 +149,9 @@ network:
       id: 30
       ipv4: 192.168.30.1
       enabled: false
-      ipv6: true
+      # openNDS authorises IPv4 only: a global address here would let a guest
+      # client leave the network without passing the portal.
+      ipv6: false
     prod:
       id: 40
       ipv4: 192.168.40.1

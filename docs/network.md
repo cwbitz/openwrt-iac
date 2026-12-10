@@ -125,6 +125,12 @@ run. `network.ipv6.wan6_prefix_length` sets the minimum accepted PD length;
 `network.checks.require_wan` / `.require_ipv6` choose fail vs warn when the
 uplink does not come up.
 
+A VLAN keeps `ipv6: false` when its access control is IPv4-only. The guest VLAN
+is the case that matters: openNDS authorises a client by its IPv4 address, so a
+global IPv6 address would carry the traffic past the portal entirely. A VLAN
+with the flag off gets `ip6assign 0` and no router advertisement, so no client
+on it ever receives a global address.
+
 ## Port topology
 
 `network.devices.ports` declares the Ethernet port roles for a router and an AP
