@@ -1,0 +1,106 @@
+---
+- name: Validate the traffic accounting settings
+  ansible.builtin.assert:
+    that:
+      - traffic_nlbwmon_database_directory is string
+      - traffic_vnstat_interface is string and traffic_vnstat_interface | trim | length > 0
+    fail_msg: >-
+      traffic is invalid: the nlbwmon database directory and vnstat interface
+      are required.
+    quiet: true
+
+- name: Install the traffic accounting packages
+  community.general.apk:
+    name:
+      - nlbwmon
+      - luci-app-nlbwmon
+      - vnstat2
+      - luci-app-vnstat2
+    state: present
+
+- name: Ensure the nlbwmon database directory exists
+  ansible.builtin.file:
+    path: "{{ traffic_nlbwmon_database_directory }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: traffic_nlbwmon_enabled | bool
+
+- name: Configure nlbwmon
+  openwrt_uci:
+    key: "nlbwmon.@nlbwmon[0].{{ item.key }}"
+    value: "{{ item.value }}"
+  loop:
+    - { key: database_directory, value: "{{ traffic_nlbwmon_database_directory }}" }
+    - { key: commit_interval, value: "1h" }
+    - { key: refresh_interval, value: "30s" }
+  loop_control:
+    label: "{{ item.key }}"
+  register: nlbwmon_config
+  when: traffic_nlbwmon_enabled | bool
+  notify: Restart nlbwmon
+
+- name: Enable nlbwmon
+  community.general.openwrt_init:
+    name: nlbwmon
+    enabled: true
+    state: "{{ 'restarted' if (nlbwmon_config is changed) else 'started' }}"
+  when: traffic_nlbwmon_enabled | bool
+
+- name: Disable nlbwmon
+  community.general.openwrt_init:
+    name: nlbwmon
+    enabled: false
+    state: stopped
+  when: not (traffic_nlbwmon_enabled | bool)
+
+- name: Ensure the vnstat database directory exists
+  ansible.builtin.file:
+    path: "{{ traffic_vnstat_database_directory | default('/etc/vnstat') }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: traffic_vnstat_enabled | bool
+
+- name: Point vnstat at the persistent database directory
+  ansible.builtin.lineinfile:
+    path: /etc/vnstat.conf
+    regexp: '^DatabaseDir '
+    line: 'DatabaseDir "{{ traffic_vnstat_database_directory | default("/etc/vnstat") }}"'
+  register: vnstat_config
+  when: traffic_vnstat_enabled | bool
+  notify: Restart vnstat
+
+- name: Record the monitored interface in the vnstat UCI configuration
+  openwrt_uci:
+    key: "vnstat.@vnstat[0].interface"
+    value:
+      - "{{ traffic_vnstat_interface }}"
+    list: true
+  register: vnstat_uci
+  when: traffic_vnstat_enabled | bool
+  notify: Restart vnstat
+
+- name: Enable vnstat
+  community.general.openwrt_init:
+    name: vnstat
+    enabled: true
+    state: "{{ 'restarted' if (vnstat_config is changed or vnstat_uci is changed) else 'started' }}"
+  when: traffic_vnstat_enabled | bool
+
+- name: Add the monitored interface to vnstat
+  ansible.builtin.command:
+    argv: [vnstat, --add, -i, "{{ traffic_vnstat_interface }}"]
+  register: traffic_vnstat_add
+  changed_when: "'Adding interface' in traffic_vnstat_add.stdout"
+  failed_when: false
+  when: traffic_vnstat_enabled | bool
+
+- name: Disable vnstat
+  community.general.openwrt_init:
+    name: vnstat
+    enabled: false
+    state: stopped
+  when: not (traffic_vnstat_enabled | bool)

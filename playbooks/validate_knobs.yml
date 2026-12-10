@@ -119,6 +119,18 @@
         fail_msg: "{{ inventory_hostname }}: invalid honk mapping"
         quiet: true
 
+    - name: Validate the traffic knobs
+      ansible.builtin.assert:
+        that:
+          - (traffic | default({})).enabled | default(false) is boolean
+          - ((traffic | default({})).nlbwmon | default({})).enabled | default(true) is boolean
+          - ((traffic | default({})).nlbwmon | default({})).database_directory | default('/etc/nlbwmon') is string
+          - ((traffic | default({})).vnstat | default({})).enabled | default(true) is boolean
+          - ((traffic | default({})).vnstat | default({})).interface | default('pppoe-wan') is string
+          - (((traffic | default({})).vnstat | default({})).interface | default('pppoe-wan') | trim | length) > 0
+        fail_msg: "{{ inventory_hostname }}: invalid traffic mapping"
+        quiet: true
+
     - name: Validate the Snort3 knobs
       ansible.builtin.assert:
         that:

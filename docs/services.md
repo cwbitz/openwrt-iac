@@ -787,3 +787,17 @@ FAS also needs its port allowed for unauthenticated clients, so the slice adds
 FQDN-based `opennds.walled_garden_fqdn` needs a dnsmasq built with
 `nftset`/`ipset` (the `dnsmasq-full` package), so the slice refuses to run when
 that list is set and the resolver cannot feed the set.
+
+## Traffic accounting (`traffic.enabled`)
+
+Installs `nlbwmon` and `vnstat2` and keeps their databases on persistent
+storage:
+
+- `traffic.nlbwmon.database_directory` defaults to `/etc/nlbwmon`; nlbwmon
+  accounts per-host bytes from conntrack.
+- `traffic.vnstat.interface` is the WAN interface (for example `pppoe-wan`);
+  the database lives under `/etc/vnstat`.
+
+No flow exporter (IPFIX, NetFlow or sFlow) is installed on the router. The
+router keeps only its local per-host and per-interface counters; central flow
+collection is not part of this project.

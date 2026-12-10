@@ -82,6 +82,10 @@
       tags: [monitoring]
       when: monitoring_enabled | default(true) | bool
 
+    - role: traffic
+      tags: [traffic]
+      when: traffic_enabled | default(false) | bool
+
     - role: snort3
       tags: [snort3]
       when: snort3_enabled | default(false) | bool and not (ansible_check_mode | default(false))

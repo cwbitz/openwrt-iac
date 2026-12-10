@@ -53,6 +53,23 @@ opennds_downloadquota: "{{ opennds_cfg.downloadquota }}"
 opennds_fup_upload_throttle_rate: "{{ opennds_cfg.fup_upload_throttle_rate }}"
 opennds_fup_download_throttle_rate: "{{ opennds_cfg.fup_download_throttle_rate }}"
 
+traffic_defaults:
+  enabled: false
+  nlbwmon:
+    enabled: true
+    database_directory: /etc/nlbwmon
+  vnstat:
+    enabled: true
+    interface: pppoe-wan
+
+traffic_cfg: "{{ traffic_defaults | combine(traffic | default({}, true), recursive=True) }}"
+traffic_enabled: "{{ traffic_cfg.enabled | bool }}"
+traffic_nlbwmon_enabled: "{{ traffic_cfg.nlbwmon.enabled | bool }}"
+traffic_nlbwmon_database_directory: "{{ traffic_cfg.nlbwmon.database_directory }}"
+traffic_vnstat_enabled: "{{ traffic_cfg.vnstat.enabled | bool }}"
+traffic_vnstat_interface: "{{ traffic_cfg.vnstat.interface }}"
+traffic_vnstat_database_directory: /etc/vnstat
+
 snort3_defaults:
   enabled: false
   metrics: false

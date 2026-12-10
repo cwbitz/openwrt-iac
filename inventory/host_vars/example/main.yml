@@ -521,3 +521,14 @@ snort3:
     # Retry/buffer budget while the collector is down.
     max_pending_mb: 8
     timeout: 10
+
+# --- Traffic accounting (traffic.enabled) ------------------------------------
+# nlbwmon per-host accounting and vnstat per-interface totals.
+traffic:
+  enabled: false
+  nlbwmon:
+    enabled: true
+    database_directory: /etc/nlbwmon
+  vnstat:
+    enabled: true
+    interface: pppoe-wan
