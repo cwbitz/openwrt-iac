@@ -102,4 +102,10 @@ config rule '{{ rule.sid }}'
 {% endif %}
 
 {% endfor %}
+{% if opennds_enabled | default(false) | bool %}
+config include 'opennds'
+	option type 'script'
+	option path '/usr/lib/opennds/restart.sh'
+
+{% endif %}
 {% endif %}

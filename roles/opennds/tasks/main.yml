@@ -196,17 +196,6 @@
     - opennds_lighttpd_init.stat.exists
     - opennds_fas_mode != 'local'
 
-- name: Register the openNDS firewall hook
-  openwrt_uci:
-    key: "{{ item.key }}"
-    value: "{{ item.value }}"
-  loop:
-    - { key: "firewall.opennds", value: "include" }
-    - { key: "firewall.opennds.type", value: "script" }
-    - { key: "firewall.opennds.path", value: "/usr/lib/opennds/restart.sh" }
-  loop_control:
-    label: "{{ item.key }}"
-
 - name: Configure the openNDS core options
   openwrt_uci:
     key: "opennds.{{ opennds_section }}.{{ item.key }}"
