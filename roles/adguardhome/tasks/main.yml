@@ -4,7 +4,7 @@
     name: helpers
     tasks_from: dns_resolver
 
-- name: Seed /etc/adguardhome/adguardhome.yaml (never overwrites a device-owned file)
+- name: Converge /etc/adguardhome/adguardhome.yaml
   ansible.builtin.include_role:
     name: helpers
     tasks_from: seed_config
