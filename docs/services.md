@@ -360,9 +360,8 @@ router itself carries CN QUIC (Douyin, live video) that works fine.
 ### Port-22 egress (SSH)
 
 Not every subscription node carries outbound SSH. The `SSH` group in
-`subscription.dae` holds the nodes verified to reach an HTTP service on port 22
-(PortQuiz, `http://portquiz.net:22/`) plus the self-built `ColoCrossing-*`
-nodes, and `99-custom-routing.dae` routes port 22 to it last:
+`subscription.dae` holds the nodes verified to reach an HTTP service on port 22,
+and `99-custom-routing.dae` routes port 22 to it last:
 
 ```dae
 l4proto(tcp) && dport(22) -> SSH
