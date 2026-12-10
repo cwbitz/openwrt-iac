@@ -63,6 +63,10 @@ firewall:
     - { sid: qbt_bt, name: QBT-BT, src: wan, src_dport: "51413", dest: dmz, dest_ip: "10.0.70.87", dest_port: "51413", proto: [tcp, udp], family: ipv4 }
 ```
 
+`src_dport` is the public port and `dest_port` is the port the host actually
+listens on; they may differ. The matching `custom_rules` entry must allow the
+translated `dest_port`, because the forward chain sees the packet after DNAT.
+
 When `network.ipv6.enabled` is false, IPv6 filtering is disabled entirely. When
 openNDS manages a captive-portal zone, that zone is authorised by openNDS
 (nftables fwmark) instead of an fw4 forwarding, so the custom list only needs the
