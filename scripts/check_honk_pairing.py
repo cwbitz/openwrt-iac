@@ -8,6 +8,7 @@ and honk merges it, but a missing ``qname`` is only a warning.
 """
 from __future__ import annotations
 
+import argparse
 import pathlib
 import re
 import sys
@@ -16,12 +17,17 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 HONK_TEMPLATE = ROOT / "inventory/host_vars/example/.config/honk"
 DEFAULT_FILE = "00-default-routing.dae"
 CUSTOM_GLOB = "2*-routing.dae"
+EXTRA_GLOB = "4*-routing.dae"
 CUSTOM_FILE = "99-custom-routing.dae"
 
 
-def honk_roots() -> list[pathlib.Path]:
-    roots = [HONK_TEMPLATE]
-    roots.extend(sorted((ROOT / "inventory/host_vars").glob("*/.config/honk")))
+def honk_roots(explicit: list[str] | None = None) -> list[pathlib.Path]:
+    """Explicit honk trees, or the committed example plus per-host trees."""
+    if explicit:
+        roots = [pathlib.Path(item) for item in explicit]
+    else:
+        roots = [HONK_TEMPLATE]
+        roots.extend(sorted((ROOT / "inventory/host_vars").glob("*/.config/honk")))
     return [root for root in roots if (root / "config.dae").is_file()]
 
 
@@ -113,6 +119,13 @@ def check_root(root: pathlib.Path) -> list[str]:
                 f"{root}/config.dae: {DEFAULT_FILE} must load before {CUSTOM_GLOB}, "
                 f"and {CUSTOM_GLOB} before {CUSTOM_FILE}"
             )
+    if EXTRA_GLOB in entries and not (
+        entries.index(CUSTOM_GLOB) < entries.index(EXTRA_GLOB) < entries.index(CUSTOM_FILE)
+    ):
+        problems.append(
+            f"{root}/config.dae: {EXTRA_GLOB} must load after {CUSTOM_GLOB} "
+            f"and before {CUSTOM_FILE}"
+        )
     declared = declared_resolvers((root / DEFAULT_FILE).read_text(encoding="utf-8"))
     for path in sorted(root.glob("*.dae")):
         if path.name == "config.dae":
@@ -120,8 +133,9 @@ def check_root(root: pathlib.Path) -> list[str]:
         if re.search(r"(?m)^\s*bind\s*:", path.read_text(encoding="utf-8")):
             problems.append(f"{path}: dns.bind belongs in {root}/config.dae")
     fragments = []
-    for path in sorted(root.glob(CUSTOM_GLOB)):
-        fragments.append((path, "custom", path.read_text(encoding="utf-8")))
+    for pattern in (CUSTOM_GLOB, EXTRA_GLOB):
+        for path in sorted(root.glob(pattern)):
+            fragments.append((path, "custom", path.read_text(encoding="utf-8")))
     broad = root / CUSTOM_FILE
     if broad.is_file():
         fragments.append((broad, "custom", broad.read_text(encoding="utf-8")))
@@ -150,9 +164,20 @@ def check_root(root: pathlib.Path) -> list[str]:
     return problems
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "roots",
+        nargs="*",
+        help="honk configuration directories; default: the openwrt inventory",
+    )
+    args = parser.parse_args(argv)
+    roots = honk_roots(args.roots)
+    if not roots:
+        print("check_honk_pairing: no honk configuration tree found", file=sys.stderr)
+        return 1
     problems: list[str] = []
-    for root in honk_roots():
+    for root in roots:
         problems.extend(check_root(root))
     if problems:
         for problem in problems:

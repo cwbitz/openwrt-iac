@@ -44,15 +44,55 @@ def test_example_is_split_into_function_blocks():
     assert "honk_ui_secret" in experimental
 
 
-def test_pre_routing_fragments_pair_every_host():
-    """A pre-routing exact-host rule must carry its own DNS resolver."""
+def load_checker():
     script = ROOT / "scripts/check_honk_pairing.py"
     namespace = {"__file__": str(script), "__name__": "check_honk_pairing"}
     exec(compile(script.read_text(encoding="utf-8"), str(script), "exec"), namespace)
+    return namespace
+
+
+def test_pre_routing_fragments_pair_every_host():
+    """A pre-routing exact-host rule must carry its own DNS resolver."""
+    namespace = load_checker()
     problems = []
     for root in namespace["honk_roots"]():
         problems.extend(namespace["check_root"](root))
     assert not problems, "\n".join(problems)
+
+
+def test_checker_accepts_an_explicit_honk_tree():
+    """The checker also runs against a bypass/VM honk tree outside the inventory."""
+    namespace = load_checker()
+    assert namespace["honk_roots"]([str(HONK)]) == [HONK]
+    assert namespace["honk_roots"]([]) == namespace["honk_roots"]()
+
+
+def test_four_star_fragments_are_checked(tmp_path):
+    """4*-routing.dae is an operator fragment too, not just 2*."""
+    namespace = load_checker()
+    root = tmp_path / "honk"
+    root.mkdir()
+    (root / "config.dae").write_text(
+        "include {\n"
+        "    global.dae\n"
+        "    experimental.dae\n"
+        "    subscription.dae\n"
+        "    00-default-routing.dae\n"
+        "    2*-routing.dae\n"
+        "    4*-routing.dae\n"
+        "    99-custom-routing.dae\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    (root / "00-default-routing.dae").write_text(
+        "dns {\n    upstream {\n        alidns: 'https://223.5.5.5/dns-query' -> direct\n    }\n}\n",
+        encoding="utf-8",
+    )
+    (root / "40-routing.dae").write_text(
+        'routing {\n    domain(full: "x.example") -> HK (must)\n}\n', encoding="utf-8"
+    )
+    problems = namespace["check_root"](root)
+    assert any("40-routing.dae" in problem for problem in problems)
 
 
 def test_entry_owns_the_routing_prefix():
