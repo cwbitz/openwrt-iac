@@ -1,4 +1,13 @@
 ---
+- name: Reject external_proxy while router honk is enabled
+  ansible.builtin.assert:
+    that:
+      - not (external_proxy_cfg.enabled | default(false) | bool)
+    fail_msg: >-
+      honk and external_proxy both intercept forwarded LAN traffic; disable
+      external_proxy before enabling router honk.
+    quiet: true
+
 - name: Converge the LAN resolver state
   ansible.builtin.include_role:
     name: helpers

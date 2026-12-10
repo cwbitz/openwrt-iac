@@ -28,7 +28,9 @@ transparent proxy gateway (honk, sing-box, or any gateway that forwards the
 traffic without terminating it at the router). The service marks TCP/UDP
 packets in the `prerouting` hook with `fwmark 1`, installs
 `ip rule fwmark 0x1 lookup 100`, and puts a default route in table 100 via the
-gateway's transit address.
+gateway's transit address. `external_proxy.enabled` and `honk.enabled` are
+mutually exclusive on the same host: both intercept forwarded LAN traffic, and
+the knob validation plus both roles reject the combination.
 
 Only a connection a client opens is marked (`ct state new`); the mark is also
 stored in the connection tracking entry, and later packets of that connection

@@ -18,9 +18,11 @@
       - external_proxy_cfg.exclude_sources | length > 0
       - external_proxy_cfg.exclude_sources6 is sequence and external_proxy_cfg.exclude_sources6 is not string
       - external_proxy_cfg.exclude_sources6 | length > 0
+      - not (external_proxy_cfg.enabled | bool and honk_enabled | default(false) | bool)
     fail_msg: >-
       external_proxy is invalid: gateway/transit_network are required, table must
-      be 1-252, mark must be positive, and sources must name declared VLANs.
+      be 1-252, mark must be positive, sources must name declared VLANs, and
+      honk and external_proxy are mutually exclusive.
     quiet: true
 
 - name: Derive the proxy policy source interfaces

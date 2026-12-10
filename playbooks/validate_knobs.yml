@@ -213,6 +213,17 @@
         fail_msg: "{{ inventory_hostname }}: invalid external_proxy mapping"
         quiet: true
 
+    - name: Reject honk and external_proxy on the same host
+      ansible.builtin.assert:
+        that:
+          - not ((honk | default({})).enabled | default(false) | bool
+                 and (external_proxy | default({})).enabled | default(false) | bool)
+        fail_msg: >-
+          {{ inventory_hostname }}: honk and external_proxy both intercept
+          forwarded LAN traffic; enable exactly one (router honk or the bypass
+          proxy).
+        quiet: true
+
     - name: Derive whether a proxied VLAN reaches the internet over native IPv6
       ansible.builtin.set_fact:
         external_proxy_ipv6_unproxied: >-
