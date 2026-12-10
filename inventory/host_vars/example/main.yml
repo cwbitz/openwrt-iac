@@ -203,8 +203,12 @@ network:
     # access (+ vlan, untagged) and parked. Empty = auto-detect from
     # /etc/board.json; a declared list needs exactly one trunk, and undeclared
     # ports are parked.
+    # A trunk may name one active VLAN as `native`: that VLAN is then untagged
+    # with the PVID on the trunk (802.1Q native VLAN) while every other active
+    # VLAN stays tagged.
     # Router: - { port: eth1, role: wan }
     #         - { port: eth0, role: trunk }
+    #         - { port: eth0, role: trunk, native: lan }
     # AP:     - { port: eth1, role: trunk }
     #         - { port: lan1, role: access, vlan: lan }
     ports: []

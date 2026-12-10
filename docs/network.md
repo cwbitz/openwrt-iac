@@ -147,6 +147,19 @@ access port on a disabled VLAN. In AP mode the bridge is the trunk plus the
 access ports, and the former WAN port is the trunk rather than a routed
 interface.
 
+A trunk may additionally name one active VLAN as `native`. That VLAN is then an
+untagged member of the trunk with the PVID (an 802.1Q native VLAN) while every
+other active VLAN stays tagged, which matches a switch port that carries the
+management VLAN untagged:
+
+```yaml
+network:
+  devices:
+    ports:
+      - { port: eth1, role: wan }
+      - { port: eth0, role: trunk, native: lan }
+```
+
 ```yaml
 network:
   devices:

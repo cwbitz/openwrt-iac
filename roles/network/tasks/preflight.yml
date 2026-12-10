@@ -44,6 +44,16 @@
       ({{ openwrt_vlans_active.keys() | join(', ') }}).
     quiet: true
 
+- name: "Preflight: assert the trunk native VLAN is active"
+  ansible.builtin.assert:
+    that:
+      - (openwrt_preflight.trunk_native | default('') | length) == 0
+        or (openwrt_preflight.trunk_native in openwrt_vlans_active)
+    fail_msg: >-
+      network.devices.ports native may only name an active VLAN
+      ({{ openwrt_vlans_active.keys() | join(', ') }}).
+    quiet: true
+
 - name: "Preflight: report the detected topology"
   ansible.builtin.debug:
     msg:
@@ -52,5 +62,6 @@
       wan_device: "{{ openwrt_preflight.wan_device }}"
       lan_ports: "{{ openwrt_preflight.lan_ports }}"
       trunk_port: "{{ openwrt_preflight.trunk_port }}"
+      trunk_native: "{{ openwrt_preflight.trunk_native | default('') }}"
       access_ports: "{{ openwrt_preflight.access_ports | default({}) }}"
       blackhole_ports: "{{ openwrt_preflight.blackhole_ports | default('') }}"

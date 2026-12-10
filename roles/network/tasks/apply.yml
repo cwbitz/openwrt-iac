@@ -53,6 +53,18 @@
   register: openwrt_network_config
   no_log: true
 
+- name: Announce the reconnect window before the network restart
+  ansible.builtin.debug:
+    msg: >-
+      The next task restarts the network and drops this SSH session. The switch
+      port facing this device's trunk must carry the management VLAN the same
+      way the device now does (untagged for a native VLAN, tagged otherwise):
+      flip it now if it does not. The run waits up to 120s for the connection to
+      come back; a missed flip only means flipping the port and re-running.
+  when:
+    - openwrt_network_config.changed
+    - not (ansible_check_mode | default(false))
+
 - name: Restart the network with the new configuration
   ansible.builtin.command:
     argv: [/etc/init.d/network, restart]
@@ -86,7 +98,7 @@
 - name: Wait for the management connection to come back after the network restart
   ansible.builtin.wait_for_connection:
     delay: 2
-    timeout: 60
+    timeout: 120
     sleep: 2
   register: openwrt_network_connection
   failed_when: false
@@ -100,9 +112,12 @@
   ansible.builtin.fail:
     msg: >-
       The device did not answer on ansible_host
-      {{ ansible_host | default('', true) }} within 60s of
-      /etc/init.d/network restart. Check the link, power and 'logread' on the
-      console, then re-run.
+      {{ ansible_host | default('', true) }} within 120s of
+      /etc/init.d/network restart. If the switch port facing the trunk still
+      tags the management VLAN while the device now carries it untagged (or the
+      reverse), flip the port and re-run: the applied configuration is kept, so
+      the re-run does not restart the network. Otherwise check the link, power
+      and 'logread' on the console.
   when:
     - not (ansible_check_mode | default(false))
     - openwrt_network_config.changed

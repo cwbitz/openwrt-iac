@@ -131,13 +131,16 @@ def ap_topology(wan_device, lan_ports, access_ports=None):
     return {
         "lan_ports": [trunk_port] + access_list + parked,
         "trunk_port": trunk_port,
+        "trunk_native": "",
         "access_ports": access_by_vlan,
         "blackhole_ports": parked,
     }
 
 
 PORT_ROLES = ("wan", "trunk", "access", "parked")
+PORT_KEYS = {"port", "role", "vlan", "native"}
 PORT_PATTERN = re.compile(r"^[A-Za-z0-9_.:-]+$")
+VLAN_NAME_PATTERN = re.compile(r"^[a-z][a-z0-9_]*$")
 
 
 def parse_ports(raw):
@@ -150,7 +153,7 @@ def parse_ports(raw):
     except ValueError as error:
         fail(f"NETWORK_PORTS is not valid JSON: {error}")
     if not isinstance(entries, list):
-        fail("NETWORK_PORTS must be a JSON list of {port, role, vlan} mappings.")
+        fail("NETWORK_PORTS must be a JSON list of {port, role, vlan, native} mappings.")
     return entries
 
 
@@ -158,6 +161,7 @@ def declared_topology(entries, mode, board_ports, board_wan, physical):
     """Resolve the bridge layout declared through network.devices.ports."""
     wan = ""
     trunk = ""
+    trunk_native = ""
     access = {}
     parked = []
     seen = {}
@@ -169,6 +173,11 @@ def declared_topology(entries, mode, board_ports, board_wan, physical):
         vlan = str(entry.get("vlan", "")).strip()
         if not port or not PORT_PATTERN.match(port):
             raise ValueError(f"network.devices.ports has an invalid port {port!r}.")
+        unknown = sorted(set(entry) - PORT_KEYS)
+        if unknown:
+            raise ValueError(
+                f"network.devices.ports entry {port} has unknown keys: {', '.join(unknown)}."
+            )
         if port in seen:
             raise ValueError(f"network.devices.ports lists {port} more than once.")
         seen[port] = role
@@ -176,6 +185,13 @@ def declared_topology(entries, mode, board_ports, board_wan, physical):
             raise ValueError(
                 f"network.devices.ports role {role!r} on {port} must be one of {', '.join(PORT_ROLES)}."
             )
+        native = str(entry.get("native", "")).strip()
+        if native and role != "trunk":
+            raise ValueError(
+                f"network.devices.ports native {native!r} on {port} is only valid on role: trunk."
+            )
+        if native and not VLAN_NAME_PATTERN.match(native):
+            raise ValueError(f"network.devices.ports native {native!r} on {port} is not a VLAN name.")
         if role == "wan":
             if mode == "ap":
                 raise ValueError("an AP has no WAN port; declare its uplink as role: trunk.")
@@ -188,6 +204,7 @@ def declared_topology(entries, mode, board_ports, board_wan, physical):
             if vlan:
                 raise ValueError(f"trunk port {port} must not carry a vlan.")
             trunk = port
+            trunk_native = native
         elif role == "access":
             if not vlan:
                 raise ValueError(f"access port {port} needs a vlan.")
@@ -212,6 +229,7 @@ def declared_topology(entries, mode, board_ports, board_wan, physical):
         "wan_device": wan,
         "lan_ports": [trunk] + access_list + parked,
         "trunk_port": trunk,
+        "trunk_native": trunk_native,
         "access_ports": {vlan: sorted_ports(ports) for vlan, ports in access.items()},
         "blackhole_ports": parked,
     }
@@ -241,6 +259,7 @@ def main():
             board_ports.append(port)
 
     entries = parse_ports(os.environ.get("NETWORK_PORTS", ""))
+    trunk_native = ""
     if entries:
         try:
             topology = declared_topology(entries, mode, board_ports, board_wan, ports)
@@ -248,6 +267,7 @@ def main():
             fail(str(error))
         lan_ports = topology["lan_ports"]
         trunk_port = topology["trunk_port"]
+        trunk_native = topology["trunk_native"]
         access_port_map = topology["access_ports"]
         blackhole_ports = topology["blackhole_ports"]
         wan_device = "" if mode == "ap" else (topology["wan_device"] or board_wan)
@@ -260,6 +280,7 @@ def main():
             fail(str(error))
         lan_ports = topology["lan_ports"]
         trunk_port = topology["trunk_port"]
+        trunk_native = topology["trunk_native"]
         access_port_map = topology["access_ports"]
         blackhole_ports = topology["blackhole_ports"]
         wan_device = ""
@@ -280,6 +301,7 @@ def main():
         "wan_device": wan_device,
         "lan_ports": " ".join(lan_ports),
         "trunk_port": trunk_port,
+        "trunk_native": trunk_native,
         "access_ports": access_port_map,
         "blackhole_ports": " ".join(blackhole_ports),
     }))

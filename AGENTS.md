@@ -117,7 +117,9 @@ category, not as flat `<package>_<key>` names:
 - `network:` — `enabled`, `mode`, `netmask`, `interfaces`, `devices`, `globals`,
   `ipv6`, `checks`. `interfaces.<zone>` is a VLAN (`id`, `ipv4`, `enabled`,
   `ipv6`); `interfaces.wan` is the uplink (`proto`, `ipv4`, `netmask`,
-  `gateway`, `dns`). `devices` holds `ports` and `blackhole_vlan`, `globals`
+  `gateway`, `dns`). `devices` holds `ports` and `blackhole_vlan`; a `ports`
+  entry is `port`/`role`/`vlan`/`native` (`native` is a trunk-only VLAN name
+  that runs untagged with the PVID while the rest stay tagged), `globals`
   holds `steering_ram_percent`, `ipv6` holds `enabled`/`wan6_prefix_length`, and
   `checks` holds `require_wan`/`require_ipv6`.
 - `dhcp:` — `enabled` and `dnsmasq` (`port`, `domain`, `addresses`).

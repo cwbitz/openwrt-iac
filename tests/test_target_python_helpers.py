@@ -43,6 +43,7 @@ def test_preflight_ap_keeps_the_wan_uplink_by_default():
     assert preflight.ap_topology("eth1", ["lan1", "lan2", "lan3", "lan4", "lan5"]) == {
         "lan_ports": ["eth1", "lan1", "lan2", "lan3", "lan4", "lan5"],
         "trunk_port": "eth1",
+        "trunk_native": "",
         "access_ports": {},
         "blackhole_ports": ["lan1", "lan2", "lan3", "lan4", "lan5"],
     }
@@ -64,6 +65,7 @@ def test_preflight_ap_maps_access_ports_per_vlan():
     ) == {
         "lan_ports": ["eth1", "lan1", "lan2", "lan3", "lan4", "lan5"],
         "trunk_port": "eth1",
+        "trunk_native": "",
         "access_ports": {
             "lan": ["lan1", "lan5"],
             "kid": ["lan2"],
@@ -91,6 +93,7 @@ def test_preflight_declared_router_ports():
         "wan_device": "eth1",
         "lan_ports": ["eth0", "lan2", "lan1"],
         "trunk_port": "eth0",
+        "trunk_native": "",
         "access_ports": {"kid": ["lan2"]},
         "blackhole_ports": ["lan1"],
     }
@@ -112,6 +115,7 @@ def test_preflight_declared_ap_ports_park_the_undeclared():
         "wan_device": "",
         "lan_ports": ["eth1", "lan1", "lan2"],
         "trunk_port": "eth1",
+        "trunk_native": "",
         "access_ports": {"lan": ["lan1"]},
         "blackhole_ports": ["lan2"],
     }
@@ -177,6 +181,77 @@ def test_preflight_ap_rejects_a_reused_access_port():
         assert "already assigned" in str(error)
     else:
         raise AssertionError("a duplicated AP access port must fail")
+
+
+def test_preflight_declared_trunk_native_vlan():
+    preflight = load("preflight", "roles/network/files/preflight.py")
+
+    topology = preflight.declared_topology(
+        [
+            {"port": "eth1", "role": "wan"},
+            {"port": "eth0", "role": "trunk", "native": "lan"},
+        ],
+        "router",
+        ["eth1", "eth0"],
+        "eth1",
+        ["eth1", "eth0"],
+    )
+    assert topology["trunk_port"] == "eth0"
+    assert topology["trunk_native"] == "lan"
+
+
+def test_preflight_declared_ports_reject_a_bad_native_vlan():
+    preflight = load("preflight", "roles/network/files/preflight.py")
+
+    for entries, expected in (
+        (
+            [
+                {"port": "eth1", "role": "wan"},
+                {"port": "eth0", "role": "trunk", "native": "Lan"},
+            ],
+            "is not a VLAN name",
+        ),
+        (
+            [
+                {"port": "eth1", "role": "wan"},
+                {"port": "eth0", "role": "trunk"},
+                {"port": "lan1", "role": "access", "vlan": "lan", "native": "lan"},
+            ],
+            "only valid on role: trunk",
+        ),
+    ):
+        try:
+            preflight.declared_topology(
+                entries,
+                "router",
+                ["eth1", "eth0", "lan1"],
+                "eth1",
+                ["eth1", "eth0", "lan1"],
+            )
+        except ValueError as error:
+            assert expected in str(error)
+        else:
+            raise AssertionError(f"{expected!r} must fail")
+
+
+def test_preflight_declared_ports_reject_unknown_keys():
+    preflight = load("preflight", "roles/network/files/preflight.py")
+
+    try:
+        preflight.declared_topology(
+            [
+                {"port": "eth1", "role": "wan"},
+                {"port": "eth0", "role": "trunk", "native": "lan", "ssid": "test"},
+            ],
+            "router",
+            ["eth1", "eth0"],
+            "eth1",
+            ["eth1", "eth0"],
+        )
+    except ValueError as error:
+        assert "unknown keys: ssid" in str(error)
+    else:
+        raise AssertionError("an unknown ports key must fail")
 
 
 RADIO_DEFAULTS = {

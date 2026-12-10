@@ -548,13 +548,24 @@
     - name: Validate the declared network ports
       ansible.builtin.assert:
         that:
+          - item is mapping
+          - item.keys() | difference(['port', 'role', 'vlan', 'native']) | length == 0
           - item.port | default('') is string and (item.port | default('') | length) > 0
           - (item.port | default('') | string) is match('^[A-Za-z0-9_.:-]+$')
           - item.role | default('') in ['wan', 'trunk', 'access', 'parked']
           - (item.role != 'access') or (item.vlan | default('') | string | length) > 0
           - (item.vlan | default('') | string | length) == 0 or item.role == 'access'
           - (item.role != 'access') or (item.vlan in validate_active_vlans)
-        fail_msg: "{{ inventory_hostname }}: invalid network.devices.ports entry {{ item.port | default('?') }}"
+          - (item.native | default('') | string | length) == 0 or item.role == 'trunk'
+          - (item.native | default('') | string | length) == 0
+            or (item.native | string) is match('^[a-z][a-z0-9_]*$')
+          - (item.native | default('') | string | length) == 0 or (item.native in validate_active_vlans)
+        fail_msg: >-
+          {{ inventory_hostname }}: invalid network.devices.ports entry
+          {{ item.port | default('?') }}; unknown keys:
+          {{ (item.keys() | difference(['port', 'role', 'vlan', 'native']) | list | join(', '))
+             if item is mapping else 'entry is not a mapping' }}
+          (allowed: port, role, vlan, native; native is a trunk-only VLAN name)
         quiet: true
       loop: "{{ network_ports | default([]) }}"
       loop_control:
