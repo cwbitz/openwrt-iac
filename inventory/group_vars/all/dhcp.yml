@@ -7,6 +7,8 @@ dhcp_defaults:
     port: 54
     domain: internal
     addresses: []
+    hosts: []
+    leases: []
 
 dhcp_cfg: "{{ dhcp_defaults | combine(dhcp | default({}, true), recursive=True) }}"
 dhcp_enabled: "{{ dhcp_cfg.enabled }}"

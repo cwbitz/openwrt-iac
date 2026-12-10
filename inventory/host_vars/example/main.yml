@@ -207,6 +207,12 @@ dhcp:
     # Internal service zones answered by dnsmasq (apex and every subdomain) and
     # forwarded by AdGuard Home, e.g. [{ domain: example.com, address: 192.0.2.10 }].
     addresses: []
+    # Static DNS records for hosts that do not take a DHCP lease.
+    hosts: []
+    #   - { hostname: pve-prod-1, ip: 192.0.2.10, domain: lan.internal }
+    # MAC-IP reservations; the client stays a DHCP client.
+    leases: []
+    #   - { hostname: workstation, ip: 192.0.2.100, mac: "00:11:22:33:44:55", vlan: lan }
 
 # --- Wireless -----------------------------------------------------------------
 # Mirrors LuCI: `radios.<band>` is the radio's Device Configuration (General

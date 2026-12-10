@@ -101,3 +101,23 @@ config dhcp '{{ iface }}'
 {% endif %}
 
 {% endfor %}
+
+{% for record in dhcp_cfg.dnsmasq.hosts | default([]) %}
+{% set host_instance = record.domain.split('.')[0] %}
+config host
+	option instance 'dnsmasq_{{ host_instance }}'
+	option name '{{ record.hostname }}'
+	option ip '{{ record.ip }}'
+	option dns '1'
+
+{% endfor %}
+{% for lease in dhcp_cfg.dnsmasq.leases | default([]) %}
+config host
+	option instance 'dnsmasq_{{ lease.vlan }}'
+	option name '{{ lease.hostname }}'
+	option ip '{{ lease.ip }}'
+	option mac '{{ lease.mac }}'
+	option dns '1'
+	option leasetime 'infinite'
+
+{% endfor %}

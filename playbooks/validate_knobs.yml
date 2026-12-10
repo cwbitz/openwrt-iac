@@ -85,6 +85,80 @@
         fail_msg: "{{ inventory_hostname }}: invalid dhcp mapping"
         quiet: true
 
+    - name: Validate the DHCP static record lists
+      ansible.builtin.assert:
+        that:
+          - dhcp_cfg.dnsmasq.hosts is sequence
+          - not (dhcp_cfg.dnsmasq.hosts is string)
+          - not (dhcp_cfg.dnsmasq.hosts is mapping)
+          - dhcp_cfg.dnsmasq.leases is sequence
+          - not (dhcp_cfg.dnsmasq.leases is string)
+          - not (dhcp_cfg.dnsmasq.leases is mapping)
+        fail_msg: >-
+          {{ inventory_hostname }}: dhcp.dnsmasq.hosts and
+          dhcp.dnsmasq.leases must be lists.
+        quiet: true
+
+    - name: Validate each static DNS record
+      ansible.builtin.assert:
+        that:
+          - item.hostname is string
+          - item.hostname is match('^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$')
+          - item.ip is string
+          - item.ip is match('^([0-9]{1,3}\.){3}[0-9]{1,3}$')
+          - item.domain is string
+          - item.domain is match('^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$')
+          - item.domain.split('.')[0] in (network_cfg.interfaces.keys() | reject('equalto', 'wan') | list)
+        fail_msg: >-
+          {{ inventory_hostname }}: invalid dhcp.dnsmasq.hosts entry
+          {{ item | default({}) | to_json }}; hostname must be RFC 1123,
+          ip must be IPv4 and domain must be a DNS suffix.
+        quiet: true
+      loop: "{{ dhcp_cfg.dnsmasq.hosts | default([]) }}"
+      loop_control:
+        label: "{{ item.hostname | default('?') }}"
+
+    - name: Validate each DHCP static lease
+      ansible.builtin.assert:
+        that:
+          - item.hostname is string
+          - item.hostname is match('^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$')
+          - item.ip is string
+          - item.ip is match('^([0-9]{1,3}\.){3}[0-9]{1,3}$')
+          - item.mac is string
+          - item.mac is match('^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$')
+          - item.vlan in (network_cfg.interfaces.keys() | reject('equalto', 'wan') | list)
+        fail_msg: >-
+          {{ inventory_hostname }}: invalid dhcp.dnsmasq.leases entry
+          {{ item | default({}) | to_json }}; hostname must be RFC 1123,
+          ip must be IPv4, mac must be colon-separated and vlan must be an
+          enabled interface name.
+        quiet: true
+      loop: "{{ dhcp_cfg.dnsmasq.leases | default([]) }}"
+      loop_control:
+        label: "{{ item.hostname | default('?') }}"
+
+    - name: Collect the DHCP static record identities
+      ansible.builtin.set_fact:
+        dhcp_static_names: >-
+          {{ (dhcp_cfg.dnsmasq.hosts | default([]) | map(attribute='hostname') | list)
+             + (dhcp_cfg.dnsmasq.leases | default([]) | map(attribute='hostname') | list) }}
+        dhcp_static_ips: >-
+          {{ (dhcp_cfg.dnsmasq.hosts | default([]) | map(attribute='ip') | list)
+             + (dhcp_cfg.dnsmasq.leases | default([]) | map(attribute='ip') | list) }}
+        dhcp_static_macs: "{{ dhcp_cfg.dnsmasq.leases | default([]) | map(attribute='mac') | list }}"
+
+    - name: Reject duplicate DHCP static records
+      ansible.builtin.assert:
+        that:
+          - dhcp_static_names | unique | length == dhcp_static_names | length
+          - dhcp_static_ips | unique | length == dhcp_static_ips | length
+          - dhcp_static_macs | unique | length == dhcp_static_macs | length
+        fail_msg: >-
+          {{ inventory_hostname }}: duplicate DHCP hostname, address or MAC
+          across dhcp.dnsmasq.hosts and dhcp.dnsmasq.leases.
+        quiet: true
+
     - name: Validate the openNDS knobs
       ansible.builtin.assert:
         that:
