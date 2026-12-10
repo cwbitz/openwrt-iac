@@ -147,8 +147,10 @@
       {{ (((sqm_speedtest_upload_mbps | min) * 1000 * ((sqm_shaping_factor | float) * 100 | int)) // 100) | int }}
     packages_sqm_overhead: >-
       {{ sqm_overhead_override if sqm_overhead_override | length > 0
-         else (8 + ({'ftth': 0, 'vdsl2': 6, 'adsl': 36}[sqm_link_type] | int)
-               + ({'none': 0, 'single': 4, 'qinq': 8}[sqm_isp_vlan] | int)) }}
+         else ({'ftth': 44, 'vdsl2': 34, 'adsl': 44}[sqm_link_type] | int)
+               + ({'none': 0, 'single': 4, 'qinq': 8}[sqm_isp_vlan] | int) }}
+    packages_sqm_link_layer: "{{ 'atm' if sqm_link_type == 'adsl' else 'ethernet' }}"
+    packages_sqm_mpu: "{{ 0 if sqm_link_type == 'adsl' else 84 }}"
   when:
     - sqm_enabled | bool
     - sqm_speedtest_download_mbps | length > 0
@@ -202,7 +204,9 @@
     - { key: "sqm.wan.etarget", value: "auto" }
     - { key: "sqm.wan.iqdisc_opts", value: "diffserv4 dual-dsthost nat ingress" }
     - { key: "sqm.wan.eqdisc_opts", value: "diffserv4 dual-srchost nat" }
-    - { key: "sqm.wan.linklayer", value: "ethernet" }
+    - { key: "sqm.wan.linklayer", value: "{{ packages_sqm_link_layer }}" }
+    - { key: "sqm.wan.linklayer_advanced", value: "1" }
+    - { key: "sqm.wan.tcMPU", value: "{{ packages_sqm_mpu }}" }
     - { key: "sqm.wan.overhead", value: "{{ packages_sqm_overhead }}" }
   loop_control:
     label: "{{ item.key }}"

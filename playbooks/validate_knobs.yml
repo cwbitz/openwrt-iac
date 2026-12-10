@@ -152,6 +152,10 @@
           - (sqm | default({})).shaping_factor | default(0.95) | float <= 1
           - (sqm | default({})).link_type | default('ftth') in ['ftth', 'vdsl2', 'adsl']
           - (sqm | default({})).isp_vlan | default('single') in ['none', 'single', 'qinq']
+          - (sqm | default({})).overhead_override | default('') is string
+          - (sqm | default({})).overhead_override | default('') == ''
+            or (((sqm | default({})).overhead_override | string) is match('^[0-9]+$')
+                and ((sqm | default({})).overhead_override | int) <= 256)
         fail_msg: "{{ inventory_hostname }}: invalid sqm mapping"
         quiet: true
 

@@ -25,6 +25,50 @@ choice and is NOT preset here. The role probes capabilities where it uses them
 an explicit warning when it is absent). A requested WPA mode that genuinely
 cannot work (SAE without a SAE-capable wpad) still fails loudly.
 
+## SQM (`sqm.enabled`)
+
+Installs `sqm-scripts` and `luci-app-sqm` and shapes the WAN interface with
+`cake` (`piece_of_cake.qos`). The interface is the kernel device of the default
+IPv4 route, so a PPPoE uplink is shaped on `pppoe-wan` rather than on the raw
+Ethernet port. Ingress is shaped through an IFB device; egress on the interface
+itself. The service is configured only when both
+`sqm.download_mbps` and `sqm.upload_mbps` carry a measured baseline; an empty
+list skips SQM instead of guessing a rate.
+
+Knobs (defaults are in `inventory/group_vars/all/services.yml`):
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `enabled` | `false` | install and run SQM |
+| `download_mbps` / `upload_mbps` | `[]` | measured line rates; the minimum of the list is used |
+| `shaping_factor` | `0.95` | share of the measured rate the shaper may use (0 < x <= 1) |
+| `link_type` | `ftth` | `ftth`, `vdsl2` or `adsl`; selects the per-packet overhead preset and the link layer |
+| `isp_vlan` | `single` | `none`, `single` (+4 bytes) or `qinq` (+8 bytes) for the WAN VLAN tags |
+| `overhead_override` | `""` | exact per-packet overhead; wins over the preset when set |
+
+The per-packet overhead follows the OpenWrt SQM recommendations:
+`ftth` 44, `vdsl2` 34, `adsl` 44 bytes, plus 4 bytes per WAN VLAN tag. The
+presets assume a PPPoE uplink; set `overhead_override` when the actual
+encapsulation differs. When the ONT performs the ISP VLAN tagging, `pppoe-wan`
+does not show the tag, but the access bottleneck still carries it; count those
+tags in `isp_vlan` (one tag for the usual internet VLAN). Use `none` only when
+the access path has no VLAN tag. Overestimating the overhead only lowers the usable
+throughput slightly, while underestimating it leaves latency-under-load in
+place, so the default is deliberately on the safe side. Ethernet shaping also
+sets MPU 84; an ADSL link uses the `atm` link layer instead.
+
+The active queue configuration is `cake` with `diffserv4`, per-host fairness
+(`dual-srchost` egress and `dual-dsthost` ingress), `nat` for NATed traffic, and
+ECN on both directions. `nat` relies on conntrack, which `firewall4` already
+loads.
+
+SQM and flow offload are mutually exclusive: a packet that bypasses the qdisc
+cannot be shaped. Keep software/hardware flow offloading off in LuCI while SQM
+is enabled; `network.globals.packet_steering` (RPS) is compatible. The
+`sqm-scripts` + `cake` path is the OpenWrt standard for a NAT router at these
+rates; `qosify` and `dscpclassify` are alternatives when per-DSCP policy is
+required.
+
 ## usteer (`usteer.enabled`)
 
 Installs `usteer` from the system feed and renders `/etc/config/usteer`. usteer
