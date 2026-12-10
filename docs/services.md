@@ -191,7 +191,7 @@ routing {
 - `subscription.dae` — `subscription` sources and the `group` definitions built
   from their nodes.
 - `00-default-routing.dae` — `dns` and the safety rules that must run before every
-  fragment (`ipversion(6) -> block`, the router's own daemons). The broad
+  fragment (private destinations, the router's own daemons). The broad
   domain/geoip catch-alls live in `99-custom-routing.dae`.
 - `2*-routing.dae` — the operator's exact-host slot. It loads after the safety
   rules and before the broad rules, so a measured host wins even when it is also
@@ -527,14 +527,26 @@ A leak appears only when one of these is changed:
   placed before an IPv6 guard);
 - honk stops intercepting IPv6 while a public prefix is still handed out.
 
-For an IPv4-only node pool, keep LAN IPv6 off (`network.interfaces.*.ipv6: false`)
-and set AdGuard Home's `aaaa_disabled: true` so the first resolver never returns
-an AAAA answer. If LAN IPv6 is handed out while the pool stays IPv4-only, add
-`ipversion(6) -> block` to `00-default-routing.dae` as a fail-closed guard; it is an
-ordinary rule, so it runs below the entry file's `(must)` prefix.
-`dns.ipversion_prefer: 4` only prefers A when an A answer is already known and
-is not a hard guarantee. IPv6-only destinations need at least one IPv6-capable
-node per group; dual-stack destinations do not.
+A dual-stack node pool needs none of that. `dns.ipversion_prefer: 0` in
+`00-default-routing.dae` keeps both families in the answers — a preference of
+`4` drops AAAA whenever an A answer exists — IPv6 is intercepted and routed like
+IPv4, and a group without an IPv6-capable node still carries a dual-stack
+destination over IPv4 (`no IPv6 alive node; falling back to IPv4 alive
+candidates`). Never add `ipversion(6) -> block` to such a host: it drops every
+IPv6 connection a client opens, including the ones honk cannot route by name.
+
+Only an IPv4-only pool needs the fail-closed layout: keep LAN IPv6 off
+(`network.interfaces.*.ipv6: false`) and set AdGuard Home's `aaaa_disabled: true`
+so the first resolver never returns an AAAA answer. If LAN IPv6 is handed out
+while the pool stays IPv4-only, `ipversion(6) -> block` in
+`00-default-routing.dae` is the guard; it is an ordinary rule, so it runs below
+the entry file's `(must)` prefix. IPv6-only destinations need at least one
+IPv6-capable node per group; dual-stack destinations do not.
+
+The external-proxy path makes the same choice on the router side:
+`external_proxy.sources6` empty keeps the client VLANs native, which then
+requires `aaaa_disabled: true`, and `playbooks/validate_knobs.yml` fails the run
+when the two disagree.
 
 ### AdGuard Home as the first resolver
 
