@@ -30,6 +30,17 @@ version and `CHANGELOG.md` from them. Config lives in `release-please-config.jso
 - `VERSION`, the manifest and `CHANGELOG.md` are owned by release-please; edit
   them only to bootstrap.
 
+## Code hygiene (Mandatory)
+
+- A one-time rename, removal or migration is executed once in the live state.
+  The codebase must not carry a compatibility shim, legacy cleanup task, old
+  alias, deprecated variable, or a comment describing the removed concept,
+  unless a durable compatibility requirement exists. Delete the old name
+  everywhere and keep the code as if it had never existed.
+- When a feature is retired, remove its code, variables, docs, comments and
+  configuration in the same change. Do not leave `retired`, `legacy`,
+  `previous` or `deprecated` tasks behind.
+
 ## Workflow
 
 1. Make the change — match the surrounding style and keep it minimal.
