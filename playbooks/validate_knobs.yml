@@ -193,6 +193,64 @@
         fail_msg: "{{ inventory_hostname }}: invalid honk mapping"
         quiet: true
 
+    - name: Validate the honk policy knobs
+      ansible.builtin.assert:
+        that:
+          - (external_proxy | default({})).enabled | default(false) is boolean
+          - (external_proxy | default({})).gateway | default('') is string
+          - (external_proxy | default({})).transit_network | default('') is string
+          - (external_proxy | default({})).table | default(100) | int in range(1, 253)
+          - (external_proxy | default({})).mark | default(1) | int > 0
+          - (external_proxy | default({})).sources | default([]) is sequence
+          - (external_proxy | default({})).sources | default([]) is not string
+          - (external_proxy | default({})).exclude_sources | default([]) is sequence
+          - (external_proxy | default({})).exclude_sources | default([]) is not string
+        fail_msg: "{{ inventory_hostname }}: invalid external_proxy mapping"
+        quiet: true
+
+    - name: Derive whether a proxied VLAN reaches the internet over native IPv6
+      ansible.builtin.set_fact:
+        external_proxy_ipv6_unproxied: >-
+          {{ (external_proxy_cfg.enabled | bool)
+             and not ((honk | default({})).enabled | default(false) | bool)
+             and (external_proxy_cfg.sources6 | default([]) | length) == 0
+             and (network_cfg.ipv6.enabled | bool)
+             and ((network_cfg.interfaces | dict2items
+                   | selectattr('key', 'in', external_proxy_cfg.sources | default([]))
+                   | selectattr('value.enabled', 'defined')
+                   | selectattr('value.enabled')
+                   | selectattr('value.ipv6', 'defined')
+                   | selectattr('value.ipv6')
+                   | list | length) > 0) }}
+
+    - name: Read the first resolver configuration
+      ansible.builtin.set_fact:
+        adguardhome_dns: >-
+          {{ (lookup('ansible.builtin.file',
+                     playbook_dir ~ '/../inventory/host_vars/' ~ inventory_hostname
+                     ~ '/.config/adguardhome/AdGuardHome.yaml') | from_yaml).dns | default({}, true) }}
+      when:
+        - adguardhome_enabled | default(false) | bool
+        - external_proxy_ipv6_unproxied | bool
+
+    - name: Fail when the first resolver answers AAAA on an unproxied IPv6 path
+      ansible.builtin.assert:
+        that:
+          - adguardhome_dns.aaaa_disabled | default(false) | bool
+        fail_msg: >-
+          {{ inventory_hostname }}: external_proxy carries IPv4 only (sources6
+          is empty) while the proxied VLANs hand out a global IPv6 address, and
+          AdGuard Home still answers AAAA. A dual-stack client then takes the
+          native IPv6 path, bypasses the proxy, and every dual-stack foreign
+          destination fails with a region block, a reset or a blackhole. Set
+          dns.aaaa_disabled: true in
+          inventory/host_vars/{{ inventory_hostname }}/.config/adguardhome/AdGuardHome.yaml,
+          list the VLANs in external_proxy.sources6, or turn IPv6 off on them.
+        quiet: true
+      when:
+        - adguardhome_enabled | default(false) | bool
+        - external_proxy_ipv6_unproxied | bool
+
     - name: Validate the traffic knobs
       ansible.builtin.assert:
         that:

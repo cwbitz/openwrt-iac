@@ -1,0 +1,26 @@
+---
+external_proxy_defaults:
+  enabled: false
+  gateway: "10.0.254.2"
+  transit_network: "10.0.254.0/24"
+  gateway6: "fd00:254::2"
+  transit_network6: "fd00:254::/64"
+  transit_address6: "fd00:254::1/64"
+  table: 100
+  mark: 1
+  exclude_sources:
+    - "10.0.40.2"
+    - "10.0.254.2"
+    - "10.0.70.87"
+  exclude_sources6:
+    - "fd00:254::2"
+  sources:
+    - lan
+    - kid
+    - dev
+    - iot
+    - prod
+    - dmz
+  sources6: []
+
+external_proxy_cfg: "{{ external_proxy_defaults | combine(external_proxy | default({}, true), recursive=True) }}"

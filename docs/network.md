@@ -22,6 +22,55 @@ expressed here; it lives in `wireless.interfaces` (see [wireless.md](wireless.md
 Firewall policy is not expressed here either; it lives only in
 `firewall.custom_rules` (see [firewall.md](firewall.md)).
 
+## External proxy policy routing (`external_proxy`)
+
+`external_proxy` sends internet-bound traffic from selected VLANs to an external
+transparent proxy gateway (honk, sing-box, or any gateway that forwards the
+traffic without terminating it at the router). The service marks TCP/UDP
+packets in the `prerouting` hook with `fwmark 1`, installs
+`ip rule fwmark 0x1 lookup 100`, and puts a default route in table 100 via the
+gateway's transit address.
+
+Only a connection a client opens is marked (`ct state new`); the mark is also
+stored in the connection tracking entry, and later packets of that connection
+reuse it. A connection opened from outside — the reply of a port forward — has
+no conntrack mark, so it stays on the main table and the WAN NAT state keeps
+matching. That is what lets a forwarded port still work when its VLAN is
+policy-routed. ICMP is not marked: transparent proxies generally do not forward
+it, so ping and `tracert` stay on the main table.
+
+`external_proxy.sources` names VLANs; `external_proxy.exclude_sources` lists
+addresses that are never marked. The proxy's own egress address must stay in
+`exclude_sources` when it forwards without SNAT, because the preserved client
+source would otherwise be routed back to the proxy. Private destinations and
+the transit network are never marked.
+
+A marked packet that becomes local after DNAT falls through to the main table
+through `throw` routes in table 100, so NAT reflection and other local
+destinations do not take the proxy default.
+
+`external_proxy.enabled: false` stops and disables the service and removes the
+rule, the table and the nft table.
+
+IPv6 enters the proxy only through `external_proxy.sources6`, and the LAN
+resolver has to match that choice. One of two layouts, never a mix:
+
+- **IPv6 through the proxy** (`sources6` names the client VLANs): the client
+  VLANs keep their native prefix, every v6 packet is marked like IPv4, and the
+  gateway decides per flow. Only this layout may answer AAAA.
+- **IPv6 direct** (`sources6: []`, the default): the client VLANs keep their
+  native IPv6 default route, which bypasses the proxy, so the LAN resolver must
+  answer no AAAA record (`dns.aaaa_disabled: true` in the AdGuard Home
+  configuration). An AAAA answer then moves a dual-stack client off the proxied
+  IPv4 path, and every dual-stack foreign destination fails closed — region
+  block, connection reset or blackhole — while the IPv4-proxied traffic stays
+  healthy.
+
+`playbooks/validate_knobs.yml` fails the run when the two disagree. Carrying the
+marked v6 traffic needs a gateway built for it: the transit address, the v6
+egress path and the IPv6 routing rules on the gateway are outside this project,
+so prove that path before filling `sources6`.
+
 ## Reserved VLAN IDs
 
 - **VLAN 1** stays out of the plan: it is the default untagged VLAN on switches

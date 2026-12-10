@@ -27,3 +27,4 @@ operator_knob_schema:
   network: "network is not defined or network is mapping"
   adguardhome_enabled: "adguardhome_enabled is not defined or adguardhome_enabled is boolean"
   honk: "honk is not defined or honk is mapping"
+  external_proxy: "external_proxy is not defined or external_proxy is mapping"

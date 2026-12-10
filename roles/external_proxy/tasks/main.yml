@@ -1,0 +1,75 @@
+---
+- name: Validate the proxy policy knobs
+  ansible.builtin.assert:
+    that:
+      - external_proxy_cfg.enabled is boolean
+      - external_proxy_cfg.gateway is string and external_proxy_cfg.gateway | length > 0
+      - external_proxy_cfg.transit_network is string and external_proxy_cfg.transit_network | length > 0
+      - external_proxy_cfg.gateway6 is string and external_proxy_cfg.gateway6 | length > 0
+      - external_proxy_cfg.transit_network6 is string and external_proxy_cfg.transit_network6 | length > 0
+      - external_proxy_cfg.transit_address6 is string and external_proxy_cfg.transit_address6 | length > 0
+      - external_proxy_cfg.table | int in range(1, 253)
+      - external_proxy_cfg.mark | int > 0
+      - external_proxy_cfg.sources is sequence and external_proxy_cfg.sources is not string
+      - external_proxy_cfg.sources | difference(network_vlans.keys() | list) | length == 0
+      - external_proxy_cfg.sources6 is sequence and external_proxy_cfg.sources6 is not string
+      - external_proxy_cfg.sources6 | difference(network_vlans.keys() | list) | length == 0
+      - external_proxy_cfg.exclude_sources is sequence and external_proxy_cfg.exclude_sources is not string
+      - external_proxy_cfg.exclude_sources | length > 0
+      - external_proxy_cfg.exclude_sources6 is sequence and external_proxy_cfg.exclude_sources6 is not string
+      - external_proxy_cfg.exclude_sources6 | length > 0
+    fail_msg: >-
+      external_proxy is invalid: gateway/transit_network are required, table must
+      be 1-252, mark must be positive, and sources must name declared VLANs.
+    quiet: true
+
+- name: Derive the proxy policy source interfaces
+  ansible.builtin.set_fact:
+    external_proxy_interfaces: >-
+      {{ external_proxy_cfg.sources
+         | map('extract', network_vlans) | map(attribute='id') | map('string')
+         | map('regex_replace', '^', 'br-lan.') | list }}
+    external_proxy_interfaces6: >-
+      {{ external_proxy_cfg.sources6
+         | map('extract', network_vlans) | map(attribute='id') | map('string')
+         | map('regex_replace', '^', 'br-lan.') | list }}
+    external_proxy_transit_interface: >-
+      br-lan.{{ network_vlans['xproxy'].id }}
+
+- name: Render the proxy policy script
+  ansible.builtin.template:
+    src: external-proxy.sh.j2
+    dest: /usr/sbin/external-proxy
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Restart proxy policy
+
+- name: Render the proxy policy init script
+  ansible.builtin.template:
+    src: external-proxy.init.j2
+    dest: /etc/init.d/external-proxy
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Restart proxy policy
+
+- name: Enable and start the proxy policy route
+  community.general.openwrt_init:
+    name: external-proxy
+    enabled: true
+    state: started
+  when: external_proxy_cfg.enabled | bool
+
+- name: Apply the external proxy policy route
+  ansible.builtin.command:
+    argv: [/usr/sbin/external-proxy]
+  changed_when: false
+  when: external_proxy_cfg.enabled | bool
+
+- name: Stop and disable the proxy policy route
+  community.general.openwrt_init:
+    name: external-proxy
+    enabled: false
+    state: stopped
+  when: not (external_proxy_cfg.enabled | bool)

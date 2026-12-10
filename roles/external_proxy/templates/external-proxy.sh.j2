@@ -1,0 +1,80 @@
+#!/bin/sh
+set -eu
+
+TABLE={{ external_proxy_cfg.table | int }}
+MARK={{ external_proxy_cfg.mark | int }}
+GW={{ external_proxy_cfg.gateway }}
+GW6={{ external_proxy_cfg.gateway6 }}
+TRANSIT6={{ external_proxy_cfg.transit_address6 }}
+TRANSIT_IF={{ external_proxy_transit_interface }}
+
+ip route replace default via "$GW" table "$TABLE"
+# A marked packet that becomes local after DNAT must fall through to the main
+# table instead of taking the proxy default.
+ip route replace throw 10.0.0.0/8 table "$TABLE"
+ip route replace throw 172.16.0.0/12 table "$TABLE"
+ip route replace throw 192.168.0.0/16 table "$TABLE"
+ip rule del fwmark "$MARK" lookup "$TABLE" priority 1000 2>/dev/null || true
+ip rule add fwmark "$MARK" lookup "$TABLE" priority 1000
+
+# IPv6 transit. The router side is a ULA on the existing transit VLAN; the VM
+# egress is a global-prefix SLAAC address on its dedicated egress VLAN.
+ip -6 addr replace "$TRANSIT6" dev "$TRANSIT_IF"
+ip -6 route replace default via "$GW6" table "$TABLE"
+ip -6 route replace throw fc00::/7 table "$TABLE"
+ip -6 route replace throw fe80::/10 table "$TABLE"
+ip -6 route replace throw ff00::/8 table "$TABLE"
+ip -6 route replace throw {{ external_proxy_cfg.transit_network6 }} table "$TABLE"
+ip -6 rule del fwmark "$MARK" lookup "$TABLE" priority 1000 2>/dev/null || true
+ip -6 rule add fwmark "$MARK" lookup "$TABLE" priority 1000
+
+nft delete table inet external_proxy 2>/dev/null || true
+nft add table inet external_proxy
+nft add chain inet external_proxy proxy_mark '{ type filter hook prerouting priority mangle; policy accept; }'
+# Mark only connections a client opens towards the internet. Packets that
+# belong to a connection opened from outside (a port-forwarded reply) keep
+# their conntrack mark at zero and stay on the main table, so DNAT/SNAT state
+# on the WAN side still matches.
+nft add rule inet external_proxy proxy_mark \
+  iifname { {% for iface in external_proxy_interfaces %}"{{ iface }}"{{ ", " if not loop.last else "" }}{% endfor %} } \
+  ip daddr != { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, {{ external_proxy_cfg.transit_network }} } \
+  ip saddr != { {% for ip in external_proxy_cfg.exclude_sources %}"{{ ip }}"{{ ", " if not loop.last else "" }}{% endfor %} } \
+  meta l4proto { tcp, udp } \
+  ct state new \
+  counter \
+  meta mark set "$MARK" \
+  ct mark set "$MARK"
+
+# Packets of an already-marked client connection follow the same table. The
+# reply direction enters from the WAN side, so this rule never re-routes it.
+nft add rule inet external_proxy proxy_mark \
+  iifname { {% for iface in external_proxy_interfaces %}"{{ iface }}"{{ ", " if not loop.last else "" }}{% endfor %} } \
+  ip daddr != { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, {{ external_proxy_cfg.transit_network }} } \
+  ip saddr != { {% for ip in external_proxy_cfg.exclude_sources %}"{{ ip }}"{{ ", " if not loop.last else "" }}{% endfor %} } \
+  meta l4proto { tcp, udp } \
+  ct mark "$MARK" \
+  counter \
+  meta mark set "$MARK"
+
+{% if external_proxy_interfaces6 | length > 0 %}
+# IPv6 follows the same state-aware conntrack decision. The ULA transit is
+# private; only the client VLANs are marked.
+nft add rule inet external_proxy proxy_mark \
+  iifname { {% for iface in external_proxy_interfaces6 %}"{{ iface }}"{{ ", " if not loop.last else "" }}{% endfor %} } \
+  ip6 daddr != { fc00::/7, fe80::/10, ff00::/8, {{ external_proxy_cfg.transit_network6 }} } \
+  ip6 saddr != { {% for ip in external_proxy_cfg.exclude_sources6 %}"{{ ip }}"{{ ", " if not loop.last else "" }}{% endfor %} } \
+  meta l4proto { tcp, udp } \
+  ct state new \
+  counter \
+  meta mark set "$MARK" \
+  ct mark set "$MARK"
+
+nft add rule inet external_proxy proxy_mark \
+  iifname { {% for iface in external_proxy_interfaces6 %}"{{ iface }}"{{ ", " if not loop.last else "" }}{% endfor %} } \
+  ip6 daddr != { fc00::/7, fe80::/10, ff00::/8, {{ external_proxy_cfg.transit_network6 }} } \
+  ip6 saddr != { {% for ip in external_proxy_cfg.exclude_sources6 %}"{{ ip }}"{{ ", " if not loop.last else "" }}{% endfor %} } \
+  meta l4proto { tcp, udp } \
+  ct mark "$MARK" \
+  counter \
+  meta mark set "$MARK"
+{% endif %}

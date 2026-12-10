@@ -6,7 +6,7 @@ config odhcpd 'odhcpd'
 	option enable_tz '1'
 	option loglevel '4'
 
-{% for iface, vlan in openwrt_vlans_active.items() %}
+{% for iface, vlan in openwrt_vlans_active.items() if vlan.dhcp | default(true) | bool %}
 config dnsmasq 'dnsmasq_{{ iface }}'
 	list interface '{{ iface }}'
 	option nonwildcard '1'
@@ -51,7 +51,7 @@ config dnsmasq 'dnsmasq_{{ iface }}'
 	option nohosts '0'
 	option filterwin2k '0'
 	option filter_aaaa '0'
-{% for other, ovlan in openwrt_vlans_active.items() if other != 'lan' %}
+{% for other, ovlan in openwrt_vlans_active.items() if other != 'lan' and ovlan.dhcp | default(true) | bool %}
 	list server '/{{ other }}.{{ network_domain_suffix }}/{{ ovlan.ipv4 }}#{{ dhcp_dnsmasq_port }}'
 {% endfor %}
 {% else %}
@@ -68,7 +68,7 @@ config dhcp '{{ iface }}'
 	option networkid '{{ iface }}'
 	option instance 'dnsmasq_{{ iface }}'
 	option leasetime '12h'
-	option dhcpv4 'server'
+	option dhcpv4 '{{ vlan.dhcpv4 | default("server") }}'
 	list dhcp_option '3,{{ vlan.ipv4 }}'
 	list dhcp_option '6,{{ vlan.ipv4 }}'
 	list dhcp_option '15,{{ iface }}.{{ network_domain_suffix }}'

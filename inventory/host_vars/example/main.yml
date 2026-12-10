@@ -102,13 +102,22 @@ firewall:
     - { sid: wan_allow_dhcpv6_client, name: WAN-Allow-DHCPv6-Client, src: wan, dest: "", proto: [udp], dport: "546", target: ACCEPT, family: ipv6 }
     - { sid: wan_allow_dhcp_client, name: WAN-Allow-DHCP-Client, src: wan, dest: "", proto: [udp], dport: "68", target: ACCEPT, family: ipv4 }
     - { sid: lan_allow_icmp, name: LAN-Allow-ICMP, src: lan, dest: "", proto: [icmp], dport: "", target: ACCEPT, family: ipv4 }
+    - sid: lan_allow_icmpv6
+      name: LAN-Allow-ICMPv6
+      src: lan
+      dest: ""
+      proto: [ipv6-icmp]
+      dport: ""
+      target: ACCEPT
+      family: ipv6
+      icmp_type: [neighbour-solicitation, neighbour-advertisement, router-solicitation, router-advertisement, echo-request, echo-reply]
     - { sid: lan_allow_dhcp, name: LAN-Allow-DHCP, src: lan, dest: "", proto: [udp], dport: "67", target: ACCEPT, family: ipv4 }
     - { sid: lan_allow_dns, name: LAN-Allow-DNS, src: lan, dest: "", proto: [udp, tcp], dport: "53", target: ACCEPT }
     - { sid: lan_allow_ssh, name: LAN-Allow-SSH, src: lan, dest: "", proto: [tcp], dport: "22", target: ACCEPT }
     - { sid: lan_allow_luci_http, name: LAN-Allow-LuCI-HTTP, src: lan, dest: "", proto: [tcp], dport: "80", target: ACCEPT }
     - { sid: lan_allow_luci_https, name: LAN-Allow-LuCI-HTTPS, src: lan, dest: "", proto: [tcp], dport: "443", target: ACCEPT }
     - { sid: lan_allow_agh_ui, name: LAN-Allow-AGH-UI, src: lan, dest: "", proto: [tcp], dport: "8080", target: ACCEPT }
-    - { sid: lan_allow_honk_ui, name: LAN-Allow-honk-UI, src: lan, dest: "", proto: [tcp], dport: "9527", target: ACCEPT }
+    - { sid: lan_allow_xproxy_ui, name: LAN-Allow-xproxy-UI, src: lan, dest: "", proto: [tcp], dport: "9527", target: ACCEPT }
     - { sid: lan_to_wan_all, name: LAN-to-WAN-All, src: lan, dest: wan, proto: [all], dport: "", target: ACCEPT }
 
 # --- Network ------------------------------------------------------------------
@@ -160,7 +169,23 @@ network:
       id: 70
       ipv4: 192.168.70.1
       enabled: false
+      ipv6: true
+    # External-proxy transit: router .1, proxy VM .2; no DHCP/DNS on this link.
+    xproxy:
+      id: 254
+      ipv4: 192.168.254.1
+      enabled: false
       ipv6: false
+      dhcp: false
+    # Dedicated proxy egress VLAN; opt-in with the external proxy. IPv6 and RA
+    # give the proxy VM's egress interface its global address.
+    egress:
+      id: 255
+      ipv4: 192.168.255.1
+      enabled: false
+      ipv6: true
+      dhcp: true
+      dhcpv4: disabled
     # WAN uplink: pppoe (main router) | dhcp | static | none (AP / leaf).
     wan:
       proto: pppoe
@@ -451,6 +476,28 @@ honk:
   # Where the geosite/geoip assets are downloaded from when the v2ray packages
   # ship none (one `geosite.dat` / `geoip.dat` per directory).
   geodata_base_url: https://gh-proxy.com/https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/release
+
+# --- External proxy policy routing (external_proxy.enabled) ---------------------
+external_proxy:
+  enabled: false
+  # Next hop on the transit VLAN; must be the proxy gateway's transit address.
+  gateway: 192.168.254.2
+  transit_network: 192.168.254.0/24
+  gateway6: 2001:db8:254::2
+  transit_network6: 2001:db8:254::/64
+  transit_address6: 2001:db8:254::1/64
+  table: 100
+  mark: 1
+  exclude_sources: [192.168.40.2, 192.168.254.2, 198.51.100.87]
+  exclude_sources6: [2001:db8:254::2]
+  # Source VLANs whose internet-bound traffic is marked and routed to the
+  # gateway. Only connections a client opens are marked, so a port-forwarded
+  # reply keeps using the main table. Guest stays direct (openNDS).
+  sources: [lan, kid, dev, iot, prod, dmz]
+  # IPv6 joins the proxy only when the gateway carries it; the empty list keeps
+  # the client VLANs native, which then requires dns.aaaa_disabled: true in the
+  # AdGuard Home configuration.
+  sources6: []
 
 # --- openNDS captive portal (opennds.enabled) ---------------------------------
 opennds:

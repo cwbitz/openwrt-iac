@@ -91,3 +91,7 @@
       when: snort3_enabled | default(false) | bool and not (ansible_check_mode | default(false))
 
     - role: teardown
+
+    - role: external_proxy
+      tags: [external_proxy]
+      when: (network_mode | default('router')) == 'router'
