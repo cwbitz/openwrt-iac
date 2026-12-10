@@ -107,6 +107,12 @@ resolvers (empty = the gateway, since the main router is the only DNS server on
 an AP). Without a gateway the AP still serves its bridges, but `apk update`, NTP
 and Attended Sysupgrade cannot reach the internet.
 
+The slice keeps that route converged: it re-installs it when the kernel route
+table lost it while netifd still reports it, and fails the run when the route
+cannot be restored. A silently lost default route breaks every off-subnet
+management path (syslog, Prometheus scrape, NTP, Attended Sysupgrade) while SSH
+from the AP's own subnet keeps working.
+
 ## IPv6
 
 `network.ipv6.enabled` (default `true`) is a single global switch: it gates the

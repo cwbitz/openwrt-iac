@@ -274,3 +274,49 @@
     - not (ansible_check_mode | default(false))
     - not (network_ipv6_enabled | bool)
     - openwrt_network_sysctl.changed
+
+- name: Keep the AP uplink default route installed
+  when:
+    - not (ansible_check_mode | default(false))
+    - openwrt_preflight.mode == 'ap'
+    - network_wan_gateway | default('') | length > 0
+  block:
+    - name: Read the kernel IPv4 routes
+      ansible.builtin.command:
+        argv: [ip, -4, route, show]
+      register: openwrt_network_routes
+      changed_when: false
+
+    - name: Restore the AP uplink default route when the kernel lost it
+      ansible.builtin.command:
+        argv:
+          - ip
+          - -4
+          - route
+          - replace
+          - default
+          - via
+          - "{{ network_wan_gateway }}"
+          - dev
+          - "br-lan.{{ openwrt_vlans_active.lan.id }}"
+      when: >-
+        ('default via ' ~ network_wan_gateway ~ ' dev ')
+        not in openwrt_network_routes.stdout
+      changed_when: true
+
+    - name: Read the kernel IPv4 routes back
+      ansible.builtin.command:
+        argv: [ip, -4, route, show]
+      register: openwrt_network_routes_after
+      changed_when: false
+
+    - name: Assert the AP uplink default route is installed
+      ansible.builtin.assert:
+        that:
+          - ('default via ' ~ network_wan_gateway ~ ' dev ') in openwrt_network_routes_after.stdout
+        fail_msg: >-
+          The AP has no default route via {{ network_wan_gateway }} on
+          br-lan.{{ openwrt_vlans_active.lan.id }}; off-subnet management
+          traffic (syslog, a scraper, NTP, Attended Sysupgrade) is not
+          routable. Check the uplink gateway and the LAN bridge on the device.
+        quiet: true
