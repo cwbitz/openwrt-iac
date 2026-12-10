@@ -245,15 +245,10 @@ are `vX.Y.Z`. The release PR (version + `CHANGELOG.md`) is opened/updated
 automatically and merged by a human once the required `ci` checks pass. `VERSION`,
 the manifest and `CHANGELOG.md` are owned by release-please.
 
-## Dangerous slices
+## Management path
 
-`network`, `dhcp` and `firewall` rebuild the management path (VLANs/IP, DNS/DHCP,
-zones) and `system` can disable SSH password auth, so each can lock you out.
-`system` refuses to disable password auth unless `root_ssh_pubkey_file` is set.
 The `network` slice applies `network.interfaces.lan.ipv4` and does **not** follow a
 changed LAN management IP: the run fails with an actionable message, you set
 `ansible_host` in the gitignored `inventory/hosts.yml` and re-run (`make
-hostkeys` then trusts the new address). The roles never edit the
-inventory. An initial run is disruptive by design; the `network` slice always
-runs, so for test devices keep `dhcp.enabled` and `firewall.enabled` off until
-you have physical or console access.
+hostkeys` then trusts the new address). The roles never edit the inventory.
+`system` refuses to disable password auth unless `root_ssh_pubkey_file` is set.

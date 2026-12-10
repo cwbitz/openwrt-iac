@@ -2,8 +2,7 @@
 
 Owned by the `network` role (`roles/network/templates/network.j2` for the UCI
 config and `roles/network/files/preflight.py` for the read-only topology probe);
-see [architecture.md](architecture.md) for the convergence contract. `network`
-is a [dangerous slice](../AGENTS.md): it rebuilds the management IP.
+see [architecture.md](architecture.md) for the convergence contract.
 
 ## VLAN table
 

@@ -197,28 +197,6 @@ family is still flat.
   `ANSIBLE_VAULT_PASSWORD_FILE` from another project does not override this
   project's `ansible.cfg` (env vars win).
 
-## Dangerous Slices (Explicit Approval Required) — MANDATORY
-
-The following slices can cause a **permanent loss of management access** and may
-require reinstalling the device. An agent MUST NOT run them against a device
-unless the operator **explicitly asks for them in the current conversation**:
-
-- `network` — rebuilds the VLANs, bridge, WAN/IPv6 and the management IP.
-- `dhcp` — rebuilds dnsmasq/odhcpd (DNS + DHCP for the whole LAN).
-- `firewall` — rebuilds zones/forwarding/rules (can lock out SSH/LuCI).
-- `system` SSH hardening — disabling password auth without a working key
-  (`system_password_auth: false` with an empty `root_ssh_pubkey_file`; the
-  role asserts and fails before applying it).
-
-Safe to run without extra approval: `packages`, `wireless` (no radios = no-op),
-and `system` while `system_password_auth: true`.
-
-Before an approved network/firewall run, confirm the operator has physical or
-console access to the device. Keep `network.enabled`, `dhcp.enabled` and
-`firewall.enabled` set to `false` in `host_vars/<host>/main.yml` until the
-operator lifts those toggles (for a test device, or while the hardware or the
-VLAN topology is in flux), so a full deploy cannot rewrite the running network.
-
 ## Ansible conventions: probe & bootstrap host targeting
 
 Shared by the `*-iac` repos; keep this chain statically resolvable so

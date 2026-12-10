@@ -2,8 +2,7 @@
 
 Owned by the `firewall` role (`roles/firewall/templates/firewall.j2`), which
 renders the whole managed `/etc/config/firewall` and only restarts when the file
-differs. `firewall` is a [dangerous slice](../AGENTS.md): a bad rule can lock
-you out of SSH/LuCI.
+differs.
 
 ## Modes
 
