@@ -4,12 +4,14 @@ honk_defaults:
   nfqueue_enabled: false
   start_at_boot: true
   geodata_base_url: https://gh-proxy.com/https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/release
+  lan_exclude: []
 
 honk_cfg: "{{ honk_defaults | combine(honk | default({}, true), recursive=True) }}"
 honk_enabled: "{{ honk_cfg.enabled }}"
 honk_nfqueue_enabled: "{{ honk_cfg.nfqueue_enabled }}"
 honk_start_at_boot: "{{ honk_cfg.start_at_boot }}"
 honk_geodata_base_url: "{{ honk_cfg.geodata_base_url }}"
+honk_lan_exclude: "{{ honk_cfg.lan_exclude }}"
 
 opennds_defaults:
   enabled: false

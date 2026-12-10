@@ -234,7 +234,9 @@
 - name: Read the honk LAN interfaces and the active VLAN devices
   ansible.builtin.set_fact:
     honk_lan_interfaces_expected: >-
-      {{ openwrt_vlans_active.values() | map(attribute='id') | map('string')
+      {{ openwrt_vlans_active | dict2items
+         | rejectattr('key', 'in', honk_lan_exclude)
+         | map(attribute='value') | map(attribute='id') | map('string')
          | map('regex_replace', '^', 'br-lan.') | list }}
     honk_lan_interfaces_configured: >-
       {{ (lookup('ansible.builtin.file', honk_config_global_source)

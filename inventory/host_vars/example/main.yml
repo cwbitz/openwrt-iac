@@ -478,6 +478,10 @@ honk:
   # Where the geosite/geoip assets are downloaded from when the v2ray packages
   # ship none (one `geosite.dat` / `geoip.dat` per directory).
   geodata_base_url: https://gh-proxy.com/https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/release
+  # VLANs that carry no client traffic and must stay out of the hook: the
+  # external-proxy transit and its egress VLAN. Hooking them sends the proxy's
+  # own packets back into the proxy.
+  lan_exclude: []
 
 # --- External proxy policy routing (external_proxy.enabled) ---------------------
 external_proxy:

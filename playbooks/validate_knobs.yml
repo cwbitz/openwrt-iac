@@ -190,6 +190,11 @@
           - (honk | default({})).start_at_boot | default(true) is boolean
           - (honk | default({})).geodata_base_url | default('') | string | trim == ''
             or ((honk | default({})).geodata_base_url | string) is match('^https?://[^\s]+$')
+          - (honk | default({})).lan_exclude | default([]) is sequence
+          - (honk | default({})).lan_exclude | default([]) is not string
+          - ((honk | default({})).lan_exclude | default([])
+             | difference(network_cfg.interfaces.keys() | reject('equalto', 'wan') | list)
+             | length) == 0
         fail_msg: "{{ inventory_hostname }}: invalid honk mapping"
         quiet: true
 

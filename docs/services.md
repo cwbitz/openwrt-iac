@@ -215,6 +215,12 @@ device (`network.interfaces` plus the always-on `lan`), comma separated. The sli
 asserts the list covers the active VLANs before it deploys the configuration,
 so a missing device fails the run instead of silently degrading the proxy.
 
+`honk.lan_exclude` names the VLANs that carry no client traffic — the
+external-proxy transit and its egress VLAN. They are the proxy's own path, so a
+hook on them feeds the proxy's packets back into itself; the assertion skips
+them while still failing on a client VLAN that is missing. Leave the list empty
+on a host that runs honk itself.
+
 The slice sets `honk.config.enabled` from `honk.start_at_boot` (default `true`):
 the rc.d link alone does not start honk at boot, because the init script gates
 `boot()` on that UCI option.
