@@ -63,6 +63,15 @@
     state: started
   when: external_proxy_cfg.enabled | bool
 
+- name: Install the proxy policy ifup hook
+  ansible.builtin.copy:
+    src: external-proxy.hotplug.sh
+    dest: /etc/hotplug.d/iface/50-external-proxy
+    owner: root
+    group: root
+    mode: "0755"
+  when: external_proxy_cfg.enabled | bool
+
 - name: Apply the external proxy policy route
   ansible.builtin.command:
     argv: [/usr/sbin/external-proxy]
@@ -74,4 +83,10 @@
     name: external-proxy
     enabled: false
     state: stopped
+  when: not (external_proxy_cfg.enabled | bool)
+
+- name: Remove the proxy policy ifup hook
+  ansible.builtin.file:
+    path: /etc/hotplug.d/iface/50-external-proxy
+    state: absent
   when: not (external_proxy_cfg.enabled | bool)
