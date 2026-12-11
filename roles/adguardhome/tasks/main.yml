@@ -19,37 +19,47 @@
     seed_config_file_mode: "0600"
     seed_config_secret: true
 
-- name: Restart AdGuard Home with the seeded configuration
+- name: Read the AdGuard Home process
+  ansible.builtin.command:
+    argv: [pidof, AdGuardHome]
+  register: adguardhome_running
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Restart or start AdGuard Home
+  ansible.builtin.command:
+    argv:
+      - /etc/init.d/adguardhome
+      - "{{ 'restart' if seed_config_changed | bool else 'start' }}"
   when:
-    - seed_config_changed | bool
+    - seed_config_changed | bool or adguardhome_running.rc != 0
     - not (ansible_check_mode | default(false))
-  block:
-    - name: Restart AdGuard Home
-      ansible.builtin.command:
-        argv: [/etc/init.d/adguardhome, restart]
-      register: adguardhome_restart
-      changed_when: false
-      failed_when: false
+  register: adguardhome_restart
+  changed_when: true
+  failed_when: false
 
-    - name: Wait for AdGuard Home to start
-      ansible.builtin.command:
-        argv: [pidof, AdGuardHome]
-      register: adguardhome_pid
-      until: adguardhome_pid.rc == 0
-      retries: 10
-      delay: 1
-      changed_when: false
-      failed_when: false
+- name: Wait for AdGuard Home to start
+  ansible.builtin.command:
+    argv: [pidof, AdGuardHome]
+  register: adguardhome_pid
+  until: adguardhome_pid.rc == 0
+  retries: 10
+  delay: 1
+  changed_when: false
+  failed_when: false
+  when: not (ansible_check_mode | default(false))
 
-    - name: Fail when AdGuard Home did not start
-      ansible.builtin.assert:
-        that:
-          - adguardhome_restart.rc == 0
-          - adguardhome_pid.rc == 0
-        fail_msg: >-
-          AdGuard Home did not start with the seeded configuration; check
-          'logread -e AdGuardHome' and the per-host AdGuardHome.yaml.
-        quiet: true
+- name: Fail when AdGuard Home did not start
+  ansible.builtin.assert:
+    that:
+      - adguardhome_restart is skipped or adguardhome_restart.rc == 0
+      - adguardhome_pid.rc == 0
+    fail_msg: >-
+      AdGuard Home did not start with the seeded configuration; check
+      'logread -e AdGuardHome' and the per-host AdGuardHome.yaml.
+    quiet: true
+  when: not (ansible_check_mode | default(false))
 
 - name: Enable AdGuard Home at boot
   community.general.openwrt_init:
