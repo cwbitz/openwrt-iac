@@ -235,6 +235,9 @@ dhcp:
   dnsmasq:
     port: 54
     domain: internal
+    # Public upstreams dnsmasq uses while AdGuard Home is off; required when
+    # both AdGuard Home and honk are disabled, e.g. [223.5.5.5].
+    upstreams: []
     # Internal service zones answered by dnsmasq (apex and every subdomain) and
     # forwarded by AdGuard Home, e.g. [{ domain: example.com, address: 192.0.2.10 }].
     addresses: []

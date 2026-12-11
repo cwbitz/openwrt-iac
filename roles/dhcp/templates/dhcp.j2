@@ -29,6 +29,11 @@ config dnsmasq 'dnsmasq_{{ iface }}'
 	option localuse '0'
 	option local '/{{ iface }}.{{ network_domain_suffix }}/'
 	option noresolv '1'
+{% if not adguardhome_enabled | bool %}
+{% for upstream in dhcp_dnsmasq_upstreams | default([]) %}
+	list server '{{ upstream }}'
+{% endfor %}
+{% endif %}
 	option domainneeded '1'
 	option rapidcommit '0'
 	option boguspriv '1'
