@@ -9,6 +9,16 @@
   ansible.builtin.set_fact:
     openwrt_network_wan_proto: "{{ 'none' if openwrt_preflight.mode == 'ap' else network_wan_proto }}"
 
+- name: Warn when a pure AP has IPv6 enabled
+  ansible.builtin.debug:
+    msg: >-
+      WARNING: network.mode is ap and network.ipv6.enabled is true, but a pure
+      AP has no prefix source; set network.ipv6.enabled: false unless the AP
+      receives a prefix another way.
+  when:
+    - openwrt_preflight.mode == 'ap'
+    - network_ipv6_enabled | bool
+
 - name: Check the network config backup
   ansible.builtin.stat:
     path: /etc/config/network.orig
