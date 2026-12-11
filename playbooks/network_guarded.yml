@@ -32,6 +32,12 @@
         remote_src: true
         mode: "0600"
 
+    - name: "Guard: ensure the helper directory exists"
+      ansible.builtin.file:
+        path: /usr/lib/openwrt-iac
+        state: directory
+        mode: "0755"
+
     - name: "Guard: install the dead-man switch"
       ansible.builtin.copy:
         src: ../scripts/network-guard.sh
