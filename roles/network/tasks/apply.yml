@@ -53,6 +53,35 @@
   register: openwrt_network_config
   no_log: true
 
+- name: Read uncommitted network changes
+  ansible.builtin.command:
+    argv: [uci, changes, network]
+  register: openwrt_network_changes
+  changed_when: false
+  check_mode: false
+
+- name: Discard uncommitted network changes
+  ansible.builtin.command:
+    argv: [uci, revert, network]
+  when:
+    - openwrt_network_changes.stdout | length > 0
+    - not (ansible_check_mode | default(false))
+  register: openwrt_network_revert
+  changed_when: true
+
+- name: Warn about uncommitted network changes in check mode
+  ansible.builtin.debug:
+    msg: >-
+      WARNING: uncommitted network changes would be discarded:
+      {{ openwrt_network_changes.stdout_lines | join(', ') }}
+  when:
+    - openwrt_network_changes.stdout | length > 0
+    - ansible_check_mode | default(false)
+
+- name: Record whether the network must be restarted
+  ansible.builtin.set_fact:
+    openwrt_network_apply: "{{ openwrt_network_config.changed or openwrt_network_revert is changed }}"
+
 - name: Announce the reconnect window before the network restart
   ansible.builtin.debug:
     msg: >-
@@ -62,14 +91,14 @@
       flip it now if it does not. The run waits up to 120s for the connection to
       come back; a missed flip only means flipping the port and re-running.
   when:
-    - openwrt_network_config.changed
+    - openwrt_network_apply | default(false) | bool
     - not (ansible_check_mode | default(false))
 
 - name: Restart the network with the new configuration
   ansible.builtin.command:
     argv: [/etc/init.d/network, restart]
   when:
-    - openwrt_network_config.changed
+    - openwrt_network_apply | default(false) | bool
     - not (ansible_check_mode | default(false))
   register: openwrt_network_restart
   changed_when: true
@@ -92,7 +121,7 @@
       edits it), then re-run.
   when:
     - not (ansible_check_mode | default(false))
-    - openwrt_network_config.changed
+    - openwrt_network_apply | default(false) | bool
     - openwrt_network_address_moves | bool
 
 - name: Wait for the management connection to come back after the network restart
@@ -104,7 +133,7 @@
   failed_when: false
   ignore_unreachable: true
   when:
-    - openwrt_network_config.changed
+    - openwrt_network_apply | default(false) | bool
     - not (ansible_check_mode | default(false))
     - not (openwrt_network_address_moves | bool)
 
@@ -120,7 +149,7 @@
       and 'logread' on the console.
   when:
     - not (ansible_check_mode | default(false))
-    - openwrt_network_config.changed
+    - openwrt_network_apply | default(false) | bool
     - not (openwrt_network_address_moves | bool)
     - openwrt_network_connection is failed
 
@@ -131,7 +160,7 @@
       check 'logread' on the device.
   when:
     - not (ansible_check_mode | default(false))
-    - openwrt_network_config.changed
+    - openwrt_network_apply | default(false) | bool
     - openwrt_network_restart.rc | default(0) != 0
     - not (openwrt_network_restart.unreachable | default(false))
 
@@ -147,7 +176,7 @@
   failed_when: false
   when:
     - not (ansible_check_mode | default(false))
-    - openwrt_network_config.changed
+    - openwrt_network_apply | default(false) | bool
     - openwrt_network_wan_proto != 'none'
 
 - name: Report the WAN address
@@ -157,7 +186,7 @@
       {{ ((openwrt_network_wan.stdout | default('{}', true) | from_json).get('ipv4-address', [{}]) | first | default({})).get('address', 'none') }}).
   when:
     - not (ansible_check_mode | default(false))
-    - openwrt_network_config.changed
+    - openwrt_network_apply | default(false) | bool
     - openwrt_network_wan_proto != 'none'
     - (openwrt_network_wan.stdout | default('{}', true) | from_json).get('up', false) | bool
 
@@ -166,7 +195,7 @@
     msg: "WAN ({{ openwrt_network_wan_proto }}) did not come up within 30s."
   when:
     - not (ansible_check_mode | default(false))
-    - openwrt_network_config.changed
+    - openwrt_network_apply | default(false) | bool
     - openwrt_network_wan_proto != 'none'
     - network_require_wan | bool
     - not ((openwrt_network_wan.stdout | default('{}', true) | from_json).get('up', false) | bool)
@@ -176,7 +205,7 @@
     msg: "WARNING: WAN ({{ openwrt_network_wan_proto }}) did not come up within 30s."
   when:
     - not (ansible_check_mode | default(false))
-    - openwrt_network_config.changed
+    - openwrt_network_apply | default(false) | bool
     - openwrt_network_wan_proto != 'none'
     - not (network_require_wan | bool)
     - not ((openwrt_network_wan.stdout | default('{}', true) | from_json).get('up', false) | bool)
@@ -193,7 +222,7 @@
   failed_when: false
   when:
     - not (ansible_check_mode | default(false))
-    - openwrt_network_config.changed
+    - openwrt_network_apply | default(false) | bool
     - openwrt_network_wan_proto != 'none'
     - network_ipv6_enabled | bool
 
@@ -205,7 +234,7 @@
       {{ (openwrt_network_wan6.stdout | default('{}', true) | from_json).get('ipv6-prefix', [{}])[0].get('address', 'unknown') }}
   when:
     - not (ansible_check_mode | default(false))
-    - openwrt_network_config.changed
+    - openwrt_network_apply | default(false) | bool
     - openwrt_network_wan_proto != 'none'
     - network_ipv6_enabled | bool
 
@@ -216,7 +245,7 @@
       than /{{ network_wan6_prefix_length }}; cannot allocate per-VLAN subnets.
   when:
     - not (ansible_check_mode | default(false))
-    - openwrt_network_config.changed
+    - openwrt_network_apply | default(false) | bool
     - openwrt_network_wan_proto != 'none'
     - network_ipv6_enabled | bool
     - (openwrt_network_wan6.stdout | default('{}', true) | from_json).get('up', false) | bool
@@ -230,7 +259,7 @@
       longer than /{{ network_wan6_prefix_length }}; cannot allocate per-VLAN subnets.
   when:
     - not (ansible_check_mode | default(false))
-    - openwrt_network_config.changed
+    - openwrt_network_apply | default(false) | bool
     - openwrt_network_wan_proto != 'none'
     - network_ipv6_enabled | bool
     - (openwrt_network_wan6.stdout | default('{}', true) | from_json).get('up', false) | bool
@@ -242,7 +271,7 @@
     msg: "WAN6 did not receive an IPv6 address/prefix within 20s."
   when:
     - not (ansible_check_mode | default(false))
-    - openwrt_network_config.changed
+    - openwrt_network_apply | default(false) | bool
     - openwrt_network_wan_proto != 'none'
     - network_ipv6_enabled | bool
     - network_require_ipv6 | bool
@@ -255,7 +284,7 @@
       ({{ openwrt_network_prefix_address | default('unknown') }}/{{ openwrt_network_prefix_mask | default('none') }}).
   when:
     - not (ansible_check_mode | default(false))
-    - openwrt_network_config.changed
+    - openwrt_network_apply | default(false) | bool
     - openwrt_network_wan_proto != 'none'
     - network_ipv6_enabled | bool
     - (openwrt_network_wan6.stdout | default('{}', true) | from_json).get('up', false) | bool

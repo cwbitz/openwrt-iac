@@ -50,6 +50,24 @@
         - Restart odhcpd
         - Restart dnsmasq
 
+    - name: Read uncommitted DHCP changes
+      ansible.builtin.command:
+        argv: [uci, changes, dhcp]
+      register: openwrt_dhcp_changes
+      changed_when: false
+      check_mode: false
+
+    - name: Discard uncommitted DHCP changes
+      ansible.builtin.command:
+        argv: [uci, revert, dhcp]
+      when:
+        - openwrt_dhcp_changes.stdout | length > 0
+        - not (ansible_check_mode | default(false))
+      changed_when: true
+      notify:
+        - Restart odhcpd
+        - Restart dnsmasq
+
     - name: Apply the DHCP and DNS handlers before checking the resolver port
       ansible.builtin.meta: flush_handlers
 
