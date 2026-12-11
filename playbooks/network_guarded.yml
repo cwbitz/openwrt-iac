@@ -49,7 +49,7 @@
     - name: "Guard: start the dead-man switch detached"
       ansible.builtin.shell: >-
         rm -f /tmp/network-guard-keep;
-        nohup /usr/lib/openwrt-iac/network-guard.sh {{ guard_seconds | default(600) }}
+        setsid /usr/lib/openwrt-iac/network-guard.sh {{ guard_seconds | default(600) }}
         >/tmp/network-guard.log 2>&1 &
       args:
         executable: /bin/sh

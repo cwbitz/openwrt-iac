@@ -92,13 +92,42 @@
   ansible.builtin.set_fact:
     openwrt_network_apply: "{{ openwrt_network_config.changed or openwrt_network_revert is changed }}"
 
+- name: Install the dropbear rebind helper
+  ansible.builtin.copy:
+    src: dropbear-rebind.sh
+    dest: /usr/lib/openwrt-iac/dropbear-rebind.sh
+    owner: root
+    group: root
+    mode: "0755"
+  when:
+    - openwrt_network_apply | bool
+    - not (ansible_check_mode | default(false))
+
+- name: Schedule the dropbear rebind after the network restart
+  ansible.builtin.shell: >-
+    ifindex="$(cat /sys/class/net/br-lan.{{ openwrt_vlans_active.lan.id }}/ifindex 2>/dev/null || true)";
+    setsid /usr/lib/openwrt-iac/dropbear-rebind.sh
+    br-lan.{{ openwrt_vlans_active.lan.id }}
+    {{ openwrt_vlans_active.lan.ipv4 }}
+    "$ifindex" >/tmp/dropbear-rebind.log 2>&1 &
+  args:
+    executable: /bin/sh
+  async: 10
+  poll: 0
+  changed_when: true
+  when:
+    - openwrt_network_apply | bool
+    - not (ansible_check_mode | default(false))
+  # noqa: command-instead-of-shell (the rebind must survive the network restart)
+
 - name: Announce the reconnect window before the network restart
   ansible.builtin.debug:
     msg: >-
       The next task restarts the network and drops this SSH session. The switch
       port facing this device's trunk must carry the management VLAN the same
       way the device now does (untagged for a native VLAN, tagged otherwise):
-      flip it now if it does not. The run waits up to 120s for the connection to
+      flip it now if it does not. The run restarts dropbear after the
+      management interface returns and waits up to 120s for the connection to
       come back; a missed flip only means flipping the port and re-running.
   when:
     - openwrt_network_apply | default(false) | bool
@@ -136,7 +165,7 @@
 
 - name: Wait for the management connection to come back after the network restart
   ansible.builtin.wait_for_connection:
-    delay: 2
+    delay: 25
     timeout: 120
     sleep: 2
   register: openwrt_network_connection
