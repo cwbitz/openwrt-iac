@@ -59,7 +59,7 @@ Files section of `../AGENTS.md`.
 
 `vault_root_password` is the root credential. When the device has no root
 password (an empty, locked or `*` hash in `/etc/shadow`), the `system` slice sets
-it from this value; when a password already exists it is left untouched and the
-same value is the login credential used by the connectivity probe's password
-fallback. This closes the password-auth hole of an image that ships root with an
+it from this value. When a password already exists it is left untouched; set
+`vault_root_password` to that existing password so the connectivity probe's
+password fallback can use it. This closes the password-auth hole of an image that ships root with an
 empty hash, where dropbear accepts any password.
