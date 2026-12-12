@@ -1,0 +1,163 @@
+---
+honk_defaults:
+  enabled: false
+  nfqueue_enabled: false
+  start_at_boot: true
+  geodata_base_url: https://gh-proxy.com/https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/release
+  lan_exclude: []
+
+honk_cfg: "{{ honk_defaults | combine(honk | default({}, true), recursive=True) }}"
+honk_enabled: "{{ honk_cfg.enabled }}"
+honk_nfqueue_enabled: "{{ honk_cfg.nfqueue_enabled }}"
+honk_start_at_boot: "{{ honk_cfg.start_at_boot }}"
+honk_geodata_base_url: "{{ honk_cfg.geodata_base_url }}"
+honk_lan_exclude: "{{ honk_cfg.lan_exclude }}"
+
+opennds_defaults:
+  enabled: false
+  interface: guest
+  gateway_name: Guest WiFi
+  gateway_fqdn: status.client
+  gateway_port: 2050
+  fas_mode: local
+  fas_secure_enabled: 2
+  fas_host: ""
+  fas_port: 2080
+  fas_path: /fas-aes.php
+  walled_garden_fqdn: []
+  walled_garden_ports: []
+  session_timeout: 1440
+  uploadrate: ""
+  downloadrate: ""
+  uploadquota: ""
+  downloadquota: ""
+  fup_upload_throttle_rate: ""
+  fup_download_throttle_rate: ""
+
+opennds_cfg: "{{ opennds_defaults | combine(opennds | default({}, true), recursive=True) }}"
+opennds_enabled: "{{ opennds_cfg.enabled }}"
+opennds_interface: "{{ opennds_cfg.interface }}"
+opennds_gateway_name: "{{ opennds_cfg.gateway_name }}"
+opennds_gateway_fqdn: "{{ opennds_cfg.gateway_fqdn }}"
+opennds_gateway_port: "{{ opennds_cfg.gateway_port }}"
+opennds_fas_mode: "{{ opennds_cfg.fas_mode }}"
+opennds_fas_secure_enabled: "{{ opennds_cfg.fas_secure_enabled }}"
+opennds_fas_host: "{{ opennds_cfg.fas_host }}"
+opennds_fas_port: "{{ opennds_cfg.fas_port }}"
+opennds_fas_path: "{{ opennds_cfg.fas_path }}"
+opennds_walled_garden_fqdn: "{{ opennds_cfg.walled_garden_fqdn }}"
+opennds_walled_garden_ports: "{{ opennds_cfg.walled_garden_ports }}"
+opennds_session_timeout: "{{ opennds_cfg.session_timeout }}"
+opennds_uploadrate: "{{ opennds_cfg.uploadrate }}"
+opennds_downloadrate: "{{ opennds_cfg.downloadrate }}"
+opennds_uploadquota: "{{ opennds_cfg.uploadquota }}"
+opennds_downloadquota: "{{ opennds_cfg.downloadquota }}"
+opennds_fup_upload_throttle_rate: "{{ opennds_cfg.fup_upload_throttle_rate }}"
+opennds_fup_download_throttle_rate: "{{ opennds_cfg.fup_download_throttle_rate }}"
+
+traffic_defaults:
+  enabled: false
+  nlbwmon:
+    enabled: true
+    database_directory: /etc/nlbwmon
+  vnstat:
+    enabled: true
+    interface: pppoe-wan
+
+traffic_cfg: "{{ traffic_defaults | combine(traffic | default({}, true), recursive=True) }}"
+traffic_enabled: "{{ traffic_cfg.enabled | bool }}"
+traffic_nlbwmon_enabled: "{{ traffic_cfg.nlbwmon.enabled | bool }}"
+traffic_nlbwmon_database_directory: "{{ traffic_cfg.nlbwmon.database_directory }}"
+traffic_vnstat_enabled: "{{ traffic_cfg.vnstat.enabled | bool }}"
+traffic_vnstat_interface: "{{ traffic_cfg.vnstat.interface }}"
+traffic_vnstat_database_directory: /etc/vnstat
+
+snort3_defaults:
+  enabled: false
+  metrics: false
+  interface: lan
+  update_rules: true
+  rules_source: community
+  rules_version: "31300"
+  self_update: false
+  log_rotate_days: 30
+  log_rotate_max_size: "50M"
+  forward:
+    enabled: false
+    source: /var/log/alert_json.txt
+    url: ""
+    format: ndjson
+    max_pending_mb: 8
+    timeout: 10
+
+snort3_cfg: "{{ snort3_defaults | combine(snort3 | default({}, true), recursive=True) }}"
+snort3_enabled: "{{ snort3_cfg.enabled }}"
+snort3_metrics: "{{ snort3_cfg.metrics }}"
+snort3_interface: "{{ snort3_cfg.interface }}"
+snort3_update_rules: "{{ snort3_cfg.update_rules }}"
+snort3_rules_source: "{{ snort3_cfg.rules_source }}"
+snort3_rules_version: "{{ snort3_cfg.rules_version }}"
+snort3_self_update: "{{ snort3_cfg.self_update | default(false) | bool }}"
+snort3_rule_url: >-
+  {{ ('https://www.snort.org/downloads/community/snort3-community-rules.tar.gz'
+      if snort3_rules_source == 'community'
+      else 'https://www.snort.org/rules/snortrules-snapshot-' ~ snort3_rules_version ~ '.tar.gz') }}
+snort3_log_rotate_days: "{{ snort3_cfg.log_rotate_days }}"
+snort3_log_rotate_max_size: "{{ snort3_cfg.log_rotate_max_size }}"
+snort3_forward: "{{ snort3_cfg.forward | default({}, true) }}"
+snort3_forward_enabled: "{{ snort3_forward.enabled | default(false) | bool }}"
+snort3_forward_source: "{{ snort3_forward.source | default('/var/log/alert_json.txt') }}"
+snort3_forward_url: "{{ snort3_forward.url | default('', true) }}"
+snort3_forward_format: "{{ snort3_forward.format | default('ndjson') }}"
+snort3_forward_max_pending_bytes: "{{ (snort3_forward.max_pending_mb | default(8) | int) * 1048576 }}"
+snort3_forward_timeout: "{{ snort3_forward.timeout | default(10) | int }}"
+
+sqm_defaults:
+  enabled: false
+  download_mbps: []
+  upload_mbps: []
+  shaping_factor: 0.95
+  link_type: ftth
+  isp_vlan: single
+  overhead_override: ""
+
+sqm_cfg: "{{ sqm_defaults | combine(sqm | default({}, true), recursive=True) }}"
+sqm_enabled: "{{ sqm_cfg.enabled }}"
+sqm_speedtest_download_mbps: "{{ sqm_cfg.download_mbps }}"
+sqm_speedtest_upload_mbps: "{{ sqm_cfg.upload_mbps }}"
+sqm_shaping_factor: "{{ sqm_cfg.shaping_factor }}"
+sqm_link_type: "{{ sqm_cfg.link_type }}"
+sqm_isp_vlan: "{{ sqm_cfg.isp_vlan }}"
+sqm_overhead_override: "{{ sqm_cfg.overhead_override }}"
+
+usteer_defaults:
+  enabled: false
+  network: lan
+  syslog: true
+  local_mode: false
+  ipv6: false
+  debug_level: 2
+  aggressiveness: 1
+  band_steering_interval: 30000
+  band_steering_min_snr: -60
+  band_steering_signal_threshold: 5
+  min_connect_snr: 0
+  min_snr: 0
+  roam_trigger_snr: 0
+  ssid_list: []
+
+usteer_cfg: "{{ usteer_defaults | combine(usteer | default({}, true), recursive=True) }}"
+usteer_enabled: "{{ usteer_cfg.enabled }}"
+usteer_network: "{{ usteer_cfg.network }}"
+usteer_syslog: "{{ usteer_cfg.syslog }}"
+usteer_local_mode: "{{ usteer_cfg.local_mode }}"
+usteer_ipv6: "{{ usteer_cfg.ipv6 }}"
+usteer_debug_level: "{{ usteer_cfg.debug_level }}"
+usteer_aggressiveness: "{{ usteer_cfg.aggressiveness }}"
+usteer_band_steering_interval: "{{ usteer_cfg.band_steering_interval }}"
+usteer_band_steering_min_snr: "{{ usteer_cfg.band_steering_min_snr }}"
+usteer_band_steering_signal_threshold: "{{ usteer_cfg.band_steering_signal_threshold }}"
+usteer_min_connect_snr: "{{ usteer_cfg.min_connect_snr }}"
+usteer_min_snr: "{{ usteer_cfg.min_snr }}"
+usteer_roam_trigger_snr: "{{ usteer_cfg.roam_trigger_snr }}"
+usteer_ssid_list: "{{ usteer_cfg.ssid_list }}"

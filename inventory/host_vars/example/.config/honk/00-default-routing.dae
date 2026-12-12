@@ -1,0 +1,27 @@
+# DNS and traffic routing.
+dns {
+    upstream {
+        googledns: 'https://8.8.8.8/dns-query'
+        alidns: 'https://223.5.5.5/dns-query?tls_server_name=dns.alidns.com' -> direct
+        # The local resolver (dnsmasq on :54 while AdGuard Home owns :53).
+        local: 'udp://127.0.0.1:54' -> direct
+    }
+    routing {
+        request {
+            qtype(https, svcb) -> reject
+            # Zones the router answers (DHCP names, local address= overrides):
+            # add one `suffix:` per zone, e.g. suffix: corp.example.
+            qname(suffix: internal, suffix: lan, suffix: local, suffix: localdomain, suffix: home.arpa, suffix: home, suffix: intranet, suffix: corp, suffix: private, suffix: test, suffix: invalid, suffix: localhost) -> local
+            qname(geosite: cn) -> alidns
+            qname(geosite: geolocation-!cn) -> googledns
+            fallback: googledns
+        }
+    }
+}
+
+# Ordinary routing rules. The `(must)` prefix they run after, and the fallback
+# behind them, live in config.dae: honk merges the entry file's sections first,
+# and that block is what the Doona outbound-mode card edits.
+routing {
+    pname(AdGuardHome) -> direct
+}

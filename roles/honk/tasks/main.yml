@@ -1,4 +1,18 @@
 ---
+- name: Reject external_proxy while router honk is enabled
+  ansible.builtin.assert:
+    that:
+      - not (external_proxy_cfg.enabled | default(false) | bool)
+    fail_msg: >-
+      honk and external_proxy both intercept forwarded LAN traffic; disable
+      external_proxy before enabling router honk.
+    quiet: true
+
+- name: Converge the LAN resolver state
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: dns_resolver
+
 - name: Read the OpenWrt release metadata
   ansible.builtin.slurp:
     src: /etc/openwrt_release
@@ -88,6 +102,11 @@
     dest: /etc/apk/repositories.d/daeuniverse.list
     mode: "0644"
 
+- name: Point the apk feeds at the configured mirror
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: apk_mirror
+
 - name: Refresh the apk index with the daeuniverse feed
   ansible.builtin.command:
     argv: [apk, update]
@@ -99,7 +118,13 @@
       - honk@daeuniverse
       - luci-app-honk@daeuniverse
     state: present
-  register: honk_install
+
+- name: Keep the honk geodata packages on the feed versions
+  community.general.apk:
+    name:
+      - v2ray-geoip
+      - v2ray-geosite
+    state: latest
 
 - name: Ensure the geodata directories exist
   ansible.builtin.file:
@@ -189,131 +214,246 @@
   loop_control:
     label: "{{ item.item }}"
 
-- name: Record the package default config checksum on first install
-  when: honk_install.changed | bool
-  # noqa: no-handler
-  block:
-    - name: Stat the package default config
-      ansible.builtin.stat:
-        path: /etc/honk/config.dae
-      register: honk_package_config
+- name: Check the per-host honk configuration
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - "{{ honk_config_entry }}"
+    - "{{ honk_config_global_source }}"
+    - "{{ honk_config_subscription_source }}"
+    - "{{ honk_config_routing_source }}"
+    - "{{ honk_config_experimental_source }}"
+  register: honk_config_files
+  delegate_to: localhost
+  become: false
 
-    - name: Write the package default checksum
-      ansible.builtin.copy:
-        content: "{{ honk_package_config.stat.checksum }}\n"
-        dest: /etc/honk/.config.dae.pkg
-        mode: "0600"
-      when: honk_package_config.stat.exists
+- name: Fail when a honk configuration file is missing
+  ansible.builtin.assert:
+    that:
+      - item.stat.exists
+    fail_msg: >-
+      {{ item.item }} is missing; put the complete honk configuration in
+      inventory/host_vars/{{ inventory_hostname }}/.config/honk/ (template:
+      inventory/host_vars/example/.config/honk/).
+    quiet: true
+  loop: "{{ honk_config_files.results }}"
+  loop_control:
+    label: "{{ item.item | basename }}"
 
-- name: Seed the per-host honk configuration on first install
+- name: Read the honk LAN interfaces and the active VLAN devices
+  ansible.builtin.set_fact:
+    honk_lan_interfaces_expected: >-
+      {{ openwrt_vlans_active | dict2items
+         | rejectattr('key', 'in', honk_lan_exclude)
+         | map(attribute='value') | map(attribute='id') | map('string')
+         | map('regex_replace', '^', 'br-lan.') | list }}
+    honk_lan_interfaces_configured: >-
+      {{ (lookup('ansible.builtin.file', honk_config_global_source)
+          | regex_findall('(?m)^[ \t]*lan_interface:[ \t]*(.+)$') | first | default(''))
+         | regex_findall('[A-Za-z0-9_.-]+') }}
+
+- name: Fail when lan_interface omits an active VLAN device
+  ansible.builtin.assert:
+    that:
+      - (honk_lan_interfaces_expected | difference(honk_lan_interfaces_configured) | length) == 0
+    fail_msg: >-
+      global.dae lan_interface ({{ honk_lan_interfaces_configured | join(', ') }})
+      does not cover
+      {{ (honk_lan_interfaces_expected | difference(honk_lan_interfaces_configured)) | join(', ') }}.
+      The LAN bridge filters VLANs, so each subnet is its own br-lan.<id> device
+      and a hook on the bridge alone intercepts no tagged traffic, so that VLAN
+      goes out direct instead of through honk. List every active VLAN device on
+      lan_interface in
+      inventory/host_vars/{{ inventory_hostname }}/.config/honk/global.dae
+      (comma separated).
+    quiet: true
+
+- name: Assert the native API secret fits the honk template
+  ansible.builtin.assert:
+    that:
+      - honk_ui_secret is match("^(?!.*[',])[!-~]+$")
+    fail_msg: >-
+      experimental.dae uses honk_ui_secret, but vault_honk_ui_secret is empty or
+      contains whitespace, a comma or a single quote. Run the secrets slice
+      (`make deploy`) or set it with `make edit`.
+    quiet: true
+  when: >-
+    (lookup('ansible.builtin.file', honk_config_experimental_source)
+     | regex_search('(?m)^[ \t]*secret:.*honk_ui_secret')) is not none
+
+- name: Render the managed honk experimental configuration
   ansible.builtin.include_role:
     name: helpers
     tasks_from: seed_config
   vars:
     seed_config_tag: honk
-    seed_config_mode: seed_once
-    seed_config_source: "{{ honk_config_source }}"
-    seed_config_dest: /etc/honk/config.dae
+    seed_config_mode: converge
+    seed_config_format: text
+    seed_config_template: "{{ honk_config_experimental_source }}"
+    seed_config_dest: /etc/honk/experimental.dae
     seed_config_owner: root
     seed_config_group: root
     seed_config_file_mode: "0600"
     seed_config_secret: true
-    seed_config_package_stamp: /etc/honk/.config.dae.pkg
-    seed_config_notify: Reload honk
-
-- name: Seed the per-host honk secrets configuration on first install
-  ansible.builtin.include_role:
-    name: helpers
-    tasks_from: seed_config
-  vars:
-    seed_config_tag: honk
-    seed_config_mode: seed_once
-    seed_config_source: "{{ honk_secrets_source }}"
-    seed_config_dest: /etc/honk/secrets.dae
-    seed_config_owner: root
-    seed_config_group: root
-    seed_config_file_mode: "0600"
-    seed_config_secret: true
+    seed_config_comment: ''
+    seed_config_stamp: /etc/honk/.experimental.dae.sha256
     seed_config_notify: Restart honk
 
-- name: Read the native API auth line
-  ansible.builtin.command:
-    argv:
-      - sed
-      - -nE
-      - "s/^[[:space:]]*(secret|password_auth):.*/\\1/p"
-      - /etc/honk/secrets.dae
-  register: honk_auth
-  changed_when: false
-  failed_when: false
-  when: honk_ui_secret | length > 0
+- name: Deploy the managed honk configuration
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: seed_config
+  vars:
+    seed_config_tag: honk
+    seed_config_mode: converge
+    seed_config_format: copy
+    seed_config_sources: "{{ honk_config_reload_sources }}"
+    seed_config_dest: /etc/honk
+    seed_config_owner: root
+    seed_config_group: root
+    seed_config_file_mode: "0600"
+    seed_config_prune: true
+    seed_config_prune_pattern: "*.dae"
+    seed_config_exclude:
+      - global.dae
+      - experimental.dae
+      - 10-self-protection.dae
+    seed_config_stamp: /etc/honk/.config.dae.sha256
+    seed_config_secret: true
+    seed_config_notify: Reload honk
 
-- name: Keep the native API secret in sync
-  ansible.builtin.replace:
-    path: /etc/honk/secrets.dae
-    regexp: '(?m)^[ \t]*(secret|password_auth):.*$'
-    replace: "        secret: '{{ honk_ui_secret }}'"
-  when:
-    - honk_ui_secret | length > 0
-    - honk_auth is defined
-    - honk_auth.stdout | default('') | trim | length > 0
-  no_log: true
-  notify: Restart honk
+- name: Deploy the managed honk global configuration
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: seed_config
+  vars:
+    seed_config_tag: honk
+    seed_config_mode: converge
+    seed_config_format: copy
+    seed_config_sources:
+      - "{{ honk_config_global_source }}"
+    seed_config_dest: /etc/honk
+    seed_config_owner: root
+    seed_config_group: root
+    seed_config_file_mode: "0600"
+    seed_config_prune: false
+    seed_config_stamp: /etc/honk/.global.dae.sha256
+    seed_config_notify: Restart honk
 
-- name: Check the honk system config
-  ansible.builtin.stat:
-    path: /etc/honk/system.dae
-  register: honk_system
+- name: Install the router-mode self-protection updater
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - { src: honk-self-protection.sh, dest: "{{ honk_self_protection_script }}" }
+    - { src: honk-self-protection.init, dest: /etc/init.d/honk-self-protection }
+    - { src: honk-self-protection.hotplug, dest: /etc/hotplug.d/iface/98-honk-self-protection }
+  when: honk_self_protection_enabled | bool
+  notify: Restart honk self-protection updater
 
-- name: Read the listener from the honk config
-  ansible.builtin.command:
-    argv:
-      - sed
-      - -n
-      - "s/^[[:space:]]*listen:[[:space:]]*'\\([^']*\\)'.*/\\1/p"
-      - /etc/honk/config.dae
-  register: honk_listen
-  changed_when: false
-  failed_when: false
-  when: honk_system.stat.exists
-
-- name: Keep the system.dae listener in sync
-  ansible.builtin.replace:
-    path: /etc/honk/system.dae
-    regexp: '(?m)^[ \t]*listen:.*$'
-    replace: "        listen: '{{ honk_listen.stdout_lines | first }}'"
-  when:
-    - honk_system.stat.exists
-    - honk_listen.stdout_lines | default([]) | length > 0
-
-- name: Enforce password auth in system.dae
-  ansible.builtin.replace:
-    path: /etc/honk/system.dae
-    regexp: '(?m)^[ \t]*password_auth:.*$'
-    replace: "        password_auth: true"
-  when: honk_system.stat.exists
-
-- name: Drop the duplicate secret from system.dae
-  ansible.builtin.lineinfile:
-    path: /etc/honk/system.dae
-    regexp: '^[[:space:]]*secret:'
-    state: absent
-  when: honk_system.stat.exists
-
-- name: Drop anonymous loopback access from system.dae
-  ansible.builtin.lineinfile:
-    path: /etc/honk/system.dae
-    regexp: '^[[:space:]]*allow_anonymous_loopback:'
-    state: absent
-  when: honk_system.stat.exists
-
-- name: Tighten the system.dae permissions
-  ansible.builtin.file:
-    path: /etc/honk/system.dae
+- name: Create the router-mode self-protection fragment
+  ansible.builtin.copy:
+    content: "# Rendered by honk-self-protection from the router's own addresses.\n"
+    dest: "{{ honk_self_protection_file }}"
+    owner: root
+    group: root
     mode: "0600"
-  when: honk_system.stat.exists
+    force: false
+  when: honk_self_protection_enabled | bool
+
+- name: Stop the router-mode self-protection updater
+  community.general.openwrt_init:
+    name: honk-self-protection
+    enabled: false
+    state: stopped
+  when: not (honk_self_protection_enabled | bool)
+  failed_when: false
+
+- name: Remove the router-mode self-protection updater
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/init.d/honk-self-protection
+    - /etc/hotplug.d/iface/98-honk-self-protection
+    - "{{ honk_self_protection_script }}"
+  when: not (honk_self_protection_enabled | bool)
+
+- name: Create the honk service section
+  openwrt_uci:
+    key: honk.config
+    value: honk
+
+- name: Point the honk service at the managed entry configuration
+  openwrt_uci:
+    key: honk.config.config_file
+    value: /etc/honk/config.dae
+
+- name: Start the honk service at boot
+  openwrt_uci:
+    key: honk.config.enabled
+    value: "{{ honk_start_at_boot | default(true) | bool | ternary('1', '0') }}"
+
+- name: Seed the router-mode self-protection rule
+  ansible.builtin.command:
+    argv: ["{{ honk_self_protection_script }}"]
+  changed_when: false
+  when: honk_self_protection_enabled | bool
+
+- name: Enable and start the honk service
+  community.general.openwrt_init:
+    name: honk
+    enabled: "{{ honk_start_at_boot | default(true) | bool }}"
+    state: started
+
+- name: Enable and start the router-mode self-protection updater
+  community.general.openwrt_init:
+    name: honk-self-protection
+    enabled: true
+    state: started
+  when: honk_self_protection_enabled | bool
+
+- name: Read the deployed honk global configuration
+  ansible.builtin.slurp:
+    src: /etc/honk/global.dae
+  register: honk_global_dae
+
+- name: Require the nfqueue guard switch to match the honk configuration
+  ansible.builtin.assert:
+    that:
+      - (((honk_global_dae.content | b64decode)
+           is search('(?m)^\s*nfqueue_enable:\s*true')) | bool)
+        == (honk_nfqueue_enabled | default(false) | bool)
+    fail_msg: >-
+      honk.nfqueue_enabled and /etc/honk/global.dae disagree. Set
+      `nfqueue_enable` in the per-host .config/honk/global.dae to the same value
+      as the guard switch, then re-run.
+    quiet: true
+
+- name: Check the honk nfqueue table
+  ansible.builtin.command:
+    argv: [nft, list, table, inet, honk_nfqueue]
+  register: honk_nfqueue_table
+  changed_when: false
+  failed_when: false
+  when: honk_nfqueue_enabled | default(false) | bool
+
+- name: Fail when the installed honk build cannot create the nfqueue table
+  ansible.builtin.assert:
+    that:
+      - honk_nfqueue_table.rc | default(1) == 0
+    fail_msg: >-
+      honk.nfqueue_enabled is true, but the installed honk build did not create
+      inet honk_nfqueue. Keep nfqueue_enable false until the honk build supports
+      nfqueue without breaking its loopback DNS listener.
+    quiet: true
+  when: honk_nfqueue_enabled | default(false) | bool
 
 - name: Install the NFQUEUE cleanup guard
+  when: honk_nfqueue_enabled | default(false) | bool
   ansible.builtin.copy:
     src: "{{ item.src }}"
     dest: "{{ item.dest }}"
@@ -326,10 +466,35 @@
   notify: Restart nfqueue guard
 
 - name: Enable the NFQUEUE cleanup guard
+  when: honk_nfqueue_enabled | default(false) | bool
   community.general.openwrt_init:
     name: honk-nfqueue-guard
     enabled: true
     state: started
+  failed_when: false
+
+- name: Stop and disable the NFQUEUE cleanup guard when nfqueue is off
+  when: not (honk_nfqueue_enabled | default(false) | bool)
+  community.general.openwrt_init:
+    name: honk-nfqueue-guard
+    enabled: false
+    state: stopped
+  failed_when: false
+
+- name: Remove the NFQUEUE cleanup guard when nfqueue is off
+  when: not (honk_nfqueue_enabled | default(false) | bool)
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /usr/sbin/honk-nfqueue-guard
+    - /etc/init.d/honk-nfqueue-guard
+
+- name: Drop a stale NFQUEUE table when nfqueue is off
+  when: not (honk_nfqueue_enabled | default(false) | bool)
+  ansible.builtin.command:
+    argv: [nft, delete, table, inet, honk_nfqueue]
+  changed_when: false
   failed_when: false
 
 - name: Install the DNS failover guard

@@ -1,0 +1,16 @@
+---
+- name: Stop and disable Fluent Bit
+  community.general.openwrt_init:
+    name: fluent-bit
+    enabled: false
+    state: stopped
+  failed_when: false
+
+- name: Remove the Fluent Bit configuration and state
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ fluent_bit_config }}"
+    - "{{ fluent_bit_db }}"
+    - "{{ fluent_bit_db }}.lock"

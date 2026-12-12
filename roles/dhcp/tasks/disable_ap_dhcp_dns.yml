@@ -1,0 +1,32 @@
+---
+- name: Disable DHCPv4, DHCPv6 and router advertisements on the pure AP
+  openwrt_uci:
+    key: "dhcp.lan.{{ item.key }}"
+    value: "{{ item.value }}"
+  loop:
+    - { key: dhcpv4, value: disabled }
+    - { key: dhcpv6, value: disabled }
+    - { key: ra, value: disabled }
+    - { key: ndp, value: disabled }
+    - { key: ignore, value: "1" }
+  loop_control:
+    label: "{{ item.key }}"
+
+- name: Stop and disable dnsmasq on the pure AP
+  community.general.openwrt_init:
+    name: dnsmasq
+    enabled: false
+    state: stopped
+  failed_when: false
+
+- name: Stop and disable odhcpd on the pure AP
+  community.general.openwrt_init:
+    name: odhcpd
+    enabled: false
+    state: stopped
+  failed_when: false
+
+- name: Remove the pure AP's stale DHCPv6 leases
+  ansible.builtin.file:
+    path: /tmp/odhcpd.leases
+    state: absent

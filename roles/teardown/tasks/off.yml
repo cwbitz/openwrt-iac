@@ -1,0 +1,17 @@
+---
+- name: "Teardown: check the init script of each service"
+  ansible.builtin.stat:
+    path: "/etc/init.d/{{ item }}"
+  loop: "{{ teardown_services }}"
+  register: teardown_inits
+  changed_when: false
+
+- name: "Teardown: stop and disable the installed services"
+  community.general.openwrt_init:
+    name: "{{ item.item }}"
+    enabled: false
+    state: stopped
+  loop: "{{ teardown_inits.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: item.stat.exists

@@ -1,11 +1,24 @@
 ---
+- name: Assert the captive portal prerequisites are enabled
+  ansible.builtin.assert:
+    that:
+      - network_enabled | default(true) | bool
+      - firewall_enabled | default(true) | bool
+      - dhcp_enabled | default(true) | bool
+    fail_msg: >-
+      openNDS needs network.enabled, firewall.enabled and dhcp.enabled: the
+      guest VLAN interface, its firewall zone and the DHCP leases it authorises
+      clients from must exist on the device. Apply those slices first, or set
+      opennds_enabled: false.
+    quiet: true
+
 - name: Assert the captive-portal interface is an enabled VLAN
   ansible.builtin.assert:
     that:
       - opennds_interface in openwrt_vlans_active
     fail_msg: >-
       opennds_interface '{{ opennds_interface }}' is not an enabled VLAN on
-      {{ inventory_hostname }}. Enable it in network_vlans (and run the network
+      {{ inventory_hostname }}. Enable it in network.interfaces (and run the network
       slice) before enabling the captive portal.
 
 - name: Assert the openNDS FAS key is present
@@ -75,6 +88,22 @@
     opennds_iface_dev: >-
       {{ opennds_iface_dev_raw.stdout | default('') | trim or opennds_interface }}
 
+- name: Check the captive-portal kernel device
+  ansible.builtin.stat:
+    path: "/sys/class/net/{{ opennds_iface_dev }}"
+  register: opennds_iface_stat
+
+- name: Fail when the captive-portal kernel device is absent
+  ansible.builtin.assert:
+    that:
+      - opennds_iface_stat.stat.exists
+    fail_msg: >-
+      opennds_interface '{{ opennds_interface }}' resolves to kernel device
+      '{{ opennds_iface_dev }}', which does not exist on {{ inventory_hostname }}.
+      Run the network slice (and keep network.enabled: true) before enabling the
+      captive portal.
+    quiet: true
+
 - name: Deploy the local FAS assets
   when: opennds_fas_mode == 'local'
   block:
@@ -112,6 +141,20 @@
         group: root
         mode: "0755"
       notify: Restart lighttpd
+
+    - name: Check the lighttpd configuration
+      ansible.builtin.stat:
+        path: /etc/lighttpd/lighttpd.conf
+      register: opennds_lighttpd_conf
+
+    - name: Require lighttpd for the local FAS
+      ansible.builtin.assert:
+        that:
+          - opennds_lighttpd_conf.stat.exists
+        fail_msg: >-
+          The local openNDS FAS needs lighttpd, but
+          /etc/lighttpd/lighttpd.conf is missing. Install the lighttpd
+          package on the device, or set opennds_fas_mode to remote.
 
     - name: Check the lighttpd config backup
       ansible.builtin.stat:
@@ -161,10 +204,11 @@
     - { key: enabled, value: "1" }
     - { key: fwhook_enabled, value: "1" }
     - { key: gatewayinterface, value: "{{ opennds_iface_dev }}" }
-    - { key: gatewayport, value: "2050" }
+    - { key: gatewayport, value: "{{ opennds_gateway_port }}" }
     - { key: gatewayname, value: "{{ opennds_gateway_name }}" }
     - { key: gatewayfqdn, value: "{{ opennds_gateway_fqdn }}" }
     - { key: dhcp_default_url_enable, value: "0" }
+    - { key: dhcp_leases_file, value: "/tmp/dhcp.leases.{{ opennds_interface }}" }
     - { key: fasport, value: "{{ opennds_fas_port }}" }
     - { key: faspath, value: "{{ opennds_fas_path }}" }
     - { key: faskey, value: "{{ opennds_faskey }}" }

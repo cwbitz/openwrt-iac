@@ -1,13 +1,3 @@
 ---
-monitoring_enabled: true
-monitoring_listen_interface: "lan"
 monitoring_listen_port: 9100
-
-monitoring_collectors:
-  - netstat
-  - filesystem
-  - openwrt
-
-monitoring_syslog_target: ""
 monitoring_syslog_port: 5514
-monitoring_syslog_proto: "udp"

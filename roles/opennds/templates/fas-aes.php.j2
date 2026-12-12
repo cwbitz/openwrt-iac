@@ -31,8 +31,8 @@ if (is_readable($creds_file)) {
     }
 }
 
-$fas           = isset($_GET["fas"]) ? $_GET["fas"] : "";
-$iv            = isset($_GET["iv"]) ? $_GET["iv"] : "";
+$fas           = isset($_POST["fas"]) ? $_POST["fas"] : (isset($_GET["fas"]) ? $_GET["fas"] : "");
+$iv            = isset($_POST["iv"]) ? $_POST["iv"] : (isset($_GET["iv"]) ? $_GET["iv"] : "");
 $clientip      = $clientmac = $hid = $gatewayaddress = $gatewaymac = "";
 $authdir       = $originurl = $clientif = "";
 $ndsparams     = array("clientip", "clientmac", "gatewayname", "hid",
@@ -60,6 +60,8 @@ if ($authdir === "") {
 if ($gatewayname === "") {
     $gatewayname = "{{ opennds_gateway_name | replace('\\', '\\\\') | replace('"', '\\"') }}";
 }
+$gatewayname = rawurldecode($gatewayname);
+$gatewayname = trim(preg_replace('/\s+Node\s*:\s*[0-9a-f]+\s*$/i', '', $gatewayname));
 
 function header_html($gatewayname) {
     header("Cache-Control: no-cache");
@@ -106,9 +108,9 @@ if (isset($_GET["terms"])) {
 
 $error = "";
 
-if (isset($_GET["login"])) {
-    $user = isset($_GET["username"]) ? trim($_GET["username"]) : "";
-    $password = isset($_GET["password"]) ? (string)$_GET["password"] : "";
+if (isset($_POST["login"])) {
+    $user = isset($_POST["username"]) ? trim($_POST["username"]) : "";
+    $password = isset($_POST["password"]) ? (string)$_POST["password"] : "";
 
     $ok = false;
     if ($user !== "" && $password === "" && in_array($user, $vouchers, true)) {
@@ -144,7 +146,7 @@ echo "<h1>" . htmlspecialchars($gatewayname) . "</h1>";
 if ($error !== "") {
     echo "<p class=\"err\">" . htmlspecialchars($error) . "</p>";
 }
-echo "<form method=\"get\" action=\"\">";
+echo "<form method=\"post\" action=\"\">";
 echo "<input type=\"hidden\" name=\"fas\" value=\"" . htmlspecialchars($fas) . "\">";
 echo "<input type=\"hidden\" name=\"iv\" value=\"" . htmlspecialchars($iv) . "\">";
 echo "<label for=\"username\">Voucher code or username</label>";

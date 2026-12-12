@@ -30,6 +30,17 @@ version and `CHANGELOG.md` from them. Config lives in `release-please-config.jso
 - `VERSION`, the manifest and `CHANGELOG.md` are owned by release-please; edit
   them only to bootstrap.
 
+## Code hygiene (Mandatory)
+
+- A one-time rename, removal or migration is executed once in the live state.
+  The codebase must not carry a compatibility shim, legacy cleanup task, old
+  alias, deprecated variable, or a comment describing the removed concept,
+  unless a durable compatibility requirement exists. Delete the old name
+  everywhere and keep the code as if it had never existed.
+- When a feature is retired, remove its code, variables, docs, comments and
+  configuration in the same change. Do not leave `retired`, `legacy`,
+  `previous` or `deprecated` tasks behind.
+
 ## Workflow
 
 1. Make the change — match the surrounding style and keep it minimal.
@@ -52,9 +63,9 @@ All source files, comments and markdown docs are **English**.
 This project manages EXACTLY ONE layer: the **OpenWrt device(s)** listed in
 `inventory/hosts.yml` under the `openwrt` group. It configures the network/VLANs
 (router or pure-AP mode), system, packages, wireless, DHCP/DNS, firewall and the
-opt-in services (AdGuard Home, honk, openNDS). The repo root IS the Ansible
-project root (there is no nested `ansible/` directory); paths here are relative
-to the repo root.
+opt-in services (AdGuard Home, honk, openNDS and Snort3). The repo
+root IS the Ansible project root (there is no nested `ansible/` directory);
+paths here are relative to the repo root.
 
 One inventory can hold several devices: each keeps its complete knob set in
 `inventory/host_vars/<host>/main.yml`, and its own secrets in
@@ -95,23 +106,60 @@ Consequences to respect when editing:
 - Rollback: `make python-remove` removes only the packages recorded in the
   marker; the per-slice `/etc/config/<name>.orig` backups remain untouched.
 
+## Operator Knob Layout (Mandatory)
+
+Group operator knobs by the UCI package they configure, as one nested mapping per
+category, not as flat `<package>_<key>` names:
+
+- `system:` — `/etc/config/system` and dropbear (`hostname`, `timezone`,
+  `timezone_code`, `ntp_servers`, `luci_mediaurlbase`, `manage_dropbear`,
+  `password_auth`, `enabled`).
+- `network:` — `enabled`, `mode`, `netmask`, `interfaces`, `devices`, `globals`,
+  `ipv6`, `checks`. `interfaces.<zone>` is a VLAN (`id`, `ipv4`, `enabled`,
+  `ipv6`); `interfaces.wan` is the uplink (`proto`, `ipv4`, `netmask`,
+  `gateway`, `dns`). `devices` holds `ports` and `blackhole_vlan`; a `ports`
+  entry is `port`/`role`/`vlan`/`native` (`native` is a trunk-only VLAN name
+  that runs untagged with the PVID while the rest stay tagged), `globals`
+  holds `steering_ram_percent`, `ipv6` holds `enabled`/`wan6_prefix_length`, and
+  `checks` holds `require_wan`/`require_ipv6`.
+- `dhcp:` — `enabled` and `dnsmasq` (`port`, `domain`, `addresses`).
+- `firewall:` — `enabled`, `custom_rules`, `custom_redirects`.
+- `wireless:` — `enabled`, `country`, `radios` and `interfaces`, laid out like
+  LuCI. `radios.<band>` is Device Configuration (`enabled`, `mode`, `channel`,
+  `width`, `legacy_rates`, `txpower`, `advanced` cell density/distance/frag/RTS/
+  beacon/LDPC). `interfaces.<network>.<band>` is one Interface Configuration
+  (`ssid`, `hidden`, `wmm`, `security`, `mac_filter`, `advanced`, `roaming`);
+  there is no global `ssid_basename`, `roaming` or `vlans` key.
+- Service slices — `honk`, `opennds`, `snort3`, `sqm`, `usteer`, each
+  with `enabled` plus its own keys.
+
+The defaults and the `combine()` merge live in a committed
+`inventory/group_vars/all/<category>.yml`; the flat names the roles already use
+(`system_enabled`, `firewall_custom_rules`, ...) are derived there, so a role
+keeps its stable internals while the operator only edits the nested mapping.
+Every sub-knob of a service takes effect only through that service's
+`enabled: true` gate. New knobs MUST follow this layout; the `monitoring`
+family is still flat.
+
 ## Secrets & Local Files (Mandatory)
 
 - Operator knobs live in `inventory/host_vars/<host>/main.yml` (template
   `inventory/host_vars/example/main.yml`; every device keeps the FULL set, so a
-  host file is self-describing). Each slice role's `defaults/main.yml` mirrors
-  its own knobs as fallbacks so the role still runs when a knob is absent.
+  host file is self-describing). The nested family defaults live in
+  `inventory/group_vars/all/`; a slice role's `defaults/main.yml` mirrors the
+  remaining standalone knobs as fallbacks so the role still runs when a knob is
+  absent.
 - User-owned application configs live under
   `inventory/host_vars/<host>/.config/<application>/` (e.g.
-  `.config/adguardhome/AdGuardHome.yaml`, `.config/honk/config.dae`; template
+  `.config/adguardhome/AdGuardHome.yaml`, `.config/honk/*.dae`; template
   `inventory/host_vars/example/.config/`). The hidden `.config/` directory keeps
   Ansible's host_vars loader from reading them as inventory variables and is
   excluded from YAML linting. Ansible-facing files (`main.yml`, `vault.yml`) stay
   at the host directory root.
 - Secret bridge variables and role-internal constants live in the consuming
   role's `vars/main.yml`: `pppoe_password` + the derived `openwrt_vlans_active`
-  in `roles/network`, the Wi-Fi keys + `wifi_encryption` + `openwrt_script_dir`
-  in `roles/wireless`, `opennds_faskey`/`opennds_accounts`/`opennds_vouchers` in
+  in `roles/network`, `openwrt_script_dir` in `roles/wireless`,
+  `opennds_faskey`/`opennds_accounts`/`opennds_vouchers` in
   `roles/opennds`, `adguardhome_schema_version` in `roles/adguardhome`. Vault
   keys are `vault_`-prefixed; task files reference only the **de-prefixed** name
   (e.g. `{{ pppoe_password }}`), and that role's bridge is the single place its
@@ -120,51 +168,36 @@ Consequences to respect when editing:
   `inventory/host_vars/<host>/vault.yml` (no shared group vault). The shared
   `roles/helpers` role generates missing secrets with `openssl` on the control
   node, never rotates existing values and loads them into the run. Generate a
-  secret only when its consumer is active: a VLAN's `vault_wifi_<vlan>_key` only
-  when that VLAN is `enabled` (lan is always on), and `vault_opennds_faskey` only
-  when `opennds_enabled` — see [docs/wireless.md](docs/wireless.md) and
-  [docs/services.md](docs/services.md).
-- Configuration seeding goes through `roles/helpers/tasks/seed_config.yml`
-  (`seed_config_mode: seed_once`): it copies the per-host file only when the
-  device has none, or still carries the package default recorded in the
-  `seed_config_package_stamp`, then clears that stamp. An edited device file is
-  never overwritten. AdGuard Home, honk (config + secrets) and Snort3 use it;
-  do not hand-roll stat/copy/stamp blocks in a role.
-- Operator-set keys: `vault_root_password` and `vault_pppoe_password`. The root
-  SSH key PATHS and the PPPoE account name are non-secret and live in
+  secret only when its consumer is active: an interface's
+  `vault_wifi_key.<interface>.<band>` only when `wireless.enabled` is true, the
+  interface is active, that band is enabled in
+  `wireless.interfaces.<interface>.<band>` and
+  `wireless.radios.<band>.enabled` is true (lan is always on), and its vault
+  entry is still empty,
+  `vault_opennds_faskey` only when
+  `opennds.enabled`, and `vault_honk_ui_secret` only when `honk.enabled` — see
+  [docs/wireless.md](docs/wireless.md) and [docs/services.md](docs/services.md).
+- Configuration deployment goes through `roles/helpers/tasks/seed_config.yml` in
+  one mode, `converge`: every managed artifact is rebuilt from the per-host
+  source on every run, so the project owns it and device/UI edits are overwritten.
+  Use `format: file` for a single file (AdGuard Home, Snort3), `format:
+  copy` for a directory of operator files (honk's split `*.dae`), and `format:
+  text`/`yaml` for a rendered artifact (`experimental.dae`). Do not hand-roll
+  stat/copy/stamp blocks in a role.
+- Operator-set keys: `vault_root_password`, `vault_pppoe_username` and
+  `vault_pppoe_password`. The root SSH key PATHS are non-secret and live in
   `inventory/host_vars/<host>/main.yml` (`root_ssh_pubkey_file`,
-  `root_ssh_privkey_file`, `pppoe_username`).
+  `root_ssh_privkey_file`).
 - The vault password lives OUTSIDE the repo at
   `~/.config/projects/openwrt-iac/ansible_vault_password`, generated by
-  `make vault-init` (exported as `ANSIBLE_VAULT_PASSWORD_FILE` and set in
+  `make prep` (exported as `ANSIBLE_VAULT_PASSWORD_FILE` and set in
   `ansible.cfg`). Real `vault*.yml` files are gitignored; only the committed
-  examples are not. Use `make vault-edit` / `make vault-view` (`HOST=` or
-  `VAULT_FILE=`; `vault-edit` re-sorts the keys alphabetically on save and refuses
-  a save when the vault changed while the editor was open); if you
+  examples are not. Use `make edit` / `make view` (`HOST=` or
+  `HOST=<name>`; `HOST` is implied when the inventory holds one device; `edit`
+  re-sorts the keys alphabetically on save); if you
   call `ansible-vault` directly, make sure a globally exported
   `ANSIBLE_VAULT_PASSWORD_FILE` from another project does not override this
   project's `ansible.cfg` (env vars win).
-
-## Dangerous Slices (Explicit Approval Required) — MANDATORY
-
-The following slices can cause a **permanent loss of management access** and may
-require reinstalling the device. An agent MUST NOT run them against a device
-unless the operator **explicitly asks for them in the current conversation**:
-
-- `network` — rebuilds the VLANs, bridge, WAN/IPv6 and the management IP.
-- `dhcp` — rebuilds dnsmasq/odhcpd (DNS + DHCP for the whole LAN).
-- `firewall` — rebuilds zones/forwarding/rules (can lock out SSH/LuCI).
-- `system` SSH hardening — disabling password auth without a working key
-  (`system_password_auth: false` with an empty `root_ssh_pubkey_file`; the
-  role asserts and fails before applying it).
-
-Safe to run without extra approval: `packages`, `wireless` (no radios = no-op),
-and `system` while `system_password_auth: true`.
-
-Before an approved network/firewall run, confirm the operator has physical or
-console access to the device. For test devices, keep `network_enabled`,
-`dhcp_enabled` and `firewall_enabled` set to `false` in
-`host_vars/<host>/main.yml` until the operator lifts those toggles.
 
 ## Ansible conventions: probe & bootstrap host targeting
 
@@ -201,8 +234,8 @@ afterwards fails the connection. NEVER set `host_key_checking = False` or
 `ANSIBLE_HOST_KEY_CHECKING` from the Makefile.
 
 After a firmware reflash or any deliberate host-key change, run
-`make hostkey-init`. It resolves every inventory host/port from
-`ansible-inventory -i $(INV) --list`, prints the scanned fingerprints, and
+`make hostkeys`. It resolves the selected host/port set from
+`ansible-inventory -i $(INV) --list` (narrowed by `HOST=<name>` via `ansible --list-hosts`), prints the scanned fingerprints, and
 replaces the entry (`host` for port 22, `[host]:port` otherwise). A key that
 differs from the trusted one is refused until `FORCE=1` is passed, so a changed
 device cannot be trusted silently. It fails loudly for an empty inventory or a
@@ -219,8 +252,8 @@ connecting. Do not edit the inventory automatically.
   mirror of every knob) + `scripts/check_host_keys.py` (rejects disabled SSH
   host-key verification) + `scripts/check_repo_privacy.py` and a `gitleaks` tree
   scan (CI repeats it over the full history); run by CI; hidden from `make help`.
-  `make test` runs the helper unit suite (`tests/`, pytest); CI runs it as its own
-  step.
+- The internal `make test` — helper unit suite (`tests/`, pytest); CI runs it as
+  its own step; hidden from `make help`.
 - `sh -n roles/*/files/*.sh` — shell syntax check for the remaining device-side
   runtime helpers (`wifi-autotune`, `nfqueue-guard`, `php-cgi`).
 - `python3 -m py_compile library/*.py roles/*/files/*.py` — target-side Python
@@ -229,10 +262,13 @@ connecting. Do not edit the inventory automatically.
   standard modules preview normally; bootstrap (raw) and the state-changing
   Python helpers (`wireless`, `honk`, `opennds`, `adguardhome`) are skipped, so
   the first Python runtime must already be installed.
-- `make python-install` — provision only the target Python runtime.
-- `make python-remove` — rollback: remove only the Python packages recorded by
-  the bootstrap role (`ANS_LIMIT=<host>` targets one).
-- `make deploy` — configure the device(s); `ANS_LIMIT=<host>` targets one. It is
+- The internal `make python-install` — provision only the target Python runtime;
+  hidden from `make help`.
+- The internal `make python-remove` — rollback: remove only the Python packages
+  recorded by the bootstrap role (`HOST=<host>` targets one or more
+  comma-separated devices); hidden from `make help`.
+- `make deploy` — configure the device(s); `HOST=<name>` (or `HOST=a,b`) targets a
+  subset. It is
   self-contained: the shared `scripts/run-with-ssh-agent.sh` prepares the
   Keychain agent (probe-gated by `agent-needed`) and the per-host private keys
   only when a key's permissions would be refused, then applies
@@ -242,10 +278,10 @@ connecting. Do not edit the inventory automatically.
 
 Two layers, and only one of them is executable:
 
-- **Automated** — `make lint` (playbook syntax check, `ansible-lint`, the
-  knob-schema/example audit, the host-key and repository-privacy checks,
-  `gitleaks`) and `make test` (the helper suite under `tests/`). Both run in CI on
-  every change.
+- **Automated** — the internal `make lint` (playbook syntax check,
+  `ansible-lint`, the knob-schema/example audit, the host-key and
+  repository-privacy checks, `gitleaks`) and the internal `make test` (the helper
+  suite under `tests/`). Both run in CI on every change.
 - **Manual** — the cases that need a disposable host and destructive steps; they
   are a checklist in `docs/RUNBOOK.md` and are re-run when a role, the bootstrap
   or the backup path changes. `tests/` covers the helpers, not a live SSH session
@@ -291,7 +327,7 @@ Two layers, and only one of them is executable:
 
 ### Definition of done
 
-- `make lint` and `make test` green;
+- the internal `make lint` and `make test` green;
 - the manual checklist passes on the disposable host, and a second run at the
   same desired state reports `changed=0` outside the documented non-idempotent
   steps;
@@ -314,11 +350,23 @@ Topic guides under `docs/`; the mandatory rules above win on conflict.
   pure AP, slice toggles and per-device secrets.
 - [docs/network.md](docs/network.md) — VLANs, WAN types (PPPoE/DHCP/static/none),
   the IPv6 switch and port topology.
-- [docs/wireless.md](docs/wireless.md) — radios, SSIDs, fast roaming and the
-  Wi-Fi keys.
+- [docs/wireless.md](docs/wireless.md) — radio/interface knobs, SSIDs, fast
+  roaming, feature probing and the Wi-Fi keys.
+- [docs/luci-hierarchy.md](docs/luci-hierarchy.md) — LuCI menu/tab topology and
+  the knob mapping.
 - [docs/firewall.md](docs/firewall.md) — zones, forwarding matrix and the
   per-zone rule blocks.
-- [docs/services.md](docs/services.md) — AdGuard Home, honk and openNDS; the
-  package-vs-service toggle rule.
+- [docs/services.md](docs/services.md) — AdGuard Home, honk, openNDS, Snort3
+  and usteer; the package-vs-service toggle rule.
 - [docs/firmware.md](docs/firmware.md) — what the image bakes vs what Ansible
   owns.
+
+## Rebuilt hosts
+
+A reinstalled host changes its SSH host key, and the cached facts belong to the
+old machine. Run the first deploy with `REBUILD=1`: `deploy` and `dry-run` then accept the
+changed key (printing the fingerprint), drop `.cache/facts` and print the reminder
+to delete host-returned secrets (tokens, setup keys) from `vault.yml`. The vault is
+never touched, and `REBUILD` is not a replacement for `FORCE` (the single,
+fingerprint-verified override). The convention is documented in
+`ansible-scaffold/docs/rebuild.md`.

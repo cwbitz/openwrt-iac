@@ -26,6 +26,316 @@
       loop_control:
         label: "{{ item.key }}"
 
+    - name: Validate the network knobs
+      ansible.builtin.assert:
+        that:
+          - network_cfg is mapping
+          - network_cfg.enabled is boolean
+          - (network_cfg.mode | string) in ['router', 'ap']
+          - network_cfg.netmask is string
+          - network_cfg.interfaces is mapping
+          - network_cfg.interfaces.wan is mapping
+          - network_cfg.devices is mapping
+          - network_cfg.devices.ports is sequence
+          - not (network_cfg.devices.ports is string)
+          - not (network_cfg.devices.ports is mapping)
+          - network_cfg.devices.blackhole_vlan is number
+          - not (network_cfg.devices.blackhole_vlan is boolean)
+          - network_cfg.globals is mapping
+          - (network_cfg.globals.steering_ram_percent | default('', true) | string) is match('^[0-9]+$')
+          - (network_cfg.globals.steering_ram_percent | int) >= 0
+          - (network_cfg.globals.steering_ram_percent | int) <= 100
+          - network_cfg.ipv6 is mapping
+          - network_cfg.ipv6.enabled is boolean
+          - network_cfg.ipv6.wan6_prefix_length is number
+          - not (network_cfg.ipv6.wan6_prefix_length is boolean)
+          - network_cfg.checks is mapping
+          - network_cfg.checks.require_wan is boolean
+          - network_cfg.checks.require_ipv6 is boolean
+        fail_msg: "{{ inventory_hostname }}: invalid network mapping"
+        quiet: true
+
+    - name: Validate the network WAN interface
+      ansible.builtin.assert:
+        that:
+          - (network_cfg.interfaces.wan.proto | string) in ['pppoe', 'dhcp', 'static', 'none']
+          - network_cfg.interfaces.wan.ipv4 is string or network_cfg.interfaces.wan.ipv4 is number
+          - network_cfg.interfaces.wan.netmask is string
+          - (network_cfg.interfaces.wan.gateway | default('', true) | string | trim) == ''
+            or ((network_cfg.interfaces.wan.gateway | string | trim) is match('^([0-9]{1,3}\.){3}[0-9]{1,3}$'))
+          - network_cfg.interfaces.wan.dns is sequence
+          - not (network_cfg.interfaces.wan.dns is string)
+          - not (network_cfg.interfaces.wan.dns is mapping)
+        fail_msg: "{{ inventory_hostname }}: invalid network.interfaces.wan"
+        quiet: true
+
+    - name: Validate the DHCP/DNS knobs
+      ansible.builtin.assert:
+        that:
+          - dhcp_cfg is mapping
+          - dhcp_cfg.enabled is boolean
+          - dhcp_cfg.dnsmasq is mapping
+          - (dhcp_cfg.dnsmasq.port | string) is match('^[0-9]+(-[0-9]+)?$')
+          - (dhcp_cfg.dnsmasq.port | string | regex_replace('-[0-9]+$', '') | int) >= 1
+          - (dhcp_cfg.dnsmasq.port | string | regex_replace('^[0-9]+-', '') | int) <= 65535
+          - dhcp_cfg.dnsmasq.domain is string
+          - dhcp_cfg.dnsmasq.upstreams is sequence
+          - not (dhcp_cfg.dnsmasq.upstreams is string)
+          - not (dhcp_cfg.dnsmasq.upstreams is mapping)
+          - dhcp_cfg.dnsmasq.addresses is sequence
+          - not (dhcp_cfg.dnsmasq.addresses is string)
+          - not (dhcp_cfg.dnsmasq.addresses is mapping)
+        fail_msg: "{{ inventory_hostname }}: invalid dhcp mapping"
+        quiet: true
+
+    - name: Validate each public DNS upstream
+      ansible.builtin.assert:
+        that:
+          - item is string
+          - item | length > 0
+        fail_msg: >-
+          {{ inventory_hostname }}: invalid dhcp.dnsmasq.upstreams entry
+          {{ item | default('') | to_json }}; every upstream must be a
+          nonempty string (for example 223.5.5.5 or 10.0.254.2#53535).
+        quiet: true
+      loop: "{{ dhcp_cfg.dnsmasq.upstreams | default([]) }}"
+      loop_control:
+        label: "{{ item | default('?') }}"
+
+    - name: Validate the DHCP static record lists
+      ansible.builtin.assert:
+        that:
+          - dhcp_cfg.dnsmasq.hosts is sequence
+          - not (dhcp_cfg.dnsmasq.hosts is string)
+          - not (dhcp_cfg.dnsmasq.hosts is mapping)
+          - dhcp_cfg.dnsmasq.leases is sequence
+          - not (dhcp_cfg.dnsmasq.leases is string)
+          - not (dhcp_cfg.dnsmasq.leases is mapping)
+        fail_msg: >-
+          {{ inventory_hostname }}: dhcp.dnsmasq.hosts and
+          dhcp.dnsmasq.leases must be lists.
+        quiet: true
+
+    - name: Validate each static DNS record
+      ansible.builtin.assert:
+        that:
+          - item.hostname is string
+          - item.hostname is match('^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$')
+          - item.ip is string
+          - item.ip is match('^([0-9]{1,3}\.){3}[0-9]{1,3}$')
+          - item.domain is string
+          - item.domain is match('^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$')
+          - item.domain.split('.')[0] in (network_cfg.interfaces.keys() | reject('equalto', 'wan') | list)
+        fail_msg: >-
+          {{ inventory_hostname }}: invalid dhcp.dnsmasq.hosts entry
+          {{ item | default({}) | to_json }}; hostname must be RFC 1123,
+          ip must be IPv4 and domain must be a DNS suffix.
+        quiet: true
+      loop: "{{ dhcp_cfg.dnsmasq.hosts | default([]) }}"
+      loop_control:
+        label: "{{ item.hostname | default('?') }}"
+
+    - name: Validate each DHCP static lease
+      ansible.builtin.assert:
+        that:
+          - item.hostname is string
+          - item.hostname is match('^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$')
+          - item.ip is string
+          - item.ip is match('^([0-9]{1,3}\.){3}[0-9]{1,3}$')
+          - item.mac is string
+          - item.mac is match('^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$')
+          - item.vlan in (network_cfg.interfaces.keys() | reject('equalto', 'wan') | list)
+        fail_msg: >-
+          {{ inventory_hostname }}: invalid dhcp.dnsmasq.leases entry
+          {{ item | default({}) | to_json }}; hostname must be RFC 1123,
+          ip must be IPv4, mac must be colon-separated and vlan must be an
+          enabled interface name.
+        quiet: true
+      loop: "{{ dhcp_cfg.dnsmasq.leases | default([]) }}"
+      loop_control:
+        label: "{{ item.hostname | default('?') }}"
+
+    - name: Collect the DHCP static record identities
+      ansible.builtin.set_fact:
+        dhcp_static_names: >-
+          {{ (dhcp_cfg.dnsmasq.hosts | default([]) | map(attribute='hostname') | list)
+             + (dhcp_cfg.dnsmasq.leases | default([]) | map(attribute='hostname') | list) }}
+        dhcp_static_ips: >-
+          {{ (dhcp_cfg.dnsmasq.hosts | default([]) | map(attribute='ip') | list)
+             + (dhcp_cfg.dnsmasq.leases | default([]) | map(attribute='ip') | list) }}
+        dhcp_static_macs: "{{ dhcp_cfg.dnsmasq.leases | default([]) | map(attribute='mac') | list }}"
+
+    - name: Reject duplicate DHCP static records
+      ansible.builtin.assert:
+        that:
+          - dhcp_static_names | unique | length == dhcp_static_names | length
+          - dhcp_static_ips | unique | length == dhcp_static_ips | length
+          - dhcp_static_macs | unique | length == dhcp_static_macs | length
+        fail_msg: >-
+          {{ inventory_hostname }}: duplicate DHCP hostname, address or MAC
+          across dhcp.dnsmasq.hosts and dhcp.dnsmasq.leases.
+        quiet: true
+
+    - name: Validate the openNDS knobs
+      ansible.builtin.assert:
+        that:
+          - (opennds | default({})).enabled | default(false) is boolean
+          - (opennds | default({})).interface | default('guest') is string
+          - (opennds | default({})).fas_mode | default('local') in ['local', 'remote']
+          - (opennds | default({})).fas_secure_enabled | default(2) | int in [2, 3]
+          - (opennds | default({})).fas_port | default(2080) | int >= 1
+          - (opennds | default({})).fas_port | default(2080) | int <= 65535
+          - (opennds | default({})).walled_garden_fqdn | default([]) is sequence
+          - (opennds | default({})).walled_garden_fqdn | default([]) is not string
+          - (opennds | default({})).walled_garden_ports | default([]) is sequence
+          - (opennds | default({})).walled_garden_ports | default([]) is not string
+        fail_msg: "{{ inventory_hostname }}: invalid opennds mapping"
+        quiet: true
+
+    - name: Validate the AdGuard Home knob
+      ansible.builtin.assert:
+        that:
+          - adguardhome_enabled | default(false) is boolean
+        fail_msg: "{{ inventory_hostname }}: invalid adguardhome_enabled"
+        quiet: true
+
+    - name: Validate the honk knobs
+      ansible.builtin.assert:
+        that:
+          - (honk | default({})).enabled | default(false) is boolean
+          - (honk | default({})).nfqueue_enabled | default(false) is boolean
+          - (honk | default({})).start_at_boot | default(true) is boolean
+          - (honk | default({})).geodata_base_url | default('') | string | trim == ''
+            or ((honk | default({})).geodata_base_url | string) is match('^https?://[^\s]+$')
+          - (honk | default({})).lan_exclude | default([]) is sequence
+          - (honk | default({})).lan_exclude | default([]) is not string
+          - ((honk | default({})).lan_exclude | default([])
+             | difference(network_cfg.interfaces.keys() | reject('equalto', 'wan') | list)
+             | length) == 0
+        fail_msg: "{{ inventory_hostname }}: invalid honk mapping"
+        quiet: true
+
+    - name: Validate the honk policy knobs
+      ansible.builtin.assert:
+        that:
+          - (external_proxy | default({})).enabled | default(false) is boolean
+          - (external_proxy | default({})).gateway | default('') is string
+          - (external_proxy | default({})).transit_network | default('') is string
+          - (external_proxy | default({})).table | default(100) | int in range(1, 253)
+          - (external_proxy | default({})).mark | default(1) | int > 0
+          - (external_proxy | default({})).sources | default([]) is sequence
+          - (external_proxy | default({})).sources | default([]) is not string
+          - (external_proxy | default({})).exclude_sources | default([]) is sequence
+          - (external_proxy | default({})).exclude_sources | default([]) is not string
+        fail_msg: "{{ inventory_hostname }}: invalid external_proxy mapping"
+        quiet: true
+
+    - name: Reject honk and external_proxy on the same host
+      ansible.builtin.assert:
+        that:
+          - not ((honk | default({})).enabled | default(false) | bool
+                 and (external_proxy | default({})).enabled | default(false) | bool)
+        fail_msg: >-
+          {{ inventory_hostname }}: honk and external_proxy both intercept
+          forwarded LAN traffic; enable exactly one (router honk or the bypass
+          proxy).
+        quiet: true
+
+    - name: Derive whether a proxied VLAN reaches the internet over native IPv6
+      ansible.builtin.set_fact:
+        external_proxy_ipv6_unproxied: >-
+          {{ (external_proxy_cfg.enabled | bool)
+             and not ((honk | default({})).enabled | default(false) | bool)
+             and (external_proxy_cfg.sources6 | default([]) | length) == 0
+             and (network_cfg.ipv6.enabled | bool)
+             and ((network_cfg.interfaces | dict2items
+                   | selectattr('key', 'in', external_proxy_cfg.sources | default([]))
+                   | selectattr('value.enabled', 'defined')
+                   | selectattr('value.enabled')
+                   | selectattr('value.ipv6', 'defined')
+                   | selectattr('value.ipv6')
+                   | list | length) > 0) }}
+
+    - name: Read the first resolver configuration
+      ansible.builtin.set_fact:
+        adguardhome_dns: >-
+          {{ (lookup('ansible.builtin.file',
+                     playbook_dir ~ '/../inventory/host_vars/' ~ inventory_hostname
+                     ~ '/.config/adguardhome/AdGuardHome.yaml') | from_yaml).dns | default({}, true) }}
+      when:
+        - adguardhome_enabled | default(false) | bool
+        - external_proxy_ipv6_unproxied | bool
+
+    - name: Fail when the first resolver answers AAAA on an unproxied IPv6 path
+      ansible.builtin.assert:
+        that:
+          - adguardhome_dns.aaaa_disabled | default(false) | bool
+        fail_msg: >-
+          {{ inventory_hostname }}: external_proxy carries IPv4 only (sources6
+          is empty) while the proxied VLANs hand out a global IPv6 address, and
+          AdGuard Home still answers AAAA. A dual-stack client then takes the
+          native IPv6 path, bypasses the proxy, and every dual-stack foreign
+          destination fails with a region block, a reset or a blackhole. Set
+          dns.aaaa_disabled: true in
+          inventory/host_vars/{{ inventory_hostname }}/.config/adguardhome/AdGuardHome.yaml,
+          list the VLANs in external_proxy.sources6, or turn IPv6 off on them.
+        quiet: true
+      when:
+        - adguardhome_enabled | default(false) | bool
+        - external_proxy_ipv6_unproxied | bool
+
+    - name: Validate the traffic knobs
+      ansible.builtin.assert:
+        that:
+          - (traffic | default({})).enabled | default(false) is boolean
+          - ((traffic | default({})).nlbwmon | default({})).enabled | default(true) is boolean
+          - ((traffic | default({})).nlbwmon | default({})).database_directory | default('/etc/nlbwmon') is string
+          - ((traffic | default({})).vnstat | default({})).enabled | default(true) is boolean
+          - ((traffic | default({})).vnstat | default({})).interface | default('pppoe-wan') is string
+          - (((traffic | default({})).vnstat | default({})).interface | default('pppoe-wan') | trim | length) > 0
+        fail_msg: "{{ inventory_hostname }}: invalid traffic mapping"
+        quiet: true
+
+    - name: Validate the Snort3 knobs
+      ansible.builtin.assert:
+        that:
+          - (snort3 | default({})).enabled | default(false) is boolean
+          - (snort3 | default({})).metrics | default(false) is boolean
+          - (snort3 | default({})).update_rules | default(true) is boolean
+          - (snort3 | default({})).rules_source | default('community') in ['community', 'vrt']
+          - ((snort3 | default({})).rules_version | default('31300') | string) is match('^[0-9]{4,5}$')
+          - (snort3 | default({})).self_update | default(false) is boolean
+          - ((snort3 | default({})).rules_source | default('community')) != 'vrt'
+            or (vault_snort3_oinkcode | default('', true) | string | trim | length > 0)
+          - ((snort3 | default({})).forward | default({})).enabled | default(false) is boolean
+          - ((snort3 | default({})).forward | default({})).format | default('ndjson') in ['ndjson', 'loki']
+          - ((snort3 | default({})).forward | default({})).source | default('/var/log/alert_json.txt') is string
+          - ((snort3 | default({})).forward | default({})).url | default('', true) | string | trim == ''
+            or (((snort3 | default({})).forward | default({})).url | string) is match('^https?://[^\s]+$')
+          - ((snort3 | default({})).forward | default({})).max_pending_mb | default(8) | int >= 1
+          - ((snort3 | default({})).forward | default({})).timeout | default(10) | int >= 1
+        fail_msg: "{{ inventory_hostname }}: invalid snort3 mapping"
+        quiet: true
+
+    - name: Validate the SQM knobs
+      ansible.builtin.assert:
+        that:
+          - (sqm | default({})).enabled | default(false) is boolean
+          - (sqm | default({})).download_mbps | default([]) is sequence
+          - (sqm | default({})).download_mbps | default([]) is not string
+          - (sqm | default({})).upload_mbps | default([]) is sequence
+          - (sqm | default({})).upload_mbps | default([]) is not string
+          - (sqm | default({})).shaping_factor | default(0.95) | float > 0
+          - (sqm | default({})).shaping_factor | default(0.95) | float <= 1
+          - (sqm | default({})).link_type | default('ftth') in ['ftth', 'vdsl2', 'adsl']
+          - (sqm | default({})).isp_vlan | default('single') in ['none', 'single', 'qinq']
+          - (sqm | default({})).overhead_override | default('') is string
+          - (sqm | default({})).overhead_override | default('') == ''
+            or (((sqm | default({})).overhead_override | string) is match('^[0-9]+$')
+                and ((sqm | default({})).overhead_override | int) <= 256)
+        fail_msg: "{{ inventory_hostname }}: invalid sqm mapping"
+        quiet: true
+
     - name: Validate network VLANs
       ansible.builtin.assert:
         that:
@@ -33,9 +343,363 @@
           - item.value.ipv4 | default('') is string
           - item.value.enabled | default(false) is boolean
           - item.value.ipv6 | default(false) is boolean
-          - item.value.roaming | default(false) is boolean
-        fail_msg: "{{ inventory_hostname }}: invalid network_vlans.{{ item.key }}"
+        fail_msg: "{{ inventory_hostname }}: invalid network.interfaces.{{ item.key }}"
         quiet: true
       loop: "{{ network_vlans | dict2items }}"
       loop_control:
         label: "{{ item.key }}"
+
+    - name: Validate the wireless knobs
+      ansible.builtin.assert:
+        that:
+          - wireless_cfg is mapping
+          - wireless_cfg.enabled is boolean
+          - wireless_cfg.country is string
+          - wireless_cfg.radios is mapping
+          - (wireless_cfg.radios.keys() | list | difference(['2g', '5g', '6g'])) | length == 0
+          - wireless_cfg.interfaces is mapping
+        fail_msg: "{{ inventory_hostname }}: invalid wireless mapping"
+        quiet: true
+
+    - name: Validate the wireless radios
+      ansible.builtin.assert:
+        that:
+          - item.value.enabled is boolean
+          - (item.value.mode | default('AX') | string | lower) in ['legacy', 'n', 'ac', 'ax']
+          - (item.value.width | default(20) | string) in ['20', '40', '80', '160']
+          - item.key != '2g' or (item.value.width | default(20) | string) in ['20', '40']
+          - item.key != '2g' or (item.value.mode | default('AX') | string | lower) != 'ac'
+          - item.key != '6g' or (item.value.mode | default('AX') | string | lower) == 'ax'
+          - (item.value.channel | default('auto', true) | string) == 'auto'
+            or (((item.value.channel | default('auto', true) | string) is match('^[0-9]+$'))
+                and ((item.value.channel | int) >= 1)
+                and ((item.value.channel | int) <= 233))
+          - (item.value.exclude_dfs | default(false)) is boolean
+          - (item.value.acs_chan_bias | default([])) is sequence
+          - not ((item.value.acs_chan_bias | default([])) is string)
+          - not ((item.value.acs_chan_bias | default([])) is mapping)
+          - (item.value.acs_chan_bias | default([]) | reject('string') | list | length) == 0
+          - (item.value.acs_chan_bias | default([]) | map('string') | reject('match', '^[0-9]{1,3}:[0-9]+(\\.[0-9]+)?$') | list | length) == 0
+          - >-
+            (item.value.acs_chan_bias | default([]) | map('string')
+            | map('regex_replace', '^([0-9]{1,3}):.*$', '\\1')
+            | map('int') | select('lt', 1) | list | length) == 0
+          - >-
+            (item.value.acs_chan_bias | default([]) | map('string')
+            | map('regex_replace', '^([0-9]{1,3}):.*$', '\\1')
+            | map('int') | select('gt', 233) | list | length) == 0
+          - item.value.txpower is number and not (item.value.txpower is boolean)
+          - (item.value.legacy_rates | default(false)) is boolean
+          - item.value.advanced is mapping
+          - (item.value.advanced.cell_density | default('normal') | string | lower) in ['disabled', 'normal', 'high', 'very_high']
+          - (item.value.advanced.distance | default('auto', true) | string | lower) == 'auto'
+            or (((item.value.advanced.distance | string) is match('^[0-9]+$'))
+                and ((item.value.advanced.distance | int) >= 0)
+                and ((item.value.advanced.distance | int) <= 114750))
+          - (item.value.advanced.fragmentation_threshold | default('off', true) | string | lower) == 'off'
+            or (((item.value.advanced.fragmentation_threshold | string) is match('^[0-9]+$'))
+                and ((item.value.advanced.fragmentation_threshold | int) >= 256))
+          - (item.value.advanced.rts_threshold | default('off', true) | string | lower) == 'off'
+            or ((item.value.advanced.rts_threshold | string) is match('^[0-9]+$'))
+          - item.value.advanced.force_40mhz is boolean
+          - item.value.advanced.beacon_interval is number and not (item.value.advanced.beacon_interval is boolean)
+          - (item.value.advanced.beacon_interval | int) >= 15 and (item.value.advanced.beacon_interval | int) <= 65535
+          - item.value.advanced.rx_ldpc is boolean
+          - item.value.advanced.tx_ldpc is boolean
+        fail_msg: "{{ inventory_hostname }}: invalid wireless.radios.{{ item.key }}"
+        quiet: true
+      loop: "{{ wireless_cfg.radios | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+
+    - name: Validate the DFS exclusion band
+      ansible.builtin.assert:
+        that:
+          - item.key == '5g' or not (item.value.exclude_dfs | default(false) | bool)
+        fail_msg: >-
+          {{ inventory_hostname }}: wireless.radios.{{ item.key }}.exclude_dfs is
+          only valid on 5g; DFS is a 5 GHz feature.
+        quiet: true
+      loop: "{{ wireless_cfg.radios | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+
+    - name: Validate the wireless interface keys
+      ansible.builtin.assert:
+        that:
+          - item.key in network_vlans
+          - item.value is mapping
+        fail_msg: "{{ inventory_hostname }}: invalid wireless.interfaces.{{ item.key }}"
+        quiet: true
+      loop: "{{ wireless_cfg.interfaces | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+
+    - name: Validate the wireless bands
+      ansible.builtin.assert:
+        that:
+          - item.band in ['2g', '5g', '6g']
+          - item.config is mapping
+          - item.config.ssid is string
+          - (item.config.ssid | length) >= 1 and (item.config.ssid | length) <= 32
+          - item.config.enabled is boolean
+          - item.config.hidden is boolean
+          - item.config.wmm is boolean
+          - item.config.security is mapping
+          - (item.config.security.encryption | string | lower) in ['psk', 'psk2', 'psk-mixed', 'sae', 'sae-mixed', 'owe', 'none']
+          - (item.config.security.cipher | default('auto', true) | string | lower) in ['auto', 'ccmp', 'tkip', 'tkip+ccmp']
+          - (item.config.security.pmf | default('auto', true) | string | lower) in ['auto', 'disabled', 'optional', 'required']
+          - not ((item.config.security.encryption | string | lower) in ['sae', 'sae-mixed', 'owe']
+                 and (item.config.security.pmf | default('auto', true) | string | lower) == 'disabled')
+          - not ((item.config.security.encryption | string | lower) in ['sae', 'sae-mixed', 'owe']
+                 and (item.config.security.cipher | default('auto', true) | string | lower) in ['tkip', 'tkip+ccmp'])
+          - item.config.security.krack is boolean
+          - item.config.security.wps is boolean
+          - item.config.mac_filter is mapping
+          - (item.config.mac_filter.policy | default('disable') | string | lower) in ['disable', 'allow', 'deny']
+          - item.config.mac_filter.list is sequence
+          - not (item.config.mac_filter.list is string)
+          - not (item.config.mac_filter.list is mapping)
+          - item.config.advanced is mapping
+          - item.config.advanced.multicast_to_unicast is boolean
+          - item.config.advanced.isolate_clients is boolean
+          - item.config.advanced.isolate_bridge_port is boolean
+          - item.config.advanced.ifname is string
+          - item.config.advanced.macaddr is string
+          - item.config.advanced.short_preamble is boolean
+          - item.config.advanced.dtim_period is number and not (item.config.advanced.dtim_period is boolean)
+          - (item.config.advanced.dtim_period | int) >= 1 and (item.config.advanced.dtim_period | int) <= 255
+          - item.config.advanced.gtk_rekey is number and not (item.config.advanced.gtk_rekey is boolean)
+          - (item.config.advanced.gtk_rekey | int) >= 0
+          - item.config.advanced.disable_inactivity_poll is boolean
+          - item.config.advanced.inactivity_limit is number and not (item.config.advanced.inactivity_limit is boolean)
+          - (item.config.advanced.inactivity_limit | int) >= 0
+          - item.config.advanced.max_listen_interval is number and not (item.config.advanced.max_listen_interval is boolean)
+          - (item.config.advanced.max_listen_interval | int) >= 0
+          - item.config.advanced.disassoc_low_ack is boolean
+          - item.config.roaming is mapping
+          - item.config.roaming.enabled is boolean
+          - item.config.roaming.mobility_domain is string
+          - (item.config.roaming.mobility_domain | length) == 0
+            or (item.config.roaming.mobility_domain | string) is match('^[0-9a-fA-F]{4}$')
+          - item.config.roaming.ft_over_ds is boolean
+          - item.config.roaming.ft_psk_generate_local is boolean
+          - item.config.roaming.reassociation_deadline is number and not (item.config.roaming.reassociation_deadline is boolean)
+          - (item.config.roaming.reassociation_deadline | int) >= 1000 and (item.config.roaming.reassociation_deadline | int) <= 65535
+          - item.config.roaming.k is boolean
+          - item.config.roaming.neighbor_report is boolean
+          - item.config.roaming.beacon_report is boolean
+          - (item.config.roaming.time_advertisement | default('disabled') | string | lower) in ['disabled', 'enabled']
+          - item.config.roaming.time_zone is string
+          - item.config.roaming.wnm_sleep_mode is boolean
+          - item.config.roaming.wnm_sleep_mode_no_keys is boolean
+          - item.config.roaming.bss_transition is boolean
+          - item.config.roaming.proxy_arp is boolean
+        fail_msg: >-
+          {{ inventory_hostname }}: invalid wireless.interfaces.{{ item.interface }}.{{ item.band }}
+        quiet: true
+      loop: "{{ wireless_band_interfaces }}"
+      loop_control:
+        label: "{{ item.interface }}.{{ item.band }}"
+
+    - name: Validate the 6 GHz WPA3 requirement
+      ansible.builtin.assert:
+        that:
+          - (item.config.security.encryption | string | lower) in ['sae', 'sae-mixed']
+        fail_msg: >-
+          {{ inventory_hostname }}: wireless.interfaces.{{ item.interface }}.6g uses
+          '{{ item.config.security.encryption }}'; 6 GHz requires WPA3
+          (sae or sae-mixed).
+        quiet: true
+      loop: "{{ wireless_band_interfaces | selectattr('band', 'equalto', '6g') | list }}"
+      loop_control:
+        label: "{{ item.interface }}"
+
+    - name: Validate the usteer knobs
+      ansible.builtin.assert:
+        that:
+          - usteer_cfg is mapping
+          - usteer_cfg.enabled is boolean
+          - usteer_cfg.network is string and (usteer_cfg.network | length) > 0
+          - usteer_cfg.syslog is boolean
+          - usteer_cfg.local_mode is boolean
+          - usteer_cfg.ipv6 is boolean
+          - usteer_cfg.debug_level is number and not (usteer_cfg.debug_level is boolean)
+          - (usteer_cfg.debug_level | int) >= 0 and (usteer_cfg.debug_level | int) <= 5
+          - usteer_cfg.aggressiveness is number and not (usteer_cfg.aggressiveness is boolean)
+          - (usteer_cfg.aggressiveness | int) >= 0 and (usteer_cfg.aggressiveness | int) <= 4
+          - usteer_cfg.band_steering_interval is number and not (usteer_cfg.band_steering_interval is boolean)
+          - (usteer_cfg.band_steering_interval | int) >= 0
+          - usteer_cfg.band_steering_min_snr is number and not (usteer_cfg.band_steering_min_snr is boolean)
+          - usteer_cfg.band_steering_signal_threshold is number and not (usteer_cfg.band_steering_signal_threshold is boolean)
+          - (usteer_cfg.band_steering_signal_threshold | int) >= 0
+          - usteer_cfg.min_connect_snr is number and not (usteer_cfg.min_connect_snr is boolean)
+          - usteer_cfg.min_snr is number and not (usteer_cfg.min_snr is boolean)
+          - usteer_cfg.roam_trigger_snr is number and not (usteer_cfg.roam_trigger_snr is boolean)
+          - usteer_cfg.ssid_list is sequence
+          - not (usteer_cfg.ssid_list is string)
+          - not (usteer_cfg.ssid_list is mapping)
+        fail_msg: "{{ inventory_hostname }}: invalid usteer mapping"
+        quiet: true
+
+    - name: Validate the enabled usteer slice
+      ansible.builtin.assert:
+        that:
+          - wireless_cfg.enabled is boolean and wireless_cfg.enabled | bool
+          - usteer_cfg.network in network_vlans
+          - (usteer_cfg.ssid_list | difference(wireless_band_interfaces | map(attribute='ssid') | list)) | length == 0
+        fail_msg: >-
+          {{ inventory_hostname }}: usteer requires wireless.enabled and a
+          network/SSID declared in wireless.interfaces
+        quiet: true
+      when: usteer_cfg.enabled | bool
+
+    - name: Collect the active VLAN names for the port checks
+      ansible.builtin.set_fact:
+        validate_active_vlans: >-
+          {{ (['lan'] if 'lan' in network_vlans else [])
+             + (network_vlans | dict2items | rejectattr('key', 'equalto', 'lan')
+                | selectattr('value.enabled', 'defined') | selectattr('value.enabled')
+                | map(attribute='key') | list) }}
+
+    - name: Validate the declared network ports
+      ansible.builtin.assert:
+        that:
+          - item is mapping
+          - item.keys() | difference(['port', 'role', 'vlan', 'native']) | length == 0
+          - item.port | default('') is string and (item.port | default('') | length) > 0
+          - (item.port | default('') | string) is match('^[A-Za-z0-9_.:-]+$')
+          - item.role | default('') in ['wan', 'trunk', 'access', 'parked']
+          - (item.role != 'access') or (item.vlan | default('') | string | length) > 0
+          - (item.vlan | default('') | string | length) == 0 or item.role == 'access'
+          - (item.role != 'access') or (item.vlan in validate_active_vlans)
+          - (item.native | default('') | string | length) == 0 or item.role == 'trunk'
+          - (item.native | default('') | string | length) == 0
+            or (item.native | string) is match('^[a-z][a-z0-9_]*$')
+          - (item.native | default('') | string | length) == 0 or (item.native in validate_active_vlans)
+        fail_msg: >-
+          {{ inventory_hostname }}: invalid network.devices.ports entry
+          {{ item.port | default('?') }}; unknown keys:
+          {{ (item.keys() | difference(['port', 'role', 'vlan', 'native']) | list | join(', '))
+             if item is mapping else 'entry is not a mapping' }}
+          (allowed: port, role, vlan, native; native is a trunk-only VLAN name)
+        quiet: true
+      loop: "{{ network_ports | default([]) }}"
+      loop_control:
+        label: "{{ item.port | default('?') }}"
+
+    - name: Count the declared network port roles
+      ansible.builtin.set_fact:
+        validate_declared_ports: >-
+          {{ network_ports | default([]) | selectattr('role', 'defined') | list }}
+      changed_when: false
+
+    - name: Validate the declared network port plan
+      ansible.builtin.assert:
+        that:
+          - validate_declared_ports | map(attribute='port') | list | unique | length == validate_declared_ports | length
+          - validate_declared_ports | selectattr('role', 'equalto', 'wan') | list | length <= 1
+          - validate_declared_ports | length == 0
+            or (validate_declared_ports | selectattr('role', 'equalto', 'trunk') | list | length) == 1
+          - (network_mode | default('router')) != 'ap'
+            or (validate_declared_ports | selectattr('role', 'equalto', 'wan') | list | length) == 0
+        fail_msg: >-
+          {{ inventory_hostname }}: network.devices.ports must list each port once,
+          declare exactly one trunk, at most one wan (router only), and no wan
+          on an AP.
+        quiet: true
+
+    - name: Validate the internal DNS zone addresses
+      ansible.builtin.assert:
+        that:
+          - item is mapping
+          - (item.domain | default('') | string) is match('^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$')
+          - (item.address | default('') | string) is match('^([0-9]{1,3}\.){3}[0-9]{1,3}$')
+        fail_msg: >-
+          {{ inventory_hostname }}: invalid dhcp.dnsmasq.addresses entry — each
+          needs a lowercase domain and an IPv4 address.
+        quiet: true
+      loop: "{{ dhcp_zone_addresses | default([]) }}"
+      loop_control:
+        label: "{{ item.domain | default('?') }}"
+
+    - name: Validate the VLAN ID plan and the reserved parking VLAN
+      ansible.builtin.assert:
+        that:
+          - (network_vlans | dict2items | map(attribute='value') | map(attribute='id') | map('int') | unique | list | length) == (network_vlans | length)
+          - (network_vlans | dict2items | map(attribute='value') | map(attribute='id') | map('int') | min) >= 1
+          - (network_vlans | dict2items | map(attribute='value') | map(attribute='id') | map('int') | max) <= 4094
+          - (network_blackhole_vlan | default(999) | int) >= 2
+          - (network_blackhole_vlan | default(999) | int) <= 4094
+          - (network_blackhole_vlan | default(999) | int) not in (network_vlans | dict2items | map(attribute='value') | map(attribute='id') | map('int') | list)
+          - 999 not in (network_vlans | dict2items | map(attribute='value') | map(attribute='id') | map('int') | list)
+        fail_msg: >-
+          {{ inventory_hostname }}: invalid VLAN plan — IDs must be unique in
+          1-4094, network.devices.blackhole_vlan must be 2-4094 and must not collide
+          with an active VLAN, and VLAN 999 is reserved for the switch parking
+          PVID.
+        quiet: true
+
+    - name: Collect the enabled VLAN names for the custom rule checks
+      ansible.builtin.set_fact:
+        validate_enabled_vlan_names: >-
+          {{ (network_vlans | dict2items
+              | selectattr('value.enabled', 'defined')
+              | selectattr('value.enabled')
+              | map(attribute='key') | list) }}
+
+    - name: Validate custom firewall rule IDs are unique
+      ansible.builtin.assert:
+        that:
+          - firewall_custom_rules | default([]) | map(attribute='sid') | list | unique | length == firewall_custom_rules | default([]) | length
+        fail_msg: "{{ inventory_hostname }}: duplicate firewall_custom_rules sid"
+        quiet: true
+
+    - name: Validate custom firewall rules
+      ansible.builtin.assert:
+        that:
+          - item.sid is string and item.sid | length > 0
+          - item.name is string and item.name | length > 0
+          - item.src in (validate_enabled_vlan_names + ['wan'])
+          - item.dest | default('') == '' or item.dest in (validate_enabled_vlan_names + ['wan', '*'])
+          - item.proto | default([]) is sequence
+          - item.proto | default([]) is not string
+          - item.proto | default([]) | difference(['tcp', 'udp', 'icmp', 'ipv6-icmp', 'igmp', 'all', 'any']) | length == 0
+          - item.target in ['ACCEPT', 'REJECT', 'DROP']
+          - item.family | default('') in ['', 'ipv4', 'ipv6']
+          - item.dport | default('') | string is match('^[0-9]+(-[0-9]+)?( [0-9]+(-[0-9]+)?)*$') or (item.dport | default('') | string | length == 0)
+          - item.src_ip | default('') is string
+          - item.dest_ip | default('') is string
+          - item.enabled | default('1') | string in ['0', '1', 'true', 'false', 'True', 'False']
+        fail_msg: "{{ inventory_hostname }}: invalid firewall_custom_rules entry {{ item.sid | default('?') }}"
+        quiet: true
+      loop: "{{ firewall_custom_rules | default([]) }}"
+      loop_control:
+        label: "{{ item.sid | default('?') }}"
+
+    - name: Validate custom firewall redirect IDs are unique
+      ansible.builtin.assert:
+        that:
+          - firewall_custom_redirects | default([]) | map(attribute='sid') | list | unique | length == firewall_custom_redirects | default([]) | length
+        fail_msg: "{{ inventory_hostname }}: duplicate firewall_custom_redirects sid"
+        quiet: true
+
+    - name: Validate custom firewall redirects
+      ansible.builtin.assert:
+        that:
+          - item.sid is string and item.sid | length > 0
+          - item.name is string and item.name | length > 0
+          - item.src == 'wan'
+          - item.dest in validate_enabled_vlan_names
+          - item.dest_ip is string and item.dest_ip | length > 0
+          - item.src_dport | string is match('^[0-9]+(-[0-9]+)?$')
+          - item.dest_port | string is match('^[0-9]+(-[0-9]+)?$')
+          - item.proto | default([]) is sequence
+          - item.proto | default([]) is not string
+          - item.proto | default([]) | difference(['tcp', 'udp']) | length == 0
+          - item.family | default('ipv4') in ['ipv4', 'ipv6']
+        fail_msg: "{{ inventory_hostname }}: invalid firewall_custom_redirects entry {{ item.sid | default('?') }}"
+        quiet: true
+      loop: "{{ firewall_custom_redirects | default([]) }}"
+      loop_control:
+        label: "{{ item.sid | default('?') }}"

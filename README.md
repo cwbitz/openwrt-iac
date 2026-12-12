@@ -22,7 +22,7 @@ Each concern is a slice with its own enable toggle and `--tags` value:
 - **network** — VLAN-aware `br-lan` bridge, 802.1Q VLANs, a parameterized WAN
   (`pppoe`/`dhcp`/`static`/`none`), a global IPv6 switch (WAN6 DHCPv6 + prefix
   delegation, per-VLAN IPv6 and RA), per-VLAN static IPv4 and packet steering;
-  `network_mode: ap` bridges the uplink into `br-lan` for a pure access point.
+  `network.mode: ap` bridges the uplink into `br-lan` for a pure access point.
 - **system** — hostname, timezone, NTP sync, key-only dropbear, LuCI theme.
 - **packages** — apk mirror, AdGuard Home, openNDS, Attended Sysupgrade, SQM
   (cake) and an arbitrary extra-package list (`openwrt_extra_packages`). The
@@ -33,18 +33,26 @@ Each concern is a slice with its own enable toggle and `--tags` value:
 - **dhcp** — per-zone dnsmasq, per-zone DHCP and cross-zone name resolution.
 - **firewall** — hardened defaults, per-zone policies, a forwarding matrix and
   explicit WAN/KID/GUEST/PROD/DEV/IOT rules (permissive LAN-only in AP mode).
-- **adguardhome / honk / opennds** — opt-in services. `adguardhome` and `honk`
-  install their package and seed a per-host configuration once —
-  `inventory/host_vars/<host>/.config/adguardhome/AdGuardHome.yaml` and
-  `.../.config/honk/config.dae` — leaving the device file to the operator afterwards;
-  the hidden `.config/<application>/` layout keeps Ansible from loading these
-  application files as inventory variables; `opennds` injects/commits its config. `honk`
-  (with the embedded Doona UI) comes from the signed daeuniverse apk feed and
-  needs OpenWrt 25.12+ and Linux 6.12+.
+- **adguardhome / honk / opennds** — opt-in services. `adguardhome` installs its
+  package and seeds a per-host configuration once
+  (`inventory/host_vars/<host>/.config/adguardhome/AdGuardHome.yaml`), leaving
+  the device file to the operator afterwards; `honk` deploys the split per-host
+  configuration from `inventory/host_vars/<host>/.config/honk/*.dae` on every
+  run (managed, `config.dae` is the include manifest); `opennds` injects/commits
+  its config. The hidden `.config/<application>/` layout keeps Ansible from
+  loading these application files as inventory variables. `honk` (with the
+  embedded Doona UI) comes from the signed daeuniverse apk feed and needs
+  OpenWrt 25.12+ and Linux 6.12+.
 - **monitoring** — `prometheus-node-exporter-lua` (the collector the OpenWrt feed
   ships; a Go node_exporter is not packaged) with its single listen address pinned
   to the LAN interface via UCI, for the central Prometheus. The slice uses the
   OpenWrt 25.x `apk` package manager.
+- **snort3** — opt-in passive IDS slice. It installs the engine, converges a
+  per-host `snort.lua`, refreshes the selected rule set, validates with
+  `snort -T` and enables the service; it does not wire inline IPS/NFQUEUE.
+  Alerts can leave the RAM-backed log through the shared Fluent Bit forwarder
+  (`snort3.forward`), and the slice publishes engine metrics through the node
+  exporter.
 
 ## Requirements
 
@@ -72,22 +80,28 @@ Each concern is a slice with its own enable toggle and `--tags` value:
 ```sh
 mise install                     # pinned toolchain
 
-make vault-init                  # vault password, kept outside the repo
+make prep                  # vault password, kept outside the repo
 
 cp inventory/hosts.yml.example inventory/hosts.yml
 cp -r inventory/host_vars/example \
    inventory/host_vars/<host>
 
 # Fill in hosts.yml and host_vars/<host>/main.yml, then set vault_root_password
-# and (for PPPoE) the password (the username is pppoe_username in main.yml):
-make vault-edit VAULT_FILE=inventory/host_vars/<host>/vault.yml
+# and (for PPPoE) vault_pppoe_username / vault_pppoe_password:
+make edit HOST=<host>
 
 make deploy                      # configure the device(s)
-make deploy ANS_LIMIT=<host>     # ...or a single device
+make deploy HOST=<host>          # ...or a single device
 ```
 
-`make host-init HOST=<host> HOST_IP=<ip>` scaffolds `host_vars/<host>/` from
+`make prep HOST=<host> IP=<ip>` scaffolds `host_vars/<host>/` from
 the example and registers the host, as an alternative to copying it by hand.
+
+Devices marked `is_test_host: true` are skipped by `make deploy`/`dry-run`
+unless named explicitly with `HOST=<host>`.
+`HOST` may be omitted on `prep`, `edit`, `view` and `print` when the inventory
+holds exactly one device; an explicit `HOST` always wins, and a multi-host
+inventory without `HOST` fails instead of guessing.
 
 Wi-Fi keys are generated on the first run and printed once; they are then stored
 in the encrypted vault and never rotated. Set them in the vault beforehand to
@@ -101,12 +115,12 @@ settings live in each device's `inventory/host_vars/<host>/main.yml` (see
 
 | Setting | Main router | Bypass router | Pure AP |
 | --- | --- | --- | --- |
-| `network_mode` | `router` | `router` | `ap` |
-| `network_wan_proto` | `pppoe` | `dhcp` (or `static`) | forced `none` |
-| `network_vlans` | `192.168.x.1` | own subnets | `192.168.x.2` (same VLANs) |
-| `network_ipv6_enabled` | `true` | `false` | `false` |
-| `dhcp_enabled` | `true` | `false` | `false` |
-| `firewall_enabled` | `true` | `true` | `true` (permissive, LAN-only) |
+| `network.mode` | `router` | `router` | `ap` |
+| `network.interfaces.wan.proto` | `pppoe` | `dhcp` (or `static`) | forced `none` |
+| `network.interfaces` | `192.168.x.1` | own subnets | `192.168.x.2` (same VLANs) |
+| `network.ipv6.enabled` | `true` | `false` | `false` |
+| `dhcp.enabled` | `true` | `false` | `false` |
+| `firewall.enabled` | `true` | `true` | `true` (permissive, LAN-only) |
 | Router-only extras | SQM/AdGuard | as needed | all off |
 
 Every slice has an enable toggle, overridable per host (see
@@ -119,7 +133,9 @@ per-host).
 
 ## Secrets
 
-Per-host application files live under `host_vars/<host>/.config/<application>/` (for example `.config/adguardhome/`, `.config/honk/`); move any older top-level `AdGuardHome.yaml` / `config.dae` into those subdirectories before deploying.
+Per-host application files live under
+`host_vars/<host>/.config/<application>/` (for example
+`.config/adguardhome/`, `.config/honk/`).
 
 Every device keeps its secrets in its own encrypted vault
 (`host_vars/<host>/vault.yml`); there is no shared group vault. Keys are
@@ -129,30 +145,33 @@ files through its own `roles/<name>/vars/main.yml` bridge (e.g. `wifi_*_key` in
 role generates missing secrets with `openssl` on the control node and never
 rotates existing values. The vault password lives outside the repo at
 `~/.config/projects/openwrt-iac/ansible_vault_password` (created by
-`make vault-init`). See `AGENTS.md` for the full contract.
+`make prep`). See `AGENTS.md` for the full contract.
 
 ## SSH access
 
-The connection probe tries a `root` SSH-agent key first, then the `root` password
-(`vault_root_password`); `hosts.yml` never sets a connection user. In the normal
-case no agent manager is required — load your key with `ssh-add`, or just use the
-root password. When the private key's permissions cannot be fixed (e.g. the WSL
-`/mnt/c` mount, mode 0777), `make install` wires the pinned **Keychain 3** in and
-`make ssh-agent-load` loads each host's configured `root_ssh_privkey_file`.
+The connection probe tries the host's configured `root_ssh_privkey_file` first,
+then a `root` SSH-agent/default key, then the `root` password
+(`vault_root_password`); `hosts.yml` never sets a connection user. A usable key
+path needs no agent manager; a passphrase-protected key is loaded with
+`make ssh-agent-load` (pinned **Keychain 3**, wired into `~/.bashrc` by
+`make install`), which is also the escape hatch when the key's permissions
+cannot be fixed (e.g. the WSL `/mnt/c` mount, mode 0777).
 See [docs/control-node.md](docs/control-node.md).
 
 SSH host keys are verified. The first connection to a device trusts its key and
 records it in `~/.ssh/known_hosts`; a key that changes afterwards is rejected.
 `make deploy` and `make dry-run` refresh the trusted entry first, or run `make
-hostkey-init` alone; it prints the scanned fingerprints and refuses a changed
+hostkeys` alone; it prints the scanned fingerprints and refuses a changed
 key until `FORCE=1` is passed, so verify them before overriding.
 
 ## Firmware vs Ansible
 
 Bake into the image only a first-boot management IP/interface, the packages the
-operator chose and LuCI. The management credential is not baked:
-`vault_root_password` (set once via LuCI/console) and/or
-`root_ssh_pubkey_file` are installed by the `system` slice. Everything else
+operator chose and LuCI. The management credential is not baked: set the root
+password once via LuCI/console, then put the same value in `vault_root_password`
+if Ansible should fall back to password auth. The `system` slice installs only
+the root SSH public key (`root_ssh_pubkey_file`); it never writes the root
+password to the device. Everything else
 — PPPoE, VLANs, hostname/timezone, IPv6, firewall, wireless, DHCP/DNS, AdGuard
 Home, honk, openNDS and extra packages — is owned by the slice roles. See
 [docs/firmware.md](docs/firmware.md).
@@ -164,20 +183,17 @@ Home, honk, openNDS and extra packages — is owned by the slice roles. See
 | Target | Purpose |
 | --- | --- |
 | `make install` | Install the pinned toolchain, prerequisites and collections |
-| `make deploy` | Configure the device(s); `ANS_LIMIT=<host>`, `ANS_EXTRA=<vars>` |
+| `make deploy` | Configure the device(s); `HOST=<name>`, `TAGS=<tags>` |
 | `make dry-run` | `--check --diff` preview (templates and modules; bootstrap/Python service helpers are skipped) |
-| `make python-install` | Provision only the target Python runtime |
-| `make python-remove` | Remove only the Python packages the bootstrap role installed (rollback) |
-| `make vault-init` | Generate the vault password (idempotent) |
-| `make vault-edit` / `make vault-view` | Edit / view a per-host vault (`HOST=` or `VAULT_FILE=`) |
-| `make host-init` | Scaffold `host_vars/<HOST>` from `example/` and its inventory entry (`HOST_IP=`) |
-| `make hostkey-init` | Trust/refresh every inventory host's SSH host key in `~/.ssh/known_hosts` |
+| `make prep` | Scaffold `host_vars/<HOST>` from `example/` and its inventory entry (`IP=`); `HOST` is implied when the inventory holds one device; creates the vault password on first use |
+| `make edit` / `make view` | Edit / view a per-host vault (`HOST=`, implied when the inventory holds one device) |
+| `make hostkeys` | Trust/refresh every inventory host's SSH host key in `~/.ssh/known_hosts` |
 | `make print` | Print the resolved host vars (vault decrypted); `HOST=` if not single-host |
 
 Validation is the internal `make lint` (playbook syntax check + `ansible-lint`
-in the production profile + `yamllint`), the helper unit suite (`make test`),
-`sh -n roles/*/files/*.sh` and `python3 -m py_compile library/*.py
-roles/*/files/*.py`. CI
+in the production profile + `yamllint`) and the internal `make test` (the helper
+unit suite), plus `sh -n roles/*/files/*.sh` and `python3 -m py_compile
+library/*.py roles/*/files/*.py`. CI
 (`.github/workflows/ci.yml`) installs the same `.tool-versions` with
 `jdx/mise-action` and runs the same checks plus `make verify-keychain-pin`,
 against the vault-free `ci/` inventory, so local and CI share one toolchain and
@@ -229,15 +245,10 @@ are `vX.Y.Z`. The release PR (version + `CHANGELOG.md`) is opened/updated
 automatically and merged by a human once the required `ci` checks pass. `VERSION`,
 the manifest and `CHANGELOG.md` are owned by release-please.
 
-## Dangerous slices
+## Management path
 
-`network`, `dhcp` and `firewall` rebuild the management path (VLANs/IP, DNS/DHCP,
-zones) and `system` can disable SSH password auth, so each can lock you out.
-`system` refuses to disable password auth unless `root_ssh_pubkey_file` is set.
-The `network` slice applies `network_vlans.lan.ipv4` and does **not** follow a
+The `network` slice applies `network.interfaces.lan.ipv4` and does **not** follow a
 changed LAN management IP: the run fails with an actionable message, you set
 `ansible_host` in the gitignored `inventory/hosts.yml` and re-run (`make
-hostkey-init` then trusts the new address). The roles never edit the
-inventory. An initial run is disruptive by design; for test devices
-keep `network_enabled`, `dhcp_enabled` and `firewall_enabled` off until you have
-physical or console access.
+hostkeys` then trusts the new address). The roles never edit the inventory.
+`system` refuses to disable password auth unless `root_ssh_pubkey_file` is set.

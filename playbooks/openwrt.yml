@@ -6,7 +6,7 @@
   gather_facts: false
   tags: [always]
   tasks:
-    - name: "[Preflight] Assert a supported ansible-core engine on the control node"
+    - name: "Preflight | Assert a supported ansible-core engine on the control node"
       ansible.builtin.assert:
         that:
           - ansible_version.full is version(ansible_core_min_version | default('2.19.0'), '>=')
@@ -49,17 +49,26 @@
       tags: [wireless]
       when: wireless_enabled | default(true) | bool and not (ansible_check_mode | default(false))
 
-    - role: dhcp
-      tags: [dhcp]
-      when: dhcp_enabled | default(true) | bool
-
-    - role: firewall
-      tags: [firewall]
-      when: firewall_enabled | default(true) | bool
+    - role: usteer
+      tags: [usteer]
+      when: >-
+        usteer_enabled | default(false) | bool
+        and wireless_enabled | default(true) | bool
+        and not (ansible_check_mode | default(false))
 
     - role: adguardhome
       tags: [adguardhome]
       when: adguardhome_enabled | default(false) | bool and not (ansible_check_mode | default(false))
+
+    - role: dhcp
+      tags: [dhcp]
+      when: >-
+        (dhcp_enabled | default(true) | bool)
+        or (network_mode | default('router')) == 'ap'
+
+    - role: firewall
+      tags: [firewall]
+      when: firewall_enabled | default(true) | bool
 
     - role: honk
       tags: [honk]
@@ -72,3 +81,17 @@
     - role: monitoring
       tags: [monitoring]
       when: monitoring_enabled | default(true) | bool
+
+    - role: traffic
+      tags: [traffic]
+      when: traffic_enabled | default(false) | bool
+
+    - role: snort3
+      tags: [snort3]
+      when: snort3_enabled | default(false) | bool and not (ansible_check_mode | default(false))
+
+    - role: teardown
+
+    - role: external_proxy
+      tags: [external_proxy]
+      when: (network_mode | default('router')) == 'router'

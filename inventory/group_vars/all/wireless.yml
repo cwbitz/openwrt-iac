@@ -1,0 +1,135 @@
+---
+# Device Configuration: one block per radio, mirroring LuCI's
+# "Device Configuration" tabs (General Setup / Advanced Settings).
+wireless_defaults:
+  enabled: true
+  country: CN
+  radios:
+    2g:
+      enabled: true
+      mode: AX
+      channel: auto
+      acs_chan_bias: []
+      width: 20
+      legacy_rates: false
+      txpower: 16
+      advanced:
+        cell_density: normal
+        distance: auto
+        fragmentation_threshold: "off"
+        rts_threshold: "off"
+        force_40mhz: false
+        beacon_interval: 100
+        rx_ldpc: true
+        tx_ldpc: true
+    5g:
+      enabled: true
+      mode: AX
+      channel: auto
+      exclude_dfs: false
+      acs_chan_bias: []
+      width: 80
+      txpower: 19
+      advanced:
+        cell_density: very_high
+        distance: auto
+        fragmentation_threshold: "off"
+        rts_threshold: "off"
+        force_40mhz: false
+        beacon_interval: 100
+        rx_ldpc: true
+        tx_ldpc: true
+    6g:
+      enabled: false
+      mode: AX
+      channel: auto
+      acs_chan_bias: []
+      width: 160
+      txpower: 20
+      advanced:
+        cell_density: very_high
+        distance: auto
+        fragmentation_threshold: "off"
+        rts_threshold: "off"
+        force_40mhz: false
+        beacon_interval: 100
+        rx_ldpc: true
+        tx_ldpc: true
+  # Interface Configuration: one block per SSID/network. The key is the network
+  # interface (lan/kid/guest/iot), the sub-key is the band. Each band is a
+  # wifi-iface, exactly like LuCI's per-band "Interface Configuration".
+  interfaces: {}
+
+# Per-interface, per-band defaults. A host only writes what differs from this
+# block; the role merges it recursively. Keep this the single source of truth
+# for the wireless interface surface.
+wireless_band_defaults:
+  enabled: true
+  ssid: ""
+  hidden: false
+  wmm: true
+  security:
+    encryption: sae-mixed
+    cipher: auto
+    pmf: auto
+    krack: false
+    wps: false
+  mac_filter:
+    policy: disable
+    list: []
+  advanced:
+    multicast_to_unicast: false
+    isolate_clients: false
+    isolate_bridge_port: false
+    ifname: ""
+    macaddr: ""
+    short_preamble: true
+    dtim_period: 2
+    gtk_rekey: 600
+    disable_inactivity_poll: false
+    inactivity_limit: 300
+    max_listen_interval: 65535
+    disassoc_low_ack: true
+  roaming:
+    enabled: true
+    mobility_domain: ""
+    ft_over_ds: false
+    ft_psk_generate_local: true
+    reassociation_deadline: 20000
+    k: false
+    neighbor_report: true
+    beacon_report: true
+    time_advertisement: disabled
+    time_zone: ""
+    wnm_sleep_mode: false
+    wnm_sleep_mode_no_keys: false
+    bss_transition: false
+    proxy_arp: false
+
+wireless_cfg: "{{ wireless_defaults | combine(wireless | default({}, true), recursive=True) }}"
+wireless_enabled: "{{ wireless_cfg.enabled }}"
+wifi_country: "{{ wireless_cfg.country }}"
+wireless_radios: "{{ wireless_cfg.radios }}"
+wireless_interfaces: "{{ wireless_cfg.interfaces }}"
+wireless_band_defaults_cfg: "{{ wireless_band_defaults }}"
+
+# One row per published band, with the LuCI interface defaults merged in. Used
+# by the knob validation and by the secrets role to decide which keys exist.
+wireless_band_interfaces: >-
+  {%- set ns = namespace(items=[]) -%}
+  {%- for interface, bands in wireless_interfaces.items() -%}
+  {%-   set vlan_cfg = (network_vlans | default({}, true)).get(interface, {}) -%}
+  {%-   set interface_enabled = (interface == 'lan') or (vlan_cfg.enabled | default(false)) -%}
+  {%-   for band, record in bands.items() -%}
+  {%-     set merged = wireless_band_defaults | combine(record | default({}, true), recursive=True) -%}
+  {%-     set radio = wireless_radios[band] | default({}, true) -%}
+  {%-     set ns.items = ns.items + [{'interface': interface, 'vlan': interface, 'band': band,
+                                     'ssid': merged.ssid | default(''),
+                                     'encryption': (merged.security.encryption | default('')),
+                                     'config': merged,
+                                     'interface_enabled': interface_enabled,
+                                     'radio_enabled': radio.enabled | default(false),
+                                     'band_enabled': merged.enabled | default(true)}] -%}
+  {%-   endfor -%}
+  {%- endfor -%}
+  {{ ns.items }}

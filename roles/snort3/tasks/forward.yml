@@ -1,0 +1,13 @@
+---
+- name: Converge the Snort3 alert forwarder
+  ansible.builtin.include_role:
+    name: fluent_bit
+  vars:
+    fluent_bit_engine: snort3
+    fluent_bit_source: "{{ snort3_forward_source }}"
+    fluent_bit_url: "{{ snort3_forward_url }}"
+    fluent_bit_format: "{{ snort3_forward_format }}"
+    fluent_bit_token: "{{ snort3_forward_token }}"
+    fluent_bit_max_pending_bytes: "{{ snort3_forward_max_pending_bytes }}"
+    fluent_bit_metrics_port: 2021
+    fluent_bit_timeout: "{{ snort3_forward_timeout }}"

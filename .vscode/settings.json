@@ -2,7 +2,7 @@
   "files.associations": {
     "*.j2": "jinja"
   },
-  "yaml.format.bracketSpacing": false,
+  "yaml.format.bracketSpacing": true,
   "yaml.format.printWidth": 160,
   "yaml.format.trailingComma": false,
   "yaml.disableSchemaDetection": [
@@ -36,6 +36,7 @@
   ],
   "ansible.validation.enabled": true,
   "ansible.validation.lint.enabled": true,
+  "ansible.validation.lint.path": "./scripts/ansible-lint",
   "python.analysis.exclude": [
     "**/collections/**",
     "**/.ansible/**"

@@ -1,6 +1,1 @@
 ---
-firewall_enabled: true
-
-firewall_iot_ha_dest_ip: >-
-  {{ ((network_vlans.lan.ipv4 | default('')) | regex_replace('\.[0-9]+$', '.252'))
-     if (network_vlans.iot.enabled | default(false) | bool) else '' }}

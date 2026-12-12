@@ -20,10 +20,10 @@ config device 'brlan'
 config bridge-vlan '{{ name }}{{ vlan.id }}'
 	option device 'br-lan'
 	option vlan '{{ vlan.id }}'
-	list ports '{{ openwrt_preflight.trunk_port }}:t'
-{% if openwrt_preflight.lan_access_port | length > 0 %}
-	list ports '{{ openwrt_preflight.lan_access_port }}:u*'
-{% endif %}
+	list ports '{{ openwrt_preflight.trunk_port }}:{% if name == (openwrt_preflight.trunk_native | default('')) %}u*{% else %}t{% endif %}'
+{% for port in openwrt_preflight.access_ports[name] | default([]) %}
+	list ports '{{ port }}:u*'
+{% endfor %}
 	option local '1'
 
 config interface '{{ name }}'
@@ -37,6 +37,12 @@ config interface '{{ name }}'
 	option ip6ifaceid 'random'
 {% else %}
 	option ip6assign '0'
+{% endif %}
+{% if openwrt_preflight.mode == 'ap' and name == 'lan' and network_wan_gateway | default('') | length > 0 %}
+	option gateway '{{ network_wan_gateway }}'
+{% for dns in (network_wan_dns | default([], true) or [network_wan_gateway]) %}
+	list dns '{{ dns }}'
+{% endfor %}
 {% endif %}
 
 {% endfor %}
@@ -58,7 +64,7 @@ config interface 'wan'
 	option username '{{ pppoe_username }}'
 	option password '{{ pppoe_password }}'
 	option peerdns '1'
-	option ipv6 '0'
+	option ipv6 '{{ 1 if network_ipv6_enabled | bool else 0 }}'
 {% elif openwrt_network_wan_proto == 'static' %}
 	option ipaddr '{{ network_wan_ipaddr }}'
 	option netmask '{{ network_wan_netmask }}'

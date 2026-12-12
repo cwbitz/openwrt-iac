@@ -4,7 +4,6 @@ config defaults
 	option output 'ACCEPT'
 	option forward 'ACCEPT'
 	option drop_invalid '0'
-	option disable_ipv6 '{{ 0 if network_ipv6_enabled | bool else 1 }}'
 {% else %}
 config defaults
 	option input 'ACCEPT'
@@ -19,12 +18,10 @@ config defaults
 	option tcp_window_scaling '1'
 	option accept_redirects '0'
 	option accept_source_route '0'
-	option custom_chains '1'
-	option disable_ipv6 '{{ 0 if network_ipv6_enabled | bool else 1 }}'
 	option flow_offloading '0'
 	option flow_offloading_hw '0'
-	option tcp_reject_code '0'
-	option any_reject_code '1'
+	option tcp_reject_code 'tcp-reset'
+	option any_reject_code 'port-unreachable'
 	option auto_helper '0'
 	option auto_includes '1'
 
@@ -41,17 +38,7 @@ config zone 'wan'
 	option forward 'REJECT'
 	option log '0'
 
-{% for zone in ['lan', 'kid', 'prod', 'dev'] if zone in openwrt_vlans_active %}
-config zone '{{ zone }}'
-	option name '{{ zone }}'
-	list network '{{ zone }}'
-	option input 'ACCEPT'
-	option output 'ACCEPT'
-	option forward 'REJECT'
-	option log '0'
-
-{% endfor %}
-{% for zone in ['guest', 'iot'] if zone in openwrt_vlans_active %}
+{% for zone in openwrt_vlans_active %}
 config zone '{{ zone }}'
 	option name '{{ zone }}'
 	list network '{{ zone }}'
@@ -61,30 +48,23 @@ config zone '{{ zone }}'
 	option log '0'
 
 {% endfor %}
-{% for src in openwrt_vlans_active.keys() if not (opennds_enabled | bool and src == opennds_interface) %}
-config forwarding 'fwd_{{ src }}_wan'
-	option src '{{ src }}'
-	option dest 'wan'
+{% for redirect in firewall_redirects | default([]) %}
+config redirect '{{ redirect.sid }}'
+	option name '{{ redirect.name }}'
+	option src '{{ redirect.src }}'
+	option src_dport '{{ redirect.src_dport }}'
+	option dest '{{ redirect.dest }}'
+	option dest_ip '{{ redirect.dest_ip }}'
+	option dest_port '{{ redirect.dest_port }}'
+{% for proto in redirect.proto %}
+	list proto '{{ proto }}'
+{% endfor %}
+	option target 'DNAT'
+{% if redirect.family | default('') | length > 0 %}
+	option family '{{ redirect.family }}'
+{% endif %}
 
 {% endfor %}
-{% for dest in openwrt_vlans_active.keys() if dest != 'lan' %}
-config forwarding 'fwd_lan_{{ dest }}'
-	option src 'lan'
-	option dest '{{ dest }}'
-
-{% endfor %}
-{% if 'kid' in openwrt_vlans_active and 'prod' in openwrt_vlans_active %}
-config forwarding 'fwd_kid_prod'
-	option src 'kid'
-	option dest 'prod'
-
-{% endif %}
-{% if 'iot' in openwrt_vlans_active %}
-config forwarding 'fwd_iot_lan'
-	option src 'iot'
-	option dest 'lan'
-
-{% endif %}
 {% for rule in firewall_rules %}
 config rule '{{ rule.sid }}'
 	option name '{{ rule.name }}'
@@ -119,4 +99,10 @@ config rule '{{ rule.sid }}'
 {% endif %}
 
 {% endfor %}
+{% if opennds_enabled | default(false) | bool %}
+config include 'opennds'
+	option type 'script'
+	option path '/usr/lib/opennds/restart.sh'
+
+{% endif %}
 {% endif %}

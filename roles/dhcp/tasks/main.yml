@@ -1,22 +1,98 @@
 ---
-- name: Check the DHCP config backup
-  ansible.builtin.stat:
-    path: /etc/config/dhcp.orig
-  register: openwrt_dhcp_orig
+- name: Require a public resolver when AdGuard Home and honk are both off
+  ansible.builtin.assert:
+    that:
+      - adguardhome_enabled | bool or honk_enabled | default(false) | bool
+        or (dhcp_dnsmasq_upstreams | default([]) | length > 0)
+    fail_msg: >-
+      dhcp.dnsmasq.upstreams is empty while adguardhome_enabled and honk.enabled
+      are both false: dnsmasq would move to :53 without a public upstream, so
+      LAN name resolution would fail. Set dhcp.dnsmasq.upstreams (for example
+      [223.5.5.5, 119.29.29.29]) or enable honk or AdGuard Home.
+    quiet: true
+  when:
+    - dhcp_enabled | default(true) | bool
+    - network_mode | default('router') != 'ap'
 
-- name: Keep the original DHCP config once
-  ansible.builtin.command:
-    argv: [cp, -p, /etc/config/dhcp, /etc/config/dhcp.orig]
-  when: not openwrt_dhcp_orig.stat.exists
-  changed_when: true
+- name: Converge the LAN resolver state
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: dns_resolver
 
-- name: Render the DHCP and DNS configuration
-  ansible.builtin.template:
-    src: dhcp.j2
-    dest: /etc/config/dhcp
-    owner: root
-    group: root
-    mode: "0600"
-  notify:
-    - Restart odhcpd
-    - Restart dnsmasq
+- name: Disable DHCP and DNS on a pure AP
+  ansible.builtin.include_tasks: disable_ap_dhcp_dns.yml
+  when:
+    - network_mode | default('router') == 'ap'
+    - not (dhcp_enabled | default(true) | bool)
+
+- name: Configure DHCP and DNS
+  when: dhcp_enabled | default(true) | bool
+  block:
+    - name: Check the DHCP config backup
+      ansible.builtin.stat:
+        path: /etc/config/dhcp.orig
+      register: openwrt_dhcp_orig
+
+    - name: Keep the original DHCP config once
+      ansible.builtin.command:
+        argv: [cp, -p, /etc/config/dhcp, /etc/config/dhcp.orig]
+      when: not openwrt_dhcp_orig.stat.exists
+      changed_when: true
+
+    - name: Render the DHCP and DNS configuration
+      ansible.builtin.template:
+        src: dhcp.j2
+        dest: /etc/config/dhcp
+        owner: root
+        group: root
+        mode: "0600"
+      notify:
+        - Restart odhcpd
+        - Restart dnsmasq
+
+    - name: Read uncommitted DHCP changes
+      ansible.builtin.command:
+        argv: [uci, changes, dhcp]
+      register: openwrt_dhcp_changes
+      changed_when: false
+      check_mode: false
+
+    - name: Discard uncommitted DHCP changes
+      ansible.builtin.command:
+        argv: [uci, revert, dhcp]
+      when:
+        - openwrt_dhcp_changes.stdout | length > 0
+        - not (ansible_check_mode | default(false))
+      changed_when: true
+      notify:
+        - Restart odhcpd
+        - Restart dnsmasq
+
+    - name: Apply the DHCP and DNS handlers before checking the resolver port
+      ansible.builtin.meta: flush_handlers
+
+    - name: Wait for a resolver on UDP 53
+      ansible.builtin.command:
+        argv: [netstat, -lnu]
+      register: openwrt_dhcp_udp_listeners
+      until: openwrt_dhcp_udp_listeners.stdout is search(':53\s')
+      retries: 10
+      delay: 2
+      changed_when: false
+      check_mode: false
+      failed_when: false
+      when: not (ansible_check_mode | default(false))
+
+    - name: Fail when nothing answers on UDP 53
+      ansible.builtin.assert:
+        that:
+          - openwrt_dhcp_udp_listeners.stdout is search(':53\s')
+        fail_msg: >-
+          Nothing listens on UDP 53 after the dhcp slice: dnsmasq is on
+          {{ dhcp_dnsmasq_port }} because adguardhome_enabled declares AdGuard
+          Home as the :53 owner, but AdGuard Home is not running. Deploy the
+          adguardhome slice, or set dhcp.dnsmasq.port to 53 to keep dnsmasq
+          on the standard port.
+      when:
+        - not (ansible_check_mode | default(false))
+        - not (openwrt_dhcp_udp_listeners is skipped)

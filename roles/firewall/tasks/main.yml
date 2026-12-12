@@ -1,16 +1,8 @@
 ---
-- name: Select the firewall rules for the enabled VLANs
+- name: Select the custom firewall rules
   ansible.builtin.set_fact:
-    firewall_rules: >-
-      {{ firewall_rules_base
-         + (firewall_rules_kid if 'kid' in openwrt_vlans_active else [])
-         + (firewall_rules_guest_base if 'guest' in openwrt_vlans_active else [])
-         + (firewall_rules_guest_open
-            if ('guest' in openwrt_vlans_active
-                and not (opennds_enabled | bool and opennds_interface == 'guest')) else [])
-         + (firewall_rules_prod if 'prod' in openwrt_vlans_active else [])
-         + (firewall_rules_dev if 'dev' in openwrt_vlans_active else [])
-         + (firewall_rules_iot if 'iot' in openwrt_vlans_active else []) }}
+    firewall_rules: "{{ firewall_custom_rules | default([]) }}"
+    firewall_redirects: "{{ firewall_custom_redirects | default([]) }}"
 
 - name: Check the firewall config backup
   ansible.builtin.stat:
@@ -32,10 +24,30 @@
     mode: "0600"
   register: openwrt_firewall_config
 
+- name: Read uncommitted firewall changes
+  ansible.builtin.command:
+    argv: [uci, changes, firewall]
+  register: openwrt_firewall_changes
+  changed_when: false
+  check_mode: false
+
+- name: Discard uncommitted firewall changes
+  ansible.builtin.command:
+    argv: [uci, revert, firewall]
+  when:
+    - openwrt_firewall_changes.stdout | length > 0
+    - not (ansible_check_mode | default(false))
+  register: openwrt_firewall_revert
+  changed_when: true
+
+- name: Record whether the firewall must be restarted
+  ansible.builtin.set_fact:
+    openwrt_firewall_apply: "{{ openwrt_firewall_config.changed or openwrt_firewall_revert is changed }}"
+
 - name: Restart the firewall with the new configuration
   ansible.builtin.command:
     argv: [/etc/init.d/firewall, restart]
-  when: openwrt_firewall_config.changed
+  when: openwrt_firewall_apply | bool
   register: openwrt_firewall_restart
   changed_when: true
   failed_when: false
@@ -56,6 +68,6 @@
       /etc/init.d/firewall restart failed (rc={{ openwrt_firewall_restart.rc | default('unknown') }});
       check 'logread' on the device.
   when:
-    - openwrt_firewall_config.changed
+    - openwrt_firewall_apply | bool
     - openwrt_firewall_restart.rc | default(0) != 0
     - not (openwrt_firewall_restart.unreachable | default(false))

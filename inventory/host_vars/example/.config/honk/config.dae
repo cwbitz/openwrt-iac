@@ -1,72 +1,34 @@
-# Per-host honk configuration (operator-owned; seeded once, never overwritten).
-#
-# Copy this file to inventory/host_vars/<host>/.config/honk/config.dae and replace every
-# <PLACEHOLDER>. The honk role seeds it into /etc/honk/config.dae when the
-# device has no configuration, or still carries the package's own default; after
-# that the file belongs to the device (the Doona UI may edit it) and a re-run
-# leaves it alone. Keep your own backup and add /etc/honk/config.dae to the
-# sysupgrade keep list.
-#
-#   <SUBSCRIPTION-URL>  the provider subscription URL (a credential)
-#   <LAN-IP>            the interface address the Doona UI/API binds to
-#
-# The name regexes match the provider's own node names, which are often
-# Chinese, so the keywords stay as-is: they filter the informational
-# pseudo-nodes (fetch time, expiry date, traffic left, plan, ...) out of the
-# groups. Those entries share one throwaway endpoint, so they never carry
-# traffic and must not take part in a score or final selection.
-
-# Subscriptions in V2Ray/URL, mihomo/Clash and similar formats are accepted.
-subscription {
-    sub: '<SUBSCRIPTION-URL>' {
-        route: direct
-    }
+include {
+    global.dae
+    experimental.dae
+    subscription.dae
+    00-default-routing.dae
+    2*-routing.dae
+    99-custom-routing.dae
 }
 
-# A node can also be declared inline instead of (or next to) a subscription:
-# node {
-#     my_vps: 'hysteria2://<PASSWORD>@vps.example.com:443/?sni=vps.example.com'
-# }
+# Per-host honk entry configuration. The functional blocks live in sibling
+# files and are composed here. experimental.dae is the restart-owned native API
+# block; 00-default-routing.dae holds the DNS base and the safety rules;
+# 2*-routing.dae is the operator's exact-host slot (DNS is optional and merges
+# when present); 99-custom-routing.dae holds the operator catch-alls and loads
+# last, so a custom exact-host rule can override them.
+#
+# This entry file owns the mandatory prefix of the routing rules and their
+# fallback: honk merges the entry file's own sections before every included
+# file, and Doona's outbound-mode card can only edit the main source, so it
+# writes its catch-all right below these `(must)` rules. Keep this block to
+# `(must)` rules plus the fallback; ordinary rules belong in 99-custom-routing.dae.
+#
+# Copy this directory to inventory/host_vars/<host>/.config/honk/ and replace
+# every <PLACEHOLDER>. The honk role deploys every top-level *.dae file from
+# that directory and overwrites the device copies, so edit the inventory files,
+# not /etc/honk.
 
-# policy: select (pick in the panel, default) | min_moving_avg (lowest latency)
-# | fallback (first alive in order) | loadbalance (round robin) | score (scored
-# by connection quality). final: the group used when the selection is gone.
-group {
-    Proxy {
-        filter: !name(regex: '官网|剩余|流量|套餐|免费|订阅|到期时间|拉取于|直连|Expire Date|Traffic|ExpireDate')
-        final: Final
-        interrupt_connections: true
-    }
-    Final {
-        filter: !name(regex: '官网|剩余|流量|套餐|免费|订阅|到期时间|拉取于|直连|Expire Date|Traffic|ExpireDate')
-        policy: score
-    }
-}
-
+# Loopback listener AdGuard Home forwards non-local names to. Restart-owned, so
+# keep it in the entry file rather than a routing fragment.
 dns {
-    upstream {
-        googledns: 'https://8.8.8.8/dns-query'
-        alidns: 'udp://223.5.5.5:53' -> direct
-        # The local resolver (:53: AdGuard Home when enabled, else dnsmasq).
-        local: 'udp://127.0.0.1:53' -> direct
-    }
-    routing {
-        request {
-            qtype(https, svcb) -> reject
-            # Zones the router answers (DHCP names, local address= overrides):
-            # add one `suffix:` per zone, e.g. suffix: corp.example.
-            qname(suffix: internal, suffix: lan, suffix: local, suffix: localdomain, suffix: home.arpa, suffix: home, suffix: intranet, suffix: corp, suffix: private, suffix: test, suffix: invalid, suffix: localhost) -> local
-            qname(geosite: cn) -> alidns
-            qname(geosite: geolocation-!cn) -> googledns
-            fallback: googledns
-        }
-        response {
-            # A remote answer with a CN address is re-resolved locally so the
-            # client gets the nearest CDN.
-            upstream(googledns) && ip(geoip: cn) -> alidns
-            fallback: accept
-        }
-    }
+    bind: '127.0.0.1:53535'
 }
 
 routing {
@@ -74,12 +36,11 @@ routing {
     pname(netifd, sysntpd, odhcpd, dnsmasq) -> direct(must)
 
     # Private and CN destinations stay native. Port 53 is diverted so LAN
-    # clients are answered by honk's resolver (see the local resolver above).
+    # clients are answered by honk's resolver (see 00-default-routing.dae).
     dip(geoip: private, geoip: cn) && !dport(53) -> direct(must)
 
     # Multicast and broadcast (LAN discovery, mDNS, DHCPv6) never get proxied.
     dip(224.0.0.0/3, 'ff00::/8') -> direct(must)
-    pname(AdGuardHome) -> direct
 
     # Keep a macvlan container entirely off the proxy (e.g. a BitTorrent
     # client): uncomment and set its LAN address. Source matching is decided on
@@ -89,50 +50,6 @@ routing {
     # connections would still be proxied.
     # sip(<CONTAINER-IP>) -> direct(must)
 
-    l4proto(udp) && dport(443) -> block
-    domain(geosite: cn) -> direct
+    # The outbound a Doona mode change needs when the mode is Rule.
     fallback: Proxy
-}
-
-global {
-    # The LAN bridge; check the name with `ip a` on the device.
-    lan_interface: br-lan
-    wan_interface: auto
-    # Panel accounts and node choices live here. OpenWrt mounts /var as tmpfs,
-    # so a reboot loses them unless this points at persistent storage.
-    data_dir: '/etc/honk'
-    tls_implementation: utls
-    bootstrap_resolver: '223.5.5.5:53'
-}
-
-assets {
-    subscription {
-        ua: 'clash.meta/1.19.30'
-        interval: 86400s
-        cache: true
-    }
-    geodata {
-        geosite: 'https://gh-proxy.com/https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/release/geosite.dat'
-        geoip: 'https://gh-proxy.com/https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/release/geoip.dat'
-        route: direct
-    }
-}
-
-# Doona panel: http://<LAN-IP>:9527/. The first visit creates the admin account
-# (stored in `global.data_dir`), so no password lives in this file. For a
-# loopback-only panel use `listen: '127.0.0.1:9527'` +
-# `allow_anonymous_loopback: true` and drop `password_auth`; reach it through
-# an SSH tunnel.
-experimental {
-    native_api {
-        enabled: true
-        listen: '<LAN-IP>:9527'
-        password_auth: true
-        config_write: true
-        ui: 'embedded'
-    }
-    cache_file {
-        enabled: true
-        store_dns: true
-    }
 }

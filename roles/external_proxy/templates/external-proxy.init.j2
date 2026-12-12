@@ -1,0 +1,24 @@
+#!/bin/sh /etc/rc.common
+
+START=99
+EXTRA_COMMANDS="status"
+EXTRA_HELP="	status	Check the proxy policy state"
+
+status() {
+	ip rule show | grep -q "fwmark 0x{{ '%x' | format(external_proxy_cfg.mark | int) }} lookup {{ external_proxy_cfg.table | int }}" || return 1
+	ip -6 rule show | grep -q "fwmark 0x{{ '%x' | format(external_proxy_cfg.mark | int) }} lookup {{ external_proxy_cfg.table | int }}" || return 1
+	nft list table inet external_proxy >/dev/null 2>&1 || return 1
+}
+
+start() {
+	/usr/sbin/external-proxy
+}
+
+stop() {
+	nft delete table inet external_proxy 2>/dev/null || true
+	ip rule del fwmark {{ external_proxy_cfg.mark | int }} lookup {{ external_proxy_cfg.table | int }} priority 1000 2>/dev/null || true
+	ip -6 rule del fwmark {{ external_proxy_cfg.mark | int }} lookup {{ external_proxy_cfg.table | int }} priority 1000 2>/dev/null || true
+	ip route flush table {{ external_proxy_cfg.table | int }} 2>/dev/null || true
+	ip -6 route flush table {{ external_proxy_cfg.table | int }} 2>/dev/null || true
+	ip -6 addr del {{ external_proxy_cfg.transit_address6 }} dev {{ external_proxy_transit_interface }} 2>/dev/null || true
+}

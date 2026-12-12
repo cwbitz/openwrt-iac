@@ -1,0 +1,33 @@
+# Process-wide runtime settings and download defaults.
+global {
+    # The network slice builds a VLAN-filtering bridge, so each active
+    # network_vlans entry is a br-lan.<id> device. List every one of them,
+    # comma separated; the slice asserts the list covers the active VLANs. A
+    # hook on br-lan alone intercepts no tagged traffic.
+    lan_interface: br-lan.10
+    wan_interface: auto
+    # Panel accounts and node choices live here. OpenWrt mounts /var as tmpfs,
+    # so a reboot loses them unless this points at persistent storage.
+    data_dir: '/etc/honk'
+    # Route on the sniffed SNI/Host. The default `domain` mode verifies the
+    # sniffed name against its own DNS answer first, which a caching first
+    # resolver (AdGuard Home) and GeoDNS/CDN answers make fail, so every service
+    # rule would silently lose to the IP route.
+    dial_mode: domain++
+    tls_implementation: utls
+    bootstrap_resolver: '223.5.5.5:53'
+}
+
+# Download defaults for subscriptions and geodata.
+assets {
+    subscription {
+        ua: 'clash.meta/1.19.30'
+        interval: 86400s
+        cache: true
+    }
+    geodata {
+        geosite: 'https://gh-proxy.com/https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/release/geosite.dat'
+        geoip: 'https://gh-proxy.com/https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/release/geoip.dat'
+        route: direct
+    }
+}

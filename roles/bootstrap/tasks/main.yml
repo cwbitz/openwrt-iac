@@ -21,6 +21,8 @@
       fi
     done
     if [ -z "$missing" ]; then
+      mkdir -p "$marker_dir"
+      touch "$marker"
       echo "__OK__"
       exit 0
     fi

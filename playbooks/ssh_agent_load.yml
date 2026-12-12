@@ -7,7 +7,7 @@
   vars:
     agent_load_hosts: "{{ groups['openwrt'] | default([]) }}"
   tasks:
-    - name: "[SSHAgent] Assert the ssh-agent is reachable in this shell"
+    - name: "SSHAgent | Assert the ssh-agent is reachable in this shell"
       ansible.builtin.assert:
         that:
           - lookup('ansible.builtin.env', 'SSH_AUTH_SOCK') | length > 0
@@ -16,7 +16,7 @@
           Keychain agent and loads the connection keys), or run `make install`
           to initialize the agent in every new shell.
 
-    - name: "[SSHAgent] Collect the configured root private-key paths (per host)"
+    - name: "SSHAgent | Collect the configured root private-key paths (per host)"
       ansible.builtin.set_fact:
         agent_privkeys: >-
           {{ (agent_privkeys | default([])) +
@@ -25,55 +25,28 @@
       loop_control:
         label: "{{ item }}"
 
-    - name: "[SSHAgent] Keep the unique, non-empty private-key paths"
+    - name: "SSHAgent | Keep the unique, non-empty private-key paths"
       ansible.builtin.set_fact:
         agent_privkeys: >-
           {{ agent_privkeys | default([]) | select | unique | list }}
 
-    - name: "[SSHAgent] Warn when no private-key paths are configured"
+    - name: "SSHAgent | Warn when no private-key paths are configured"
       ansible.builtin.debug:
         msg: >-
           No root_ssh_privkey_file values found (no hosts, or empty
           configurations). Nothing to load.
       when: agent_privkeys | length == 0
 
-    - name: "[SSHAgent] Load each private key into the ssh-agent"
-      ansible.builtin.shell: |
-        set -u
-        key="${KEY/#\~/$HOME}"
-        if [ ! -f "$key" ]; then
-          echo "SKIP (missing): $key"
-          exit 0
-        fi
-        if ssh-add "$key" >/dev/null 2>&1; then
-          echo "ADDED: $key"
-        elif ssh-add - < "$key" >/dev/null 2>&1; then
-          echo "ADDED (via stdin, permissions): $key"
-        else
-          echo "FAILED: $key"
-          exit 1
-        fi
-      args:
-        executable: /bin/bash
-      environment:
-        KEY: "{{ item }}"
-      loop: "{{ agent_privkeys }}"
-      loop_control:
-        label: "{{ item }}"
-      changed_when: false
-      register: agent_load
+    - name: "SSHAgent | Load the configured private keys"
+      tags: [always]
+      ansible.builtin.include_tasks: "{{ playbook_dir }}/../roles/helpers/tasks/load_agent_keys.yml"
 
-    - name: "[SSHAgent] Show what was loaded"
-      ansible.builtin.debug:
-        msg: "{{ agent_load.results | map(attribute='stdout') | list }}"
-      when: agent_load.results | length > 0
-
-    - name: "[SSHAgent] List the identities currently held by the agent"
+    - name: "SSHAgent | List the identities currently held by the agent"
       ansible.builtin.command: ssh-add -l
       changed_when: false
       failed_when: false
       register: agent_identities
 
-    - name: "[SSHAgent] Agent identities"
+    - name: "SSHAgent | Agent identities"
       ansible.builtin.debug:
         msg: "{{ agent_identities.stdout_lines | default(['<none>']) }}"

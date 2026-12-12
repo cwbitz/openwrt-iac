@@ -1,0 +1,440 @@
+---
+- name: Install Snort3
+  community.general.apk:
+    name:
+      - snort3
+      - libdaq3
+      - coreutils-sort
+      - curl
+      - ca-bundle
+    state: present
+  register: snort3_install
+
+- name: Ensure the Snort3 directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - /etc/snort
+    - /etc/snort/rules
+    - /var/log/snort
+
+- name: Record the package default configuration checksum on first install
+  when: snort3_install.changed | bool
+  # noqa: no-handler
+  block:
+    - name: Stat the package default configuration
+      ansible.builtin.stat:
+        path: /etc/snort/snort.lua
+        checksum_algorithm: sha256
+      register: snort3_package_config
+
+    - name: Write the package default checksum
+      ansible.builtin.copy:
+        content: "{{ snort3_package_config.stat.checksum }}\n"
+        dest: /etc/snort/.snort.lua.pkg
+        mode: "0600"
+      when: snort3_package_config.stat.exists
+
+- name: Seed the per-host Snort3 configuration
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: seed_config
+  vars:
+    seed_config_tag: snort3
+    seed_config_mode: converge
+    seed_config_format: file
+    seed_config_source: "{{ snort3_config_source }}"
+    seed_config_dest: /etc/snort/snort.lua
+    seed_config_owner: root
+    seed_config_group: root
+    seed_config_file_mode: "0600"
+    seed_config_package_stamp: /etc/snort/.snort.lua.pkg
+    seed_config_notify: Restart snort
+
+- name: Ensure the Snort3 rule file exists
+  ansible.builtin.file:
+    path: /etc/snort/rules/snort3.rules
+    state: touch
+    modification_time: preserve
+    access_time: preserve
+    mode: "0644"
+  changed_when: false
+
+- name: Assert the VRT rule source carries an Oinkcode
+  ansible.builtin.assert:
+    that:
+      - snort3_rules_source != 'vrt' or snort3_oinkcode_effective | length > 0
+    fail_msg: >-
+      snort3.rules_source is vrt but vault_snort3_oinkcode is empty.
+      Put the registered or subscriber Oinkcode in vault_snort3_oinkcode
+      (make edit HOST={{ inventory_hostname }}) or use rules_source: community.
+    quiet: true
+  when: snort3_update_rules | bool
+
+- name: Read the recorded Snort rule source ETag
+  ansible.builtin.slurp:
+    src: /etc/openwrt-iac/snort3-rules.etag
+  register: snort3_rules_etag_state
+  failed_when: false
+  when: snort3_update_rules | bool
+
+- name: Fetch the Snort rules when the source changed
+  ansible.builtin.uri:
+    url: "{{ snort3_rules_url }}"
+    dest: /tmp/snort3-rules.tar.gz
+    headers: >-
+      {{ {'If-None-Match': (snort3_rules_etag_state.content | default('') | b64decode | trim)}
+         if (snort3_rules_etag_state.content | default('') | length) > 0 else {} }}
+    status_code: [200, 304]
+    timeout: 60
+  register: snort3_rules_download
+  when: snort3_update_rules | bool
+  no_log: true
+
+- name: Decide whether the Snort rules changed
+  ansible.builtin.set_fact:
+    snort3_rules_changed: "{{ (snort3_rules_download.status | default(0) | int) == 200 }}"
+  when: snort3_update_rules | bool
+
+- name: Ensure the Snort3 rule staging directory exists
+  ansible.builtin.file:
+    path: /etc/snort/rules.d
+    state: directory
+    mode: "0755"
+  when:
+    - snort3_update_rules | bool
+    - snort3_rules_changed | default(false) | bool
+
+- name: Ensure the Snort rules extraction directory exists
+  ansible.builtin.file:
+    path: /tmp/snort3-rules
+    state: directory
+    mode: "0700"
+  when:
+    - snort3_update_rules | bool
+    - snort3_rules_changed | default(false) | bool
+
+- name: Extract the Snort rules
+  ansible.builtin.command:
+    argv: [tar, -xzf, /tmp/snort3-rules.tar.gz, -C, /tmp/snort3-rules]
+  changed_when: false
+  when:
+    - snort3_update_rules | bool
+    - snort3_rules_changed | default(false) | bool
+
+- name: Locate the extracted Snort rules
+  ansible.builtin.find:
+    paths: /tmp/snort3-rules
+    patterns: "snort3-*.rules"
+    recurse: true
+    file_type: file
+  register: snort3_rules_found
+  when:
+    - snort3_update_rules | bool
+    - snort3_rules_changed | default(false) | bool
+
+- name: Stage the extracted Snort rules
+  ansible.builtin.copy:
+    src: "{{ item.path }}"
+    dest: "/etc/snort/rules.d/{{ item.path | basename }}"
+    remote_src: true
+    mode: "0644"
+  loop: "{{ snort3_rules_found.files | default([]) }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+  when:
+    - snort3_update_rules | bool
+    - snort3_rules_changed | default(false) | bool
+    - snort3_rules_found.files | default([]) | length > 0
+
+- name: Check the installed Snort rule file
+  ansible.builtin.stat:
+    path: /etc/snort/rules/snort3.rules
+  register: snort3_rules_current
+  when:
+    - snort3_update_rules | bool
+    - snort3_rules_changed | default(false) | bool
+
+- name: Back up the installed Snort rules
+  ansible.builtin.copy:
+    src: /etc/snort/rules/snort3.rules
+    dest: /etc/snort/rules/snort3.rules.prev
+    remote_src: true
+    mode: "0644"
+  when:
+    - snort3_update_rules | bool
+    - snort3_rules_changed | default(false) | bool
+    - snort3_rules_current.stat.exists | default(false)
+
+- name: Assemble the Snort rule file
+  ansible.builtin.assemble:
+    src: /etc/snort/rules.d
+    dest: /etc/snort/rules/snort3.rules
+    regexp: '\.rules$'
+    mode: "0644"
+  when:
+    - snort3_update_rules | bool
+    - snort3_rules_changed | default(false) | bool
+    - snort3_rules_found.files | default([]) | length > 0
+  notify: Restart snort
+
+- name: Drop VRT rules the packaged engine cannot load
+  ansible.builtin.lineinfile:
+    path: /etc/snort/rules/snort3.rules
+    regexp: 'soid:|file_type:JAR'
+    state: absent
+  when:
+    - snort3_update_rules | bool
+    - snort3_rules_changed | default(false) | bool
+    - snort3_rules_found.files | default([]) | length > 0
+
+- name: Remove the Snort rule staging directory
+  ansible.builtin.file:
+    path: /etc/snort/rules.d
+    state: absent
+  when:
+    - snort3_update_rules | bool
+    - snort3_rules_changed | default(false) | bool
+
+- name: Count the installed Snort rules
+  ansible.builtin.command:
+    argv: [grep, -c, 'sid:', /etc/snort/rules/snort3.rules]
+  register: snort3_rule_count
+  changed_when: false
+  failed_when: false
+  when: snort3_update_rules | bool
+
+- name: Record the installed Snort rule set
+  ansible.builtin.copy:
+    content: |
+      source={{ snort3_rule_url }}
+      files={{ snort3_rules_found.files | length }}
+      rules={{ snort3_rule_count.stdout | default('0') | int }}
+    dest: /etc/snort/rules.version
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - snort3_update_rules | bool
+    - snort3_rules_changed | default(false) | bool
+    - snort3_rules_found.files | default([]) | length > 0
+
+- name: Record the Snort rule source ETag
+  ansible.builtin.copy:
+    content: "{{ snort3_rules_download.etag | default('') }}"
+    dest: /etc/openwrt-iac/snort3-rules.etag
+    owner: root
+    group: root
+    mode: "0600"
+  when:
+    - snort3_update_rules | bool
+    - snort3_rules_changed | default(false) | bool
+    - (snort3_rules_download.etag | default('') | length) > 0
+
+- name: Drop a stale Snort rule source ETag
+  ansible.builtin.file:
+    path: /etc/openwrt-iac/snort3-rules.etag
+    state: absent
+  when:
+    - snort3_update_rules | bool
+    - snort3_rules_changed | default(false) | bool
+    - (snort3_rules_download.etag | default('') | length) == 0
+
+- name: Remove the downloaded Snort rule archive and extraction directory
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /tmp/snort3-rules.tar.gz
+    - /tmp/snort3-rules
+  when: snort3_update_rules | bool
+
+- name: Resolve the Snort3 capture interface to its kernel device
+  ansible.builtin.command:
+    argv: [uci, -q, get, "network.{{ snort3_interface | default('lan') }}.device"]
+  register: snort3_iface_device
+  changed_when: false
+  failed_when: false
+
+- name: Select the kernel device to capture
+  ansible.builtin.set_fact:
+    snort3_capture_device: >-
+      {{ (snort3_iface_device.stdout | default('', true) | trim)
+         if (snort3_iface_device.rc | default(1) == 0
+             and (snort3_iface_device.stdout | default('', true) | trim) | length > 0)
+         else (snort3_interface | default('br-lan')) }}
+
+- name: Configure the Snort3 service and capture interface
+  openwrt_uci:
+    key: "snort.snort.{{ item.key }}"
+    value: "{{ item.value }}"
+  loop:
+    - { key: enabled, value: "1" }
+    - { key: manual, value: "1" }
+    - { key: method, value: "afpacket" }
+    - { key: interface, value: "{{ snort3_capture_device }}" }
+    - { key: mode, value: "ids" }
+    - { key: logging, value: "1" }
+  loop_control:
+    label: "{{ item.key }}"
+
+- name: Validate the Snort3 configuration
+  ansible.builtin.command:
+    argv: [snort, -T, -c, /etc/snort/snort.lua]
+  register: snort3_validate
+  changed_when: false
+  failed_when: false
+
+- name: Restore the previous Snort rules after a failed validation
+  ansible.builtin.copy:
+    src: /etc/snort/rules/snort3.rules.prev
+    dest: /etc/snort/rules/snort3.rules
+    remote_src: true
+    mode: "0644"
+  when:
+    - snort3_validate.rc | default(0) != 0
+    - snort3_rules_current is defined
+    - snort3_rules_current.stat.exists
+
+- name: Fail when the Snort3 configuration is invalid
+  ansible.builtin.fail:
+    msg: >-
+      Snort3 rejected /etc/snort/snort.lua:
+      {{ snort3_validate.stderr | default('') | trim }}
+  when: snort3_validate.rc | default(0) != 0
+
+- name: Remove the Snort rules backup
+  ansible.builtin.file:
+    path: /etc/snort/rules/snort3.rules.prev
+    state: absent
+  when:
+    - snort3_update_rules | bool
+    - snort3_validate.rc | default(0) == 0
+
+- name: Read the epoch for the Snort rule update status
+  ansible.builtin.command: date +%s
+  register: snort3_status_epoch
+  changed_when: false
+  when:
+    - snort3_update_rules | bool
+    - snort3_rules_changed | default(false) | bool
+    - snort3_validate.rc | default(0) == 0
+
+- name: Record the successful Snort rule update for the metrics collector
+  ansible.builtin.copy:
+    content: |
+      last_attempt={{ snort3_status_epoch.stdout }}
+      last_success={{ snort3_status_epoch.stdout }}
+      success=1
+      http_status={{ snort3_rules_download.status | default(0) | int }}
+      rules={{ snort3_rule_count.stdout | default('0') | int }}
+    dest: /etc/snort/rules.update
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - snort3_update_rules | bool
+    - snort3_rules_changed | default(false) | bool
+    - snort3_validate.rc | default(0) == 0
+
+- name: Enable and start Snort3
+  community.general.openwrt_init:
+    name: snort
+    enabled: true
+    state: started
+  failed_when: false
+
+- name: Check whether logrotate is available for the Snort3 logs
+  ansible.builtin.command:
+    argv: [apk, info, -e, logrotate]
+  register: snort3_logrotate_pkg
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Install logrotate when the image does not carry it
+  community.general.apk:
+    name: logrotate
+    state: present
+  when: snort3_logrotate_pkg.rc | default(1) != 0
+
+- name: Install the logrotate policy for the Snort3 alert log
+  ansible.builtin.template:
+    src: logrotate.snort3.j2
+    dest: /etc/logrotate.d/snort3
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Rotate the Snort3 log daily
+  ansible.builtin.lineinfile:
+    path: /etc/crontabs/root
+    regexp: '^15 3 \* \* \* /usr/sbin/logrotate /etc/logrotate.conf$'
+    line: "15 3 * * * /usr/sbin/logrotate /etc/logrotate.conf"
+    create: true
+    mode: "0600"
+  notify: Restart cron
+
+- name: Install the Snort3 rules self-update helper
+  ansible.builtin.copy:
+    src: snort3-rules-update.sh
+    dest: /usr/sbin/snort3-rules-update
+    owner: root
+    group: root
+    mode: "0755"
+  when: snort3_self_update | bool
+
+- name: Remove the Snort3 rules self-update helper
+  ansible.builtin.file:
+    path: /usr/sbin/snort3-rules-update
+    state: absent
+  when: not (snort3_self_update | bool)
+
+- name: Store the Oinkcode for the self-updater
+  ansible.builtin.copy:
+    content: "{{ snort3_oinkcode_effective }}\n"
+    dest: /etc/snort/oinkcode
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  when:
+    - snort3_self_update | bool
+    - snort3_rules_source == 'vrt'
+
+- name: Remove the self-updater Oinkcode
+  ansible.builtin.file:
+    path: /etc/snort/oinkcode
+    state: absent
+  when: not (snort3_self_update | bool and snort3_rules_source == 'vrt')
+
+- name: Schedule the Snort3 rules self-update
+  ansible.builtin.lineinfile:
+    path: /etc/crontabs/root
+    regexp: 'snort3-rules-update'
+    line: >-
+      30 4 * * * /usr/sbin/snort3-rules-update {{ snort3_rules_source }}{{ (' ' ~ snort3_rules_version) if snort3_rules_source == 'vrt' else '' }}
+    create: true
+    mode: "0600"
+  notify: Restart cron
+  when: snort3_self_update | bool
+
+- name: Remove the Snort3 rules self-update schedule
+  ansible.builtin.lineinfile:
+    path: /etc/crontabs/root
+    regexp: 'snort3-rules-update'
+    state: absent
+    create: true
+    mode: "0600"
+  notify: Restart cron
+  when: not (snort3_self_update | bool)
+
+- name: Converge the Snort3 forwarder
+  ansible.builtin.include_tasks: forward.yml
+  when: snort3_forward_enabled | bool
+
+- name: Converge a disabled Snort3 forwarder off
+  ansible.builtin.include_tasks: forward_off.yml
+  when: not (snort3_forward_enabled | bool)

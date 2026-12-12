@@ -1,25 +1,34 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-ANS_EXTRA ?=
-ANS_LIMIT ?=
-ANS_LIMIT_ARG := $(if $(ANS_LIMIT),--limit $(ANS_LIMIT):localhost,)
+TAGS ?=
+TAGS_ARG = $(if $(TAGS),--tags $(TAGS),)
 
 ANS_PLAY := ansible-playbook
 INV      := inventory/hosts.yml
 
 export ANSIBLE_VAULT_PASSWORD_FILE := $(HOME)/.config/projects/openwrt-iac/ansible_vault_password
-VAULT_FILE ?=
 VAULT_PASSWORD_HINT := ERROR: Ansible Vault cannot decrypt this file - the password in $(ANSIBLE_VAULT_PASSWORD_FILE) is missing or incorrect. Restore the original password, or re-encrypt the vault file with the current one.
 HOST ?=
 
-HOST_IP ?=
+comma := ,
+HOST_LITERAL_BAD = $(strip $(findstring *,$(HOST))$(findstring ?,$(HOST))$(findstring [,$(HOST))$(findstring ],$(HOST))$(findstring !,$(HOST))$(findstring :,$(HOST)))
+$(if $(HOST_LITERAL_BAD),$(error HOST must be comma-separated literal host names (no Ansible pattern syntax); got '$(HOST)'))
+$(if $(word 2,$(HOST)),$(error HOST must be comma-separated literal host names (no spaces); got '$(HOST)'))
+HOST_LIST = $(strip $(subst $(comma), ,$(HOST)))
+HOST_SINGLE_GUARD = test "$$(printf '%s' '$(HOST_LIST)' | wc -w)" -le 1 || { echo "ERROR: this target needs exactly one HOST; got '$(HOST)'." >&2; exit 2; }
+DEPLOY_GROUP := openwrt
+DEPLOY_HOSTS  = $(if $(HOST),$(HOST),$(shell python3 $(CURDIR)/scripts/deploy_hosts.py $(INV) $(DEPLOY_GROUP) 2>/dev/null))
+DEPLOY_ARG    = $(if $(DEPLOY_HOSTS),--limit '$(DEPLOY_HOSTS)$(comma)localhost',)
 
-$(foreach v,HOST HOST_IP,$(if $(filter environment,$(origin $(v))),$(warning $(v) is inherited from the environment; pass $(v)=... explicitly if unintended)))
+IP ?=
+REBUILD ?=
 
-KNOWN_HOSTS ?= $(HOME)/.ssh/known_hosts
+$(foreach v,HOST IP,$(if $(filter environment,$(origin $(v))),$(warning $(v) is inherited from the environment; pass $(v)=... explicitly if unintended)))
+
 
 EFFECTIVE_HOST = $(if $(HOST),$(HOST),$(shell ansible-inventory -i $(INV) --list 2>/dev/null | python3 -c 'import json,sys; h=list(json.load(sys.stdin).get("_meta",{}).get("hostvars",{}) or {}); print(h[0] if len(h)==1 else "")'))
+INVENTORY_HOST_COUNT = $(or $(shell ansible-inventory -i $(INV) --list 2>/dev/null | python3 -c 'import json,sys; print(len(json.load(sys.stdin).get("_meta",{}).get("hostvars",{}) or {}))' 2>/dev/null),0)
 
 SSHPASS_BIN ?= $(HOME)/.local/bin/sshpass
 
@@ -64,23 +73,26 @@ define SSH_AGENT_PREPARE
 endef
 
 .PHONY: help install \
-        vault-init host-init vault-edit vault-view \
+        vault-init prep edit view \
         dry-run deploy python-install python-remove print
 
 .PHONY: ensure-sshpass ensure-keychain keychain-fetch verify-keychain-pin \
-        ensure-ansible-collections agent-needed agent-fallback agent-ensure \
+        ensure-ansible-collections install-sshpass-local check-deps \
+        agent-needed agent-fallback agent-ensure \
         agent-check ssh-agent-load agent-setup lint
+
+HELP_TARGETS := install prep edit view \
+                deploy dry-run print \
+                help
 
 help: ## Show this help
 	@printf '\nUsage: make <target> [VAR=value ...]\n\n'
-	@awk 'BEGIN {FS = ":.*?## "} \
-		/^[a-zA-Z0-9_-]+:.*?## / { if ($$1 == "help") { hd = $$2; next } \
-			printf "  \033[36m%-25s\033[0m %s\n", $$1, $$2 } \
-		END { printf "  \033[36m%-25s\033[0m %s\n", "help", hd }' \
+	@awk -v order="$(HELP_TARGETS)" 'BEGIN { FS = ":.*?## "; n=split(order, a, " "); for (i=1;i<=n;i++) rank[a[i]]=i } \
+		/^[a-zA-Z0-9_-]+:.*?## / { if ($$1 in rank) desc[$$1]=$$2 } \
+		END { for (i=1;i<=n;i++) { t=a[i]; if (t in desc) printf "  \033[36m%-25s\033[0m %s\n", t, desc[t] } }' \
 		$(MAKEFILE_LIST)
 	@printf '\n'
-
-install: ## Install the pinned toolchain, collections, and control-node dependencies
+install: ## Install the pinned toolchain, Ansible collections and control-node dependencies
 	@if command -v mise >/dev/null 2>&1; then \
 		echo "installing pinned toolchain with mise..."; \
 		mise install; \
@@ -173,41 +185,46 @@ agent-setup: ensure-keychain
 	} >> "$$rc"; \
 	echo "agent-setup: appended Keychain block to $$rc (run: source $$rc)"
 
-host-init: vault-init ## Scaffold host_vars/<HOST> + the inventory entry (HOST default openwrt-main, HOST_IP default CHANGE_ME_HOST_IP), FORCE=1 replaces an existing entry
-	@host="$(HOST)"; host="$${host:-openwrt-main}"; ip="$(HOST_IP)"; ip="$${ip:-CHANGE_ME_HOST_IP}"; \
+prep: vault-init ## Scaffold a device: inventory entry and host_vars pair; HOST=<host>, IP=<address>, FORCE=1 overwrites
+	@$(HOST_SINGLE_GUARD); host="$(EFFECTIVE_HOST)"; \
+	if [ -z "$$host" ] && [ "$(INVENTORY_HOST_COUNT)" -gt 1 ]; then \
+		echo "ERROR: $(INV) holds $(INVENTORY_HOST_COUNT) hosts; pass HOST=<hostname>." >&2; exit 1; \
+	fi; \
+	[ -n "$$host" ] || host="openwrt-main"; ip="$(IP)"; ip="$${ip:-CHANGE_ME_HOST_IP}"; \
 	set -e; \
-	[ -e "$(INV)" ] || { python3 $(CURDIR)/scripts/render_clean_template.py inventory/hosts.yml.example "$(INV)"; echo "host-init: created $(INV) from example (comments stripped)"; }; \
+	[ -e "$(INV)" ] || { python3 $(CURDIR)/scripts/render_clean_template.py inventory/hosts.yml.example "$(INV)"; echo "prep: created $(INV) from example (comments stripped)"; }; \
 	dir="inventory/host_vars/$$host"; \
 	mkdir -p "$$dir"; \
 	if [ -e "$$dir/main.yml" ]; then \
-		echo "host-init: $$dir/main.yml exists, kept"; \
+		echo "prep: $$dir/main.yml exists, kept"; \
 	else \
 		python3 $(CURDIR)/scripts/render_clean_template.py --strip-blank-lines inventory/host_vars/example/main.yml "$$dir/main.yml"; \
-		echo "host-init: wrote $$dir/main.yml (from example, comment-free)"; \
+		echo "prep: wrote $$dir/main.yml (from example, comment-free)"; \
 	fi; \
 	if [ -e "$$dir/vault.yml" ]; then \
-		echo "host-init: $$dir/vault.yml exists, kept"; \
+		echo "prep: $$dir/vault.yml exists, kept"; \
 	else \
 		python3 $(CURDIR)/scripts/render_clean_template.py --strip-blank-lines inventory/host_vars/example/vault.yml.example "$$dir/vault.yml"; \
+		python3 $(CURDIR)/scripts/sort_vault_keys.py "$$dir/vault.yml" >/dev/null; \
 		ansible-vault encrypt "$$dir/vault.yml"; \
-		echo "host-init: wrote encrypted $$dir/vault.yml"; \
+		echo "prep: wrote encrypted $$dir/vault.yml"; \
 	fi; \
 	mkdir -p "$$dir/.config"; \
 	for item in inventory/host_vars/example/.config/*; do \
 		[ -e "$$item" ] || continue; \
 		dest="$$dir/.config/$$(basename "$$item")"; \
 		if [ -e "$$dest" ]; then \
-			echo "host-init: $$dest exists, kept"; \
+			echo "prep: $$dest exists, kept"; \
 		else \
 			cp -R "$$item" "$$dest"; \
-			echo "host-init: wrote $$dest"; \
+			echo "prep: wrote $$dest"; \
 		fi; \
 	done; \
 	python3 $(CURDIR)/scripts/ensure_inventory_host.py "$(INV)" "$$host" --ansible-host "$$ip" $(if $(FORCE),--force); \
-	echo "host-init: scaffolded $$dir (ansible_host: $$ip in $(INV))"; \
-	echo "host-init: next: make vault-edit VAULT_FILE=$$dir/vault.yml   verify: make print HOST=$$host"
+	echo "prep: scaffolded $$dir (ansible_host: $$ip in $(INV))"; \
+	echo "prep: next: make edit HOST=$$host   verify: make print HOST=$$host"
 
-vault-init: ## One-time: generate the vault password (idempotent)
+vault-init:
 	@mkdir -p $(dir $(ANSIBLE_VAULT_PASSWORD_FILE))
 	@if [ ! -s $(ANSIBLE_VAULT_PASSWORD_FILE) ]; then \
 		openssl rand -base64 32 > $(ANSIBLE_VAULT_PASSWORD_FILE); \
@@ -224,13 +241,10 @@ vault-init: ## One-time: generate the vault password (idempotent)
 			|| { printf '%s\n' "$(VAULT_PASSWORD_HINT)" >&2; exit 1; }; \
 	fi
 
-vault-edit: vault-init ## Edit a per-host vault (keys re-sorted alphabetically; refuses a save when the vault changed during the edit; VAULT_FILE=<path> or HOST=)
-	@host="$(EFFECTIVE_HOST)"; \
-	if [ -n "$(VAULT_FILE)" ]; then f="$(VAULT_FILE)"; \
-	else \
-		test -n "$$host" || { echo "ERROR: cannot determine HOST (inventory has no single host); pass VAULT_FILE=<path> or HOST=<hostname>." >&2; exit 1; }; \
-		f="inventory/host_vars/$$host/vault.yml"; \
-	fi; \
+edit: vault-init ## Edit a device's vault, plaintext encrypted first; HOST=<host>
+	@$(HOST_SINGLE_GUARD); host="$(EFFECTIVE_HOST)"; \
+	test -n "$$host" || { echo "ERROR: cannot determine HOST (inventory has no single host); pass HOST=<hostname>." >&2; exit 1; }; \
+	f="inventory/host_vars/$$host/vault.yml"; \
 	if [ ! -f "$$f" ]; then echo "No such vault file: $$f" >&2; exit 1; fi; \
 	if grep -q 'ANSIBLE_VAULT' "$$f"; then :; else \
 		echo "Encrypting plaintext $$f before editing..."; \
@@ -238,13 +252,10 @@ vault-edit: vault-init ## Edit a per-host vault (keys re-sorted alphabetically; 
 	fi; \
 	python3 $(CURDIR)/scripts/edit_vault.py "$$f"
 
-vault-view: vault-init ## View a per-host vault (read-only; VAULT_FILE=<path> or HOST=)
-	@host="$(EFFECTIVE_HOST)"; \
-	if [ -n "$(VAULT_FILE)" ]; then f="$(VAULT_FILE)"; \
-	else \
-		test -n "$$host" || { echo "ERROR: cannot determine HOST (inventory has no single host); pass VAULT_FILE=<path> or HOST=<hostname>." >&2; exit 1; }; \
-		f="inventory/host_vars/$$host/vault.yml"; \
-	fi; \
+view: vault-init ## Print a device vault; HOST=<host>
+	@$(HOST_SINGLE_GUARD); host="$(EFFECTIVE_HOST)"; \
+	test -n "$$host" || { echo "ERROR: cannot determine HOST (inventory has no single host); pass HOST=<hostname>." >&2; exit 1; }; \
+	f="inventory/host_vars/$$host/vault.yml"; \
 	printf '\n\033[1m== %s ==\033[0m\n' "$$f"; \
 	if [ ! -f "$$f" ]; then echo "No such vault file: $$f" >&2; exit 1; fi; \
 	if grep -q 'ANSIBLE_VAULT' "$$f"; then \
@@ -310,7 +321,7 @@ agent-check: ensure-keychain
 	fi
 
 .PHONY: test
-test: ## Run the unit tests for the control-node helpers
+test:
 	pytest -q tests
 
 lint: vault-init validate-knobs
@@ -332,21 +343,37 @@ lint: vault-init validate-knobs
 	fi
 	python3 scripts/audit_example_knobs.py
 	python3 scripts/check_host_keys.py
+	python3 scripts/check_honk_pairing.py
 	python3 scripts/check_repo_privacy.py
 	python3 scripts/check_script_modes.py
 	@tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
 	PYTHONPYCACHEPREFIX="$$tmp" python3 -m py_compile library/*.py roles/*/files/*.py
 	gitleaks dir . --config .gitleaks.toml --no-banner --redact
 
-.PHONY: hostkey-init
-hostkey-init: vault-init ## Trust/refresh every inventory host's SSH host key in known_hosts (FORCE=1 replaces a changed key)
+.PHONY: rebuild-reset
+rebuild-reset:
+	@if [ -n "$(REBUILD)" ]; then \
+		echo "REBUILD=1: a changed host key will be accepted, cached facts and generated state are dropped"; \
+		echo "           delete host-returned secrets from vault.yml (tokens, setup keys) before the first run"; \
+		rm -rf .cache/facts; \
+	fi
+
+.PHONY: hostkeys
+hostkeys: vault-init
 	@set -e; \
 	test -f $(INV) || { echo "ERROR: $(INV) missing — copy inventory/hosts.yml.example to inventory/hosts.yml first." >&2; exit 1; }; \
-	nh="$(KNOWN_HOSTS)"; mkdir -p "$$(dirname "$$nh")"; targets=$$(mktemp); tmp=$$(mktemp); pub=$$(mktemp); failures=0; \
-	trap 'rm -f "$$targets" "$$tmp" "$$pub"' EXIT; \
+	nh="$(HOME)/.ssh/known_hosts"; mkdir -p "$$(dirname "$$nh")"; targets=$$(mktemp); tmp=$$(mktemp); pub=$$(mktemp); keep=$$(mktemp); failures=0; \
+	trap 'rm -f "$$targets" "$$tmp" "$$pub" "$$keep"' EXIT; \
 	if [ -f "$$nh" ]; then cp "$$nh" "$$tmp"; else : > "$$tmp"; fi; \
+	if [ -n "$(HOST)" ]; then \
+		ansible -i $(INV) --list-hosts '$(HOST)' 2>/dev/null \
+			| tail -n +2 | awk '$$1=$$1' | sed '/^$$/d' > "$$keep"; \
+		want="$$(printf '%s' '$(HOST_LIST)' | wc -w)"; \
+		got="$$(wc -l < "$$keep")"; \
+		[ "$$got" -eq "$$want" ] || { echo "ERROR: HOST '$(HOST)' contains a host that is not in $(INV)." >&2; exit 1; }; \
+	fi; \
 	ansible-inventory -i $(INV) --list 2>/dev/null \
-		| python3 -c 'import json,sys; hv=json.load(sys.stdin).get("_meta", {}).get("hostvars", {}); [print("\t".join((n, str(v.get("ansible_host") or n), str(v.get("ansible_port") or 22)))) for n, v in sorted(hv.items())]' > "$$targets"; \
+		| python3 -c 'import json,sys; hv=json.load(sys.stdin).get("_meta", {}).get("hostvars", {}); keep=set(open(sys.argv[1]).read().split()) if len(sys.argv) > 1 else set(); [print("\t".join((n, str(v.get("ansible_host") or n), str(v.get("ansible_port") or 22)))) for n, v in sorted(hv.items()) if (n in keep or (not keep and not (v.get("is_test_host") or False)))]' "$$keep" > "$$targets"; \
 	test -s "$$targets" || { echo "ERROR: no hosts resolved from $(INV)." >&2; exit 1; }; \
 	while IFS=$$'\t' read -r name host port; do \
 		[ -n "$$name" ] || continue; \
@@ -359,8 +386,11 @@ hostkey-init: vault-init ## Trust/refresh every inventory host's SSH host key in
 		new=$$(printf '%s\n' "$$keys" | awk '{print $$2" "$$3}' | sort); \
 	printf '%s\n' "$$keys" | awk '{print $$2" "$$3}' > "$$pub"; \
 	ssh-keygen -lf "$$pub" 2>/dev/null | sed 's/^/  fingerprint: /' >&2 || true; \
-		if [ -n "$$old" ] && [ -n "$$(comm -23 <(printf '%s\n' "$$old") <(printf '%s\n' "$$new"))" ] && [ "$(FORCE)" != "1" ]; then \
-			echo "ERROR: host key changed for $$key; verify the fingerprint, then re-run with FORCE=1" >&2; failures=1; continue; \
+		if [ -n "$$old" ] && [ -n "$$(comm -23 <(printf '%s\n' "$$old") <(printf '%s\n' "$$new"))" ]; then \
+			if [ "$(FORCE)" != "1" ] && [ "$(REBUILD)" != "1" ]; then \
+				echo "ERROR: host key changed for $$key; verify the fingerprint, then re-run with FORCE=1 (or REBUILD=1 after a host rebuild)" >&2; failures=1; continue; \
+			fi; \
+			echo "  changed: replacing the recorded key" >&2; \
 		fi; \
 		ssh-keygen -R "$$key" -f "$$tmp" >/dev/null 2>&1 || true; \
 		printf '%s\n' "$$keys" >> "$$tmp"; \
@@ -371,26 +401,28 @@ hostkey-init: vault-init ## Trust/refresh every inventory host's SSH host key in
 	[ "$$failures" -eq 0 ] || { echo "some host keys were not refreshed; known_hosts updated for the rest" >&2; exit 1; }; \
 	echo "host keys refreshed in $$nh"
 
-dry-run: vault-init hostkey-init validate-knobs agent-fallback ## Dry-run (--check --diff; bootstrap and Python service helpers are skipped; ANS_EXTRA=<extra -e vars>)
+dry-run: vault-init rebuild-reset hostkeys validate-knobs agent-fallback ## Preview the deploy with --check --diff; HOST=<hosts>, TAGS=<tags>
 	@test -f $(INV) || { echo "ERROR: $(INV) missing — copy inventory/hosts.yml.example to inventory/hosts.yml first."; exit 1; }
+	@test -n "$(DEPLOY_HOSTS)" || { echo "ERROR: every device is is_test_host: true; pass HOST=<name> to target a test device deliberately." >&2; exit 1; }
 	@echo "WARNING: bootstrap (raw) and the state-changing Python helpers are skipped in check mode;" >&2
 	@echo "         templates and UCI modules preview normally; install the Python runtime first." >&2
-	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/openwrt.yml $(ANS_LIMIT_ARG) $(ANS_EXTRA) --check --diff
+	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/openwrt.yml $(DEPLOY_ARG) $(TAGS_ARG) --check --diff
 
-deploy: install vault-init hostkey-init validate-knobs agent-fallback ## Configure the OpenWrt device(s); ANS_LIMIT=<host> to target one; ANS_EXTRA=<extra -e vars>
+deploy: install vault-init rebuild-reset hostkeys validate-knobs agent-fallback ## Configure the OpenWrt devices; HOST=<hosts>, TAGS=<tags>; skips is_test_host: true devices unless HOST is given
 	@test -f $(INV) || { echo "ERROR: $(INV) missing — copy inventory/hosts.yml.example to inventory/hosts.yml first."; exit 1; }
-	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/openwrt.yml $(ANS_LIMIT_ARG) $(ANS_EXTRA)
+	@test -n "$(DEPLOY_HOSTS)" || { echo "ERROR: every device is is_test_host: true; pass HOST=<name> to target a test device deliberately." >&2; exit 1; }
+	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/openwrt.yml $(DEPLOY_ARG) $(TAGS_ARG)
 
-python-install: vault-init hostkey-init agent-fallback ## Provision only the Python runtime used by the target-side modules; ANS_LIMIT=<host> to target one
+python-install: vault-init hostkeys agent-fallback
 	@test -f $(INV) || { echo "ERROR: $(INV) missing — copy inventory/hosts.yml.example to inventory/hosts.yml first."; exit 1; }
-	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/python_bootstrap.yml $(ANS_LIMIT_ARG) $(ANS_EXTRA)
+	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/python_bootstrap.yml $(DEPLOY_ARG)
 
-python-remove: vault-init hostkey-init agent-fallback ## Roll back the Python runtime installed by this project; ANS_LIMIT=<host> to target one
+python-remove: vault-init hostkeys agent-fallback
 	@test -f $(INV) || { echo "ERROR: $(INV) missing — copy inventory/hosts.yml.example to inventory/hosts.yml first."; exit 1; }
 	@echo "WARNING: removing the Python runtime makes the target-side Ansible modules unusable until 'make deploy' reinstalls it." >&2
-	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/python_remove.yml $(ANS_LIMIT_ARG) $(ANS_EXTRA)
+	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/python_remove.yml $(DEPLOY_ARG)
 
-print: vault-init ## Print resolved host vars (incl. decrypted vault)
+print: vault-init ## Print a device's resolved variables, including decrypted vault values; HOST=<host>
 	@test -f $(INV) || { echo "ERROR: $(INV) missing — copy inventory/hosts.yml.example to inventory/hosts.yml first."; exit 1; }
 	@host="$(EFFECTIVE_HOST)"; \
 	test -n "$$host" || { echo "ERROR: HOST is required (inventory has no single host), e.g. HOST=openwrt-main"; exit 1; }; \

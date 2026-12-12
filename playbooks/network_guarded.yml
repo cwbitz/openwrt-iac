@@ -1,0 +1,84 @@
+---
+# Guarded network apply: back up the running config, arm a dead-man switch on
+# the device, apply ONLY the network slice, then confirm and cancel the switch.
+#
+#   ansible-playbook -i inventory/hosts.yml playbooks/network_guarded.yml \
+#     --tags network,always -e target_host=<device> -e guard_seconds=600
+#
+# The switch restores the backup config unless the last play reaches the device
+# and cancels it, so an unreachable or failed run recovers without console.
+- name: "Probe the target connection"
+  import_playbook: connectivity_probe.yml
+
+- name: "Arm the network rollback guard"
+  hosts: "{{ target_host | default('openwrt-main') }}"
+  gather_facts: false
+  become: false
+  tags: [always]
+  tasks:
+    - name: "Guard: restrict the run to the network slice"
+      ansible.builtin.assert:
+        that:
+          - "'network' in ansible_run_tags or 'all' in ansible_run_tags"
+        fail_msg: >-
+          Run this playbook with `--tags network,always`; it must not apply the
+          other slices while the management path is at risk.
+        quiet: true
+
+    - name: "Guard: keep a known-good copy of the network config"
+      ansible.builtin.copy:
+        src: /etc/config/network
+        dest: /root/network.pre-apply
+        remote_src: true
+        mode: "0600"
+
+    - name: "Guard: ensure the helper directory exists"
+      ansible.builtin.file:
+        path: /usr/lib/openwrt-iac
+        state: directory
+        mode: "0755"
+
+    - name: "Guard: install the dead-man switch"
+      ansible.builtin.copy:
+        src: ../scripts/network-guard.sh
+        dest: /usr/lib/openwrt-iac/network-guard.sh
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: "Guard: start the dead-man switch detached"
+      ansible.builtin.shell: >-
+        rm -f /tmp/network-guard-keep;
+        setsid /usr/lib/openwrt-iac/network-guard.sh {{ guard_seconds | default(600) }}
+        >/tmp/network-guard.log 2>&1 &
+      args:
+        executable: /bin/sh
+      async: 10
+      poll: 0
+      changed_when: true
+      # noqa: command-instead-of-shell (the guard must survive the SSH session)
+
+- name: "Apply the network slice and confirm the management path"
+  import_playbook: openwrt.yml
+
+- name: "Confirm the run and cancel the rollback"
+  hosts: "{{ target_host | default('openwrt-main') }}"
+  gather_facts: false
+  become: false
+  tags: [always]
+  tasks:
+    - name: "Guard: cancel the dead-man switch"
+      ansible.builtin.shell: |
+        set -u
+        touch /tmp/network-guard-keep
+        # Build the path in two pieces: pkill -f matches the command line of the
+        # shell that runs it, so the full path must not appear literally here.
+        g=/usr/lib/openwrt-iac/network-gua
+        g=${g}rd.sh
+        pkill -f "$g" >/dev/null 2>&1 || true
+        sleep 1
+        pgrep -f "$g" >/dev/null 2>&1 || rm -f /tmp/network-guard-keep
+        rm -f "$g"
+      args:
+        executable: /bin/sh
+      changed_when: false

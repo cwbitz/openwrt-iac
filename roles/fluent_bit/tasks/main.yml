@@ -1,0 +1,56 @@
+---
+- name: Validate the IDS forwarder instance
+  ansible.builtin.assert:
+    that:
+      - fluent_bit_engine is defined and (fluent_bit_engine | string | trim | length > 0)
+      - fluent_bit_source is defined and (fluent_bit_source | string | trim | length > 0)
+      - fluent_bit_url is defined and (fluent_bit_url | string) is match('^https?://[^\s]+$')
+      - fluent_bit_format is defined and fluent_bit_format in ['ndjson', 'loki']
+      - fluent_bit_metrics_port is defined and fluent_bit_metrics_port | int >= 1024
+      - fluent_bit_max_pending_bytes is defined and fluent_bit_max_pending_bytes | int >= 1048576
+      - fluent_bit_timeout is defined and fluent_bit_timeout | int >= 1
+    fail_msg: >-
+      The IDS forwarder has invalid settings: source and url are required, url
+      must be http(s), format must be ndjson or loki, metrics_port must be >=
+      1024, max_pending_bytes must be >= 1 MiB, and timeout must be >= 1.
+    quiet: true
+
+- name: Resolve the forwarder endpoint
+  ansible.builtin.set_fact:
+    fluent_bit_url_scheme: "{{ fluent_bit_url | urlsplit('scheme') }}"
+    fluent_bit_url_host: "{{ fluent_bit_url | urlsplit('hostname') }}"
+    fluent_bit_url_path: "{{ fluent_bit_url | urlsplit('path') | default('/', true) }}"
+    fluent_bit_url_port: >-
+      {{ fluent_bit_url | urlsplit('port')
+         | default(443 if (fluent_bit_url | urlsplit('scheme')) == 'https' else 80, true) }}
+    fluent_bit_url_tls: "{{ (fluent_bit_url | urlsplit('scheme')) == 'https' }}"
+
+- name: Install Fluent Bit
+  community.general.apk:
+    name: fluent-bit
+    state: present
+  register: fluent_bit_pkg
+
+- name: Ensure the Fluent Bit and state directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - /etc/fluent-bit
+
+- name: Render the Fluent Bit configuration
+  ansible.builtin.template:
+    src: fluent-bit.yaml.j2
+    dest: "{{ fluent_bit_config }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  register: fluent_bit_config_result
+
+- name: Enable and start Fluent Bit
+  community.general.openwrt_init:
+    name: fluent-bit
+    enabled: true
+    state: "{{ 'restarted' if (fluent_bit_pkg.changed or fluent_bit_config_result.changed) else 'started' }}"

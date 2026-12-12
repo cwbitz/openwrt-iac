@@ -1,2 +1,17 @@
 ---
-honk_config_source: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/honk/config.dae"
+honk_config_dir: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/honk"
+honk_config_entry: "{{ honk_config_dir }}/config.dae"
+honk_config_subscription_source: "{{ honk_config_dir }}/subscription.dae"
+honk_config_routing_source: "{{ honk_config_dir }}/00-default-routing.dae"
+honk_config_global_source: "{{ honk_config_dir }}/global.dae"
+honk_config_experimental_source: "{{ honk_config_dir }}/experimental.dae"
+honk_config_reload_sources: >-
+  {{ (query('ansible.builtin.fileglob', honk_config_dir ~ '/*.dae')
+      | difference([honk_config_global_source, honk_config_experimental_source]))
+     | sort }}
+honk_ui_secret: "{{ vault_honk_ui_secret | default('', true) }}"
+honk_self_protection_enabled: >-
+  {{ (honk_enabled | default(false) | bool)
+     and (network_mode | default('router')) == 'router' }}
+honk_self_protection_file: /etc/honk/10-self-protection.dae
+honk_self_protection_script: /usr/libexec/honk-self-protection

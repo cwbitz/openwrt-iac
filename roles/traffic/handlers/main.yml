@@ -1,0 +1,8 @@
+---
+- name: Restart nlbwmon
+  ansible.builtin.command: /etc/init.d/nlbwmon restart
+  changed_when: true
+
+- name: Restart vnstat
+  ansible.builtin.command: /etc/init.d/vnstat restart
+  changed_when: true

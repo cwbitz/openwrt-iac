@@ -1,0 +1,59 @@
+service:
+  flush: 1
+  log_level: info
+  parsers_file: /etc/fluent-bit/parsers.conf
+  http_server: on
+  http_listen: 127.0.0.1
+  http_port: {{ fluent_bit_metrics_port }}
+
+pipeline:
+  inputs:
+    - name: tail
+      path: {{ fluent_bit_source }}
+      tag: {{ fluent_bit_engine }}
+      parser: json
+      db: {{ fluent_bit_db }}
+      read_from_head: false
+      mem_buf_limit: {{ (fluent_bit_max_pending_bytes | int / 1048576) | round(0, 'ceil') | int }}M
+      skip_long_lines: on
+
+  filters:
+    - name: record_modifier
+      match: "*"
+      record:
+        - job {{ fluent_bit_engine }}
+        - host {{ ansible_hostname | default(inventory_hostname) }}
+        - device {{ inventory_hostname }}
+
+  outputs:
+{% if fluent_bit_format == 'loki' %}
+    - name: loki
+      match: "*"
+      host: {{ fluent_bit_url_host }}
+      port: {{ fluent_bit_url_port }}
+      uri: {{ fluent_bit_url_path }}
+      tls: {{ 'on' if fluent_bit_url_tls else 'off' }}
+      tls.verify: on
+      tls.ca_file: /etc/ssl/certs/ca-certificates.crt
+      labels: job={{ fluent_bit_engine }}
+      label_keys: $job,$host,$device
+      remove_keys: job,host,device
+      retry_limit: false
+{% else %}
+    - name: http
+      match: "*"
+      host: {{ fluent_bit_url_host }}
+      port: {{ fluent_bit_url_port }}
+      uri: {{ fluent_bit_url_path }}
+      tls: {{ 'on' if fluent_bit_url_tls else 'off' }}
+      tls.verify: on
+      tls.ca_file: /etc/ssl/certs/ca-certificates.crt
+      format: json_lines
+      header:
+        - "Content-Type application/x-ndjson"
+{% if fluent_bit_token | default('', true) | length > 0 %}
+        - "Authorization Bearer {{ fluent_bit_token }}"
+{% endif %}
+      retry_limit: false
+      net.io_timeout: {{ fluent_bit_timeout }}
+{% endif %}

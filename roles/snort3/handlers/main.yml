@@ -1,0 +1,11 @@
+---
+- name: Restart snort
+  ansible.builtin.command:
+    argv: [/etc/init.d/snort, restart]
+  changed_when: false
+  failed_when: false
+
+- name: Restart cron
+  community.general.openwrt_init:
+    name: cron
+    state: restarted

@@ -1,44 +1,62 @@
 # ==============================================================================
 # Per-host secrets schema (inventory/host_vars/example/vault.yml.example)
 # ==============================================================================
-# `make host-init HOST=<host>` copies this schema into <host>/vault.yml and
-# encrypts it; edit it with `make vault-edit`. Never commit the real vault.yml
-# (even encrypted); `make vault-init` creates the password file.
+# `make prep HOST=<host>` copies this schema into <host>/vault.yml,
+# sorts the top-level keys alphabetically and encrypts it; edit it with
+# `make edit HOST=<host>`. Never commit the real vault.yml (even
+# encrypted); `make vault-init` creates the password file.
 #
-# Wi-Fi keys (and vault_opennds_faskey when openNDS is enabled) are generated
-# into this file on the first run when left empty.
+# Values left empty are generated on the first run when their consumer is
+# active: the Wi-Fi keys when the VLAN publishes a band and `wireless.enabled`
+# is true, `vault_opennds_faskey` when `opennds_enabled` is true, and
+# `vault_honk_ui_secret` when `honk_enabled` is true.
 # ==============================================================================
 
 # --- Operator-set values -----------------------------------------------------
 # Root password for the connection probe (empty when an SSH key is used).
 vault_root_password: ""
-# The root SSH key PATHS are non-secret and live in
-# inventory/host_vars/<host>/main.yml (root_ssh_pubkey_file /
-# root_ssh_privkey_file); only the password above stays in this file.
 
 # --- WAN (network_wan_proto: pppoe) -------------------------------------------
-# REQUIRED for the main router; the role fails fast when one is missing. The
-# account name is non-secret and lives in main.yml (pppoe_username).
+# REQUIRED for the main router; the secrets slice fails fast when one is
+# missing. Both the account name and the password live here.
+vault_pppoe_username: ""
 vault_pppoe_password: ""
 
-# --- Roaming ----------------------------------------------------------------
-# An AP must carry the SAME Wi-Fi keys as the main router: copy them here before
-# the first run, otherwise each device generates its own and clients cannot roam.
-#   vault_wifi_lan_key: ""
-#   vault_wifi_kid_key: ""
-#   vault_wifi_guest_key: ""
-#   vault_wifi_iot_key: ""
+# --- Wi-Fi --------------------------------------------------------------------
+# Per-interface, per-band WPA keys: vault_wifi_key.<interface>.<band>
+# (2g/5g/6g). An AP that should roam with the main router MUST carry the same
+# entries: copy them into the AP's vault before the first run.
+vault_wifi_key:
+  guest:
+    2g: ""
+    5g: ""
+  iot:
+    2g: ""
+  kid:
+    2g: ""
+    5g: ""
+  lan:
+    2g: ""
+    5g: ""
 
 # --- openNDS captive portal (used only while opennds_enabled) ----------------
 # The operator-set voucher/account lists the role feeds to openNDS; empty = none.
-#   vault_opennds_accounts: []
-#   vault_opennds_vouchers: []
+# `vault_opennds_faskey` is generated when the slice is enabled.
+vault_opennds_accounts: []
+vault_opennds_faskey: ""
+vault_opennds_vouchers: []
 
-# ==============================================================================
-# Secrets written by the role (fill-if-empty; never rotated)
-# ==============================================================================
-#   vault_wifi_<vlan>_key        per-VLAN WPA3 passphrase, generated when that
-#                                VLAN is enabled
-#   vault_opennds_faskey         local FAS pre-shared key, generated when
-#                                opennds_enabled
-# ==============================================================================
+# --- honk ---------------------------------------------------------------------
+# Native API static token, injected into the read-only secrets include when
+# honk_enabled; empty is generated on the first run.
+vault_honk_ui_secret: ""
+
+# --- Snort3 VRT rules (optional) ----------------------------------------------
+# Oinkcode from snort.org. Leave empty for the free Snort community rules; set
+# snort3_rule_url to the VRT registered/subscriber snapshot URL to have the
+# role append ?oinkcode=<value> automatically.
+vault_snort3_oinkcode: ""
+
+# Bearer token for the Snort3 alert forwarder; empty sends no Authorization
+# header.
+vault_snort3_forward_token: ""
