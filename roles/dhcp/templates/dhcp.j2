@@ -6,7 +6,7 @@ config odhcpd 'odhcpd'
 	option enable_tz '1'
 	option loglevel '4'
 
-{% for iface, vlan in openwrt_vlans_active.items() %}
+{% for iface, vlan in openwrt_vlans_active.items() if vlan.dhcp | default(true) | bool %}
 config dnsmasq 'dnsmasq_{{ iface }}'
 	list interface '{{ iface }}'
 	option nonwildcard '1'
@@ -16,7 +16,7 @@ config dnsmasq 'dnsmasq_{{ iface }}'
 {% else %}
 	list notinterface 'loopback'
 {% endif %}
-	option port '{{ network_dnsmasq_port }}'
+	option port '{{ dhcp_dnsmasq_port }}'
 	option authoritative '1'
 	option leasefile '/tmp/dhcp.leases.{{ iface }}'
 	option dhcpleasemax '512'
@@ -28,7 +28,13 @@ config dnsmasq 'dnsmasq_{{ iface }}'
 	option fqdn '1'
 	option localuse '0'
 	option local '/{{ iface }}.{{ network_domain_suffix }}/'
+	option address_as_local '1'
 	option noresolv '1'
+{% if not adguardhome_enabled | bool %}
+{% for upstream in dhcp_dnsmasq_upstreams | default([]) %}
+	list server '{{ upstream }}'
+{% endfor %}
+{% endif %}
 	option domainneeded '1'
 	option rapidcommit '0'
 	option boguspriv '1'
@@ -42,14 +48,17 @@ config dnsmasq 'dnsmasq_{{ iface }}'
 {% if iface == opennds_interface and opennds_enabled | bool %}
 	list address '/{{ opennds_gateway_fqdn }}/{{ vlan.ipv4 }}'
 {% endif %}
+{% for record in dhcp_zone_addresses | default([]) %}
+	list address '/{{ record.domain }}/{{ record.address }}'
+{% endfor %}
 {% if iface == 'lan' %}
 	option localservice '1'
 	option add_local_fqdn '1'
 	option nohosts '0'
 	option filterwin2k '0'
 	option filter_aaaa '0'
-{% for other, ovlan in openwrt_vlans_active.items() if other != 'lan' %}
-	list server '/{{ other }}.{{ network_domain_suffix }}/{{ ovlan.ipv4 }}#{{ network_dnsmasq_port }}'
+{% for other, ovlan in openwrt_vlans_active.items() if other != 'lan' and ovlan.dhcp | default(true) | bool %}
+	list server '/{{ other }}.{{ network_domain_suffix }}/{{ ovlan.ipv4 }}#{{ dhcp_dnsmasq_port }}'
 {% endfor %}
 {% else %}
 	option localservice '0'
@@ -65,17 +74,17 @@ config dhcp '{{ iface }}'
 	option networkid '{{ iface }}'
 	option instance 'dnsmasq_{{ iface }}'
 	option leasetime '12h'
-	option dhcpv4 'server'
+	option dhcpv4 '{{ vlan.dhcpv4 | default("server") }}'
 	list dhcp_option '3,{{ vlan.ipv4 }}'
 	list dhcp_option '6,{{ vlan.ipv4 }}'
 	list dhcp_option '15,{{ iface }}.{{ network_domain_suffix }}'
 	option dhcpv6 'disabled'
 {% if iface == opennds_interface and opennds_enabled | bool %}
-	list dhcp_option_force '114,http://{{ opennds_gateway_fqdn }}'
+	list dhcp_option_force '114,http://{{ opennds_gateway_fqdn }}:{{ opennds_gateway_port }}'
 {% endif %}
 {% if iface == 'iot' %}
-	option start '2'
-	option limit '254'
+	option start '10'
+	option limit '240'
 {% else %}
 	option start '100'
 	option limit '150'
@@ -96,5 +105,25 @@ config dhcp '{{ iface }}'
 {% else %}
 	option ra 'disabled'
 {% endif %}
+
+{% endfor %}
+
+{% for record in dhcp_cfg.dnsmasq.hosts | default([]) %}
+{% set host_instance = record.domain.split('.')[0] %}
+config host
+	option instance 'dnsmasq_{{ host_instance }}'
+	option name '{{ record.hostname }}'
+	option ip '{{ record.ip }}'
+	option dns '1'
+
+{% endfor %}
+{% for lease in dhcp_cfg.dnsmasq.leases | default([]) %}
+config host
+	option instance 'dnsmasq_{{ lease.vlan }}'
+	option name '{{ lease.hostname }}'
+	option ip '{{ lease.ip }}'
+	option mac '{{ lease.mac }}'
+	option dns '1'
+	option leasetime 'infinite'
 
 {% endfor %}

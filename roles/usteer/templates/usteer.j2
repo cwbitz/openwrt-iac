@@ -1,0 +1,16 @@
+config usteer
+	option network '{{ usteer_network }}'
+	option syslog '{{ 1 if usteer_syslog | bool else 0 }}'
+	option local_mode '{{ 1 if usteer_local_mode | bool else 0 }}'
+	option ipv6 '{{ 1 if usteer_ipv6 | bool else 0 }}'
+	option debug_level '{{ usteer_debug_level }}'
+	option aggressiveness '{{ usteer_aggressiveness }}'
+	option band_steering_interval '{{ usteer_band_steering_interval }}'
+	option band_steering_min_snr '{{ usteer_band_steering_min_snr }}'
+	option band_steering_signal_threshold '{{ usteer_band_steering_signal_threshold }}'
+	option min_connect_snr '{{ usteer_min_connect_snr }}'
+	option min_snr '{{ usteer_min_snr }}'
+	option roam_trigger_snr '{{ usteer_roam_trigger_snr }}'
+{% for ssid in usteer_ssid_list %}
+	list ssid_list '{{ ssid }}'
+{% endfor %}

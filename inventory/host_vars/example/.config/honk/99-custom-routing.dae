@@ -1,0 +1,6 @@
+# Broad routing rules. This file is included after routing.dae and every
+# operator fragment, so a custom exact-host rule can override these catch-alls.
+routing {
+    l4proto(udp) && dport(443) -> block
+    domain(geosite: cn) -> direct
+}

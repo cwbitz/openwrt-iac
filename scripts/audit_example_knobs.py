@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Audit inventory/host_vars/example/main.yml against the project's knobs.
 
-`make host-init` copies the example (comment-free) to
+`make prep` copies the example (comment-free) to
 ``inventory/host_vars/<host>/main.yml``, so the example is the template for every
 new device and must carry every operator knob with its project default. This
 audit (run by ``make lint`` / CI) keeps that true:
@@ -31,7 +31,7 @@ import sys
 
 INTERNAL = {"monitoring_listen_port", "monitoring_syslog_port"}
 TOOLING = {"helper_vault_password_file", "helper_ansible_vault_bin"}
-DERIVED = {"firewall_iot_ha_dest_ip"}
+DERIVED: set[str] = set()
 
 EXAMPLE = "inventory/host_vars/example/main.yml"
 SCAN_GLOBS = ["roles/*/defaults/main.yml"]

@@ -1,0 +1,147 @@
+---
+- name: "Teardown: converge a disabled AdGuard Home slice off"
+  ansible.builtin.import_tasks: off.yml
+  vars:
+    teardown_services: [adguardhome]
+  when:
+    - not (adguardhome_enabled | default(false) | bool)
+    - not (ansible_check_mode | default(false))
+  tags: [adguardhome]
+
+- name: "Teardown: converge the LAN resolver when AdGuard Home is disabled"
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: dns_resolver
+    apply:
+      tags: [adguardhome]
+  when:
+    - not (adguardhome_enabled | default(false) | bool)
+    - not (ansible_check_mode | default(false))
+  tags: [adguardhome]
+
+- name: "Teardown: stop honk before switching its resolver"
+  community.general.openwrt_init:
+    name: honk
+    enabled: false
+    state: stopped
+  failed_when: false
+  when:
+    - not (honk_enabled | default(false) | bool)
+    - not (ansible_check_mode | default(false))
+  tags: [honk]
+
+- name: "Teardown: wait for the honk process to exit"
+  ansible.builtin.command:
+    argv: [pidof, honk-core]
+  register: teardown_honk_pid
+  changed_when: false
+  failed_when: false
+  retries: 70
+  delay: 1
+  until: teardown_honk_pid.rc | default(1) != 0
+  when:
+    - not (honk_enabled | default(false) | bool)
+    - not (ansible_check_mode | default(false))
+  tags: [honk]
+
+- name: "Teardown: stop the honk DNS failover loop before the final switch"
+  community.general.openwrt_init:
+    name: honk-dns-failover
+    enabled: false
+    state: stopped
+  failed_when: false
+  when:
+    - not (honk_enabled | default(false) | bool)
+    - not (ansible_check_mode | default(false))
+  tags: [honk]
+
+- name: "Teardown: point the resolver away from the stopped honk"
+  ansible.builtin.command:
+    argv: [/usr/sbin/honk-dns-failover, --once]
+  changed_when: false
+  failed_when: false
+  when:
+    - not (honk_enabled | default(false) | bool)
+    - not (ansible_check_mode | default(false))
+  tags: [honk]
+
+- name: "Teardown: converge a disabled honk slice off"
+  ansible.builtin.import_tasks: off.yml
+  vars:
+    teardown_services: [honk, honk-dns-failover, honk-nfqueue-guard]
+  when:
+    - not (honk_enabled | default(false) | bool)
+    - not (ansible_check_mode | default(false))
+  tags: [honk]
+
+- name: "Teardown: stop the router-mode self-protection updater"
+  community.general.openwrt_init:
+    name: honk-self-protection
+    enabled: false
+    state: stopped
+  failed_when: false
+  when:
+    - not (honk_enabled | default(false) | bool)
+    - not (ansible_check_mode | default(false))
+  tags: [honk]
+
+- name: "Teardown: remove the router-mode self-protection updater"
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/init.d/honk-self-protection
+    - /etc/hotplug.d/iface/98-honk-self-protection
+    - /usr/libexec/honk-self-protection
+    - /etc/honk/10-self-protection.dae
+  when:
+    - not (honk_enabled | default(false) | bool)
+    - not (ansible_check_mode | default(false))
+  tags: [honk]
+
+- name: "Teardown: converge a disabled openNDS slice off"
+  ansible.builtin.import_tasks: off.yml
+  vars:
+    teardown_services: >-
+      {{ ['opennds']
+         + (['lighttpd'] if (opennds_fas_mode | default('local')) == 'local' else []) }}
+  when:
+    - not (opennds_enabled | default(false) | bool)
+    - not (ansible_check_mode | default(false))
+  tags: [opennds]
+
+- name: "Teardown: converge a disabled Snort3 slice off"
+  ansible.builtin.import_tasks: off.yml
+  vars:
+    teardown_services: [snort]
+  when:
+    - not (snort3_enabled | default(false) | bool)
+    - not (ansible_check_mode | default(false))
+  tags: [snort3]
+
+- name: "Teardown: converge Fluent Bit off when the Snort3 forwarder is inactive"
+  ansible.builtin.import_tasks: off.yml
+  vars:
+    teardown_services: [fluent-bit]
+  when:
+    - not ((snort3_enabled | default(false) | bool) and (snort3_forward_enabled | default(false) | bool))
+    - not (ansible_check_mode | default(false))
+  tags: [snort3]
+
+- name: "Teardown: converge a disabled usteer slice off"
+  ansible.builtin.import_tasks: off.yml
+  vars:
+    teardown_services: [usteer]
+  when:
+    - not (usteer_enabled | default(false) | bool)
+    - not (ansible_check_mode | default(false))
+  tags: [usteer]
+
+- name: "Teardown: converge a disabled monitoring slice off"
+  ansible.builtin.import_tasks: off.yml
+  vars:
+    teardown_services: [prometheus-node-exporter-lua]
+  when:
+    - not (monitoring_enabled | default(true) | bool)
+    - not (ansible_check_mode | default(false))
+  tags: [monitoring]

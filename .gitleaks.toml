@@ -1,12 +1,14 @@
 # Secret scanning for `make lint` and CI. The default ruleset stays complete;
-# only committed placeholders and vendored trees are excluded.
+# only committed placeholders, vendored trees and the gitignored per-host
+# operator tree (vaults and application configs hold operator credentials by
+# design; CI scans the committed history) are excluded.
 [extend]
 useDefault = true
 
 [allowlist]
-description = "Committed placeholders and installed collections"
+description = "Committed placeholders, installed collections and gitignored host_vars"
 paths = [
-  '''(^|/)host_vars/example/''',
+  '''(^|/)host_vars/''',
   '''\.example$''',
   '''^collections/''',
   '''^backup/''',

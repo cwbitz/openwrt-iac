@@ -1,17 +1,8 @@
 ---
-- name: Check the apk feed list
-  ansible.builtin.stat:
-    path: /etc/apk/repositories.d/distfeeds.list
-  register: packages_feeds
-
 - name: Point the apk feeds at the configured mirror
-  ansible.builtin.replace:
-    path: /etc/apk/repositories.d/distfeeds.list
-    regexp: 'https://downloads\.openwrt\.org'
-    replace: "{{ openwrt_package_mirror }}"
-  when:
-    - openwrt_package_mirror | length > 0
-    - packages_feeds.stat.exists
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: apk_mirror
 
 - name: Refresh the apk index
   ansible.builtin.command:
@@ -22,11 +13,12 @@
   ansible.builtin.set_fact:
     packages_install: >-
       {{ (['adguardhome', 'luci-app-adguardhome'] if adguardhome_enabled | bool else [])
-         + (['opennds', 'coreutils-sha256sum'] if opennds_enabled | bool else [])
+         + (['coreutils-sha256sum'] if opennds_enabled | bool else [])
          + (['lighttpd', 'lighttpd-mod-cgi', 'lighttpd-mod-access',
              'lighttpd-mod-accesslog', 'php8-cgi', 'php8-cli', 'php8-mod-openssl']
             if (opennds_enabled | bool and opennds_fas_mode == 'local') else [])
          + (['luci-app-attendedsysupgrade'] if install_attendedsysupgrade | bool else [])
+         + (['sqm-scripts', 'luci-app-sqm'] if sqm_enabled | bool else [])
          + openwrt_extra_packages }}
 
 - name: Install the package set
@@ -34,6 +26,60 @@
     name: "{{ packages_install }}"
     state: present
   when: packages_install | length > 0
+
+- name: Render the SQM init script
+  ansible.builtin.template:
+    src: sqm.init
+    dest: /etc/init.d/sqm
+    owner: root
+    group: root
+    mode: "0755"
+  when: sqm_enabled | bool
+  notify: Restart SQM
+
+- name: Install openNDS without running its post-install service enable
+  ansible.builtin.command:
+    argv: [apk, add, --scripts=no, opennds]
+  register: packages_opennds_install
+  changed_when: "'Installing opennds' in packages_opennds_install.stdout"
+  when: opennds_enabled | bool
+
+- name: Check whether openNDS is installed
+  ansible.builtin.command:
+    argv: [apk, info, -e, opennds]
+  register: packages_opennds_present
+  changed_when: false
+  failed_when: false
+  when: opennds_enabled | bool
+
+- name: Read the openNDS gateway interface
+  ansible.builtin.command:
+    argv: [uci, -q, get, "opennds.@opennds[0].gatewayinterface"]
+  register: packages_opennds_gateway
+  changed_when: false
+  failed_when: false
+  when:
+    - opennds_enabled | bool
+    - packages_opennds_present.rc | default(1) == 0
+
+- name: Stop openNDS until the guest interface is configured
+  community.general.openwrt_init:
+    name: opennds
+    enabled: false
+    state: stopped
+  failed_when: false
+  when:
+    - opennds_enabled | bool
+    - packages_opennds_present.rc | default(1) == 0
+    - packages_opennds_gateway.stdout | default('') | trim | length == 0
+
+- name: Stop openNDS when its slice is disabled
+  community.general.openwrt_init:
+    name: opennds
+    enabled: false
+    state: stopped
+  failed_when: false
+  when: not (opennds_enabled | bool)
 
 - name: Enable AdGuard Home when its slice is on
   community.general.openwrt_init:
@@ -52,6 +98,7 @@
     - { key: "attendedsysupgrade.client.auto_search", value: "1" }
     - { key: "attendedsysupgrade.client.advanced_mode", value: "1" }
     - { key: "attendedsysupgrade.client.upgrade_packages", value: "1" }
+    - { key: "attendedsysupgrade.client.login_check_for_upgrades", value: "{{ 1 if attendedsysupgrade_check_for_upgrades | bool else 0 }}" }
   loop_control:
     label: "{{ item.key }}"
   when: install_attendedsysupgrade | bool
@@ -110,8 +157,10 @@
       {{ (((sqm_speedtest_upload_mbps | min) * 1000 * ((sqm_shaping_factor | float) * 100 | int)) // 100) | int }}
     packages_sqm_overhead: >-
       {{ sqm_overhead_override if sqm_overhead_override | length > 0
-         else (8 + ({'ftth': 0, 'vdsl2': 6, 'adsl': 36}[sqm_link_type] | int)
-               + ({'none': 0, 'single': 4, 'qinq': 8}[sqm_isp_vlan] | int)) }}
+         else ({'ftth': 44, 'vdsl2': 34, 'adsl': 44}[sqm_link_type] | int)
+               + ({'none': 0, 'single': 4, 'qinq': 8}[sqm_isp_vlan] | int) }}
+    packages_sqm_link_layer: "{{ 'atm' if sqm_link_type == 'adsl' else 'ethernet' }}"
+    packages_sqm_mpu: "{{ 0 if sqm_link_type == 'adsl' else 84 }}"
   when:
     - sqm_enabled | bool
     - sqm_speedtest_download_mbps | length > 0
@@ -165,7 +214,9 @@
     - { key: "sqm.wan.etarget", value: "auto" }
     - { key: "sqm.wan.iqdisc_opts", value: "diffserv4 dual-dsthost nat ingress" }
     - { key: "sqm.wan.eqdisc_opts", value: "diffserv4 dual-srchost nat" }
-    - { key: "sqm.wan.linklayer", value: "ethernet" }
+    - { key: "sqm.wan.linklayer", value: "{{ packages_sqm_link_layer }}" }
+    - { key: "sqm.wan.linklayer_advanced", value: "1" }
+    - { key: "sqm.wan.tcMPU", value: "{{ packages_sqm_mpu }}" }
     - { key: "sqm.wan.overhead", value: "{{ packages_sqm_overhead }}" }
   loop_control:
     label: "{{ item.key }}"

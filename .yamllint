@@ -27,4 +27,6 @@ ignore:
   - "inventory/**/vault.yml"
   - "inventory/**/vault.yml.example"
   - "inventory/**/.config/"
+  - "inventory/host_vars/*/main.yml"
+  - "!inventory/host_vars/example/main.yml"
   - ".github/"

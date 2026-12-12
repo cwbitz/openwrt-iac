@@ -15,32 +15,49 @@ not a reason to skip.
 
 ### Bootstrap and convergence
 
-- [ ] `make host-init HOST=<device> HOST_IP=<addr>`: inventory entry, comment-free
+- [ ] `make prep HOST=<device> IP=<addr>`: inventory entry, comment-free
       `host_vars`, encrypted vault; the `CHANGE_ME_HOST_IP` placeholder is refused
       until replaced.
 - [ ] `make dry-run` (check mode) previews templates and modules without touching
-      the device; with the Python runtime absent, provision it first with `make python-install`.
+      the device; with the Python runtime absent, provision it first with the
+      internal `make python-install`.
 - [ ] `make deploy` installs the Python runtime on first use and converges every
       enabled slice; a second run reports `changed=0` outside the documented
       non-idempotent steps.
 - [ ] `/etc/openwrt-iac/python-packages` lists only the packages the bootstrap
-      added; `make python-remove` removes exactly those, leaves `/etc/config/*.orig`
-      intact, and the next `make deploy` reinstalls the runtime.
-- [ ] Disabling one slice (`packages_enabled`, `wireless_enabled`, …) converges
-      that slice off without touching the rest, and re-enabling restores it.
+      added; the internal `make python-remove` removes exactly those, leaves
+      `/etc/config/*.orig` intact, and the next `make deploy` reinstalls the
+      runtime.
+- [ ] Disabling a service slice (`adguardhome_enabled`, `honk.enabled`,
+      `opennds.enabled`, `snort3.enabled`,
+      `monitoring_enabled`) stops and disables its service(s) without touching
+      the rest; re-enabling starts them again.
+- [ ] Disabling a core slice (`network.enabled`, `system_enabled`,
+      `packages_enabled`, `wireless.enabled`, `dhcp.enabled`,
+      `firewall.enabled`) stops managing it: the last applied state keeps
+      running (the documented way to keep a network while migrating), and
+      re-enabling converges it again.
 
 ### Network, DHCP/DNS and wireless
 
 - [ ] VLANs, bridge and WAN match the declared topology; the WAN protocol
-      (PPPoE/DHCP/static/none) comes up and IPv6 follows `network_ipv6_enabled`.
+      (PPPoE/DHCP/static/none) comes up and IPv6 follows `network.ipv6.enabled`.
 - [ ] The LAN management address behaves as documented: a change away from
       `ansible_host` fails the run with one actionable message, then
-      `ansible_host` is updated and the next run converges; `make hostkey-init`
+      `ansible_host` is updated and the next run converges; `make hostkeys`
       trusts the new address.
 - [ ] dnsmasq answers DHCP and DNS on the LAN, odhcpd announces RAs, and AdGuard
       Home answers on its port when enabled.
-- [ ] Each SSID/encryption/roaming setting matches the declaration; a client
-      associates and gets an address.
+- [ ] Each `dhcp.dnsmasq.addresses` zone answers its A record and returns NODATA
+      for AAAA (`dig @<lan-ip> AAAA <zone>` shows `NOERROR` with no answer), so
+      IPv4-only resolvers (musl/Alpine containers) still use the A record.
+- [ ] Each per-band SSID/security/roaming setting matches the declaration; a
+      client associates and gets an address. A legacy 2.4 GHz client (printer,
+      plug) associates on its WPA2 band and stays reachable.
+- [ ] With `usteer.enabled`, the service is running, `bss_transition=1` is on
+      the SSID, and a dual-band client that starts on 2.4 GHz is steered to
+      5 GHz (or ignores BTM and stays connected). A missing full `wpad-mbedtls`
+      fails the run with an actionable message.
 - [ ] Firewall zones and forwarding are as declared, and only the intended
       services are reachable from the WAN side.
 
@@ -50,11 +67,19 @@ not a reason to skip.
       (`apk` path).
 - [ ] Monitoring listens only on the declared interface and port; a probe from
       outside that interface fails.
-- [ ] With `honk_enabled`: the apk feed and `honk`/`luci-app-honk` install and a
+- [ ] With `honk.enabled`: the apk feed and `honk`/`luci-app-honk` install and a
       second run reports `changed=0`.
-- [ ] A per-host `inventory/host_vars/<host>/.config/honk/config.dae` is seeded on a device
-      without one (or one that still carries the package default); a re-run
-      after a Doona edit leaves the device file untouched.
+- [ ] A per-host `inventory/host_vars/<host>/.config/honk/*.dae` set is deployed
+      to `/etc/honk/` (converge), a second run reports `changed=0`, and an edit
+      made in Doona/LuCI is overwritten by the next deploy.
+- [ ] `global.dae` lists every active `br-lan.<id>` device on `lan_interface`,
+      a client on each active VLAN reaches a proxied site through the proxy exit
+      (not the WAN address), and `honk.config.enabled` is `1` so honk runs after
+      a reboot.
+- [ ] A `20-iptv-routing.dae` (or `wifi-call-routing.dae`) fragment copied into
+      `inventory/host_vars/<host>/.config/honk/` is deployed and loaded after
+      `00-default-routing.dae` and before `99-custom-routing.dae`; a routing-only
+      change reloads honk (SIGHUP) without a restart, while a `global.dae`/`experimental.dae` change restarts it.
 - [ ] A domain routed to a proxy group resolves through that group's DoH
       upstream (`dns.routing.request` mirrors `routing`); a direct/CN domain
       resolves through AliDNS.
@@ -62,28 +87,55 @@ not a reason to skip.
       removes `inet honk_nfqueue` within ~10 seconds (the `honk-nfqueue-guard`
       procd service) and LAN UDP resumes; a SIGKILLed but wedged honk is
       cleaned up within ~30 seconds; starting honk recreates the table.
-- [ ] With `honk_enabled`: stopping honk leaves LAN DNS resolving
+- [ ] With `honk.enabled`: stopping honk leaves LAN DNS resolving
       (`fallback_dns` answers, then `honk-dns-failover` replaces the endpoint it
       confirmed from `netstat -p` with AliDNS within ~10 seconds) instead of
       blackholing the LAN; starting honk moves the resolver back to the endpoint
       honk actually listens on and resolution to its proxy groups.
-- [ ] With `honk_enabled` and `adguardhome_enabled: false`: the same switch
-      happens in the `config dnsmasq` section's general `list server` entry, and
-      a running honk that answers `SERVFAIL` to the watcher's probe moves to
-      AliDNS after three probes and back after two good ones.
-- [ ] The operator-owned `config.dae` starts honk, the Doona UI answers on its
-      `native_api.listen` address with the configured token (and refuses an
-      unauthenticated API call), and LAN clients resolve a local zone listed in
-      its DNS routing block.
-- [ ] Restoring the local backup of `config.dae` plus `/etc/config/honk` brings
-      an upgraded/reset device back to the same service state.
+- [ ] With `honk.enabled` and `adguardhome_enabled: false`: AGH is stopped,
+      dnsmasq moves to 53, and the same switch happens in the `config dnsmasq`
+      section's general `list server` entry; a running honk that answers
+      `SERVFAIL` to the watcher's probe moves to AliDNS after three probes and
+      back after two good ones.
+- [ ] The managed `config.dae` and its split files start honk, the Doona UI
+      answers on its `native_api.listen` address with the configured token (and
+      refuses an unauthenticated API call), and LAN clients resolve a local zone
+      listed in `00-default-routing.dae`'s DNS routing block.
+- [ ] Restoring the local backup of the per-host `.config/honk/` inventory files
+      plus `/etc/config/honk` brings an upgraded/reset device back to the same
+      service state.
+- [ ] With `snort3.enabled`: `/etc/snort/snort.lua` matches the per-host
+      `.config/snort3/snort.lua` (a device edit is overwritten on the next
+      deploy), `/etc/snort/rules/snort3.rules` is non-empty and carries the
+      expected `sid:` entries, `snort -T -c /etc/snort/snort.lua` is clean, the
+      `snort` service is enabled and captures on the declared interface, and a
+      second run with `snort3.update_rules: false` reports `changed=0`.
+- [ ] With `snort3.enabled`: `/var/log/alert_json.txt` receives one JSON record
+      per alert (`logread` carries the same event through `alert_syslog`),
+      `snort-mgr report` summarises them, and the logrotate policy rotates
+      `alert_json.txt` at `snort3.log_rotate_max_size` without stopping the
+      service while `perf_monitor_base.csv` rolls at `perf_monitor.max_file_size`.
+- [ ] With `snort3.forward.enabled`: `fluent-bit` runs, the collector
+      receives alert records,
+      `/etc/fluent-bit/fluent-bit-snort3.db` advances, and
+      `snort3_forward_up{engine="snort3"}` is 1 with
+      `snort3_forward_dropped_total` flat.
+- [ ] With `snort3.metrics: true`: `/var/log/perf_monitor_base.csv` refreshes,
+      the node exporter exposes `snort3_*` with `engine="snort3"` and
+      `snort3_engine_up 1`, and `snort3_rules_info`/`snort3_rules_files`/
+      `snort3_rules_count` match `/etc/snort/rules.version`.
+- [ ] The external IDS views show Snort3 alerts: OSD `Snort3 IDS (OpenSearch)`
+      and the Grafana `Snort3` dashboard plus the `Anomaly detector results`
+      panel; the OSD monitor delivers to `snort_alerts`.
+- [ ] The forwarder uses the package `fluent-bit` service with the Snort3
+      configuration (tail database `/etc/fluent-bit/fluent-bit-snort3.db`,
+      metrics on `127.0.0.1:2021`).
 - [ ] With SSH hardening enabled: password login is refused, keyed login works,
       and a broken key setup keeps the previous config.
-- [ ] The vault is `0600` and encrypted; `make vault-view`/`vault-edit` work, a
-      no-op edit stays sorted, and a save is refused when the vault changed during
-      the edit; `-vvv` shows no secret value.
-- [ ] `make lint` and `make test` are green; `git ls-files` shows only `example/`
-      under `inventory/host_vars`.
+- [ ] The vault is `0600` and encrypted; `make view`/`edit` work and a
+      no-op edit stays sorted; `-vvv` shows no secret value.
+- [ ] the internal `make lint` and `make test` are green; `git ls-files` shows
+      only `example/` under `inventory/host_vars`.
 
 ### Recovery and contracts
 
@@ -91,3 +143,18 @@ not a reason to skip.
       device and a re-run from a fixed config converges.
 - [ ] `AGENTS.md`, `docs/` and this runbook match observed behaviour; a
       contradiction is recorded as a defect.
+
+### Slice-order and firmware pitfalls (device-side)
+
+- [ ] The `firewall` slice loads on this firmware: run `fw4 check` right after
+      the first deploy. fw4 accepts only symbolic reject codes
+      (`tcp-reset`, `port-unreachable`, `admin-prohibited`, `host-unreachable`,
+      `no-route`); a numeric `tcp_reject_code`/`any_reject_code` makes the
+      restart refuse to load the ruleset ("The rendered ruleset contains
+      errors"), which leaves the previous ruleset running and no firewall after
+      a reboot.
+- [ ] The `dhcp` slice leaves a working resolver on port 53: when
+      `adguardhome_enabled` is true, dnsmasq moves to `dhcp.dnsmasq.port` and
+      AdGuard Home must own 53. Deploying `dhcp` without `adguardhome` leaves
+      53 empty and breaks DNS for every VLAN; the slice now fails the run with
+      that guidance instead of reporting success.

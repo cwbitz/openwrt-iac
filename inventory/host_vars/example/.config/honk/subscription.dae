@@ -1,0 +1,33 @@
+# Subscriptions in V2Ray/URL, mihomo/Clash and similar formats are accepted.
+subscription {
+    sub: '<SUBSCRIPTION-URL>' {
+        route: direct
+    }
+}
+
+# A node can also be declared inline instead of (or next to) a subscription:
+# node {
+#     my_vps: 'hysteria2://<PASSWORD>@vps.example.com:443/?sni=vps.example.com'
+# }
+
+# Groups select nodes from the subscriptions. The name regexes match the
+# provider's own node names, which are often Chinese, so the keywords stay
+# as-is: they filter the informational pseudo-nodes (fetch time, expiry date,
+# traffic left, plan, ...) out of the groups. Those entries share one throwaway
+# endpoint, so they never carry traffic and must not take part in a score or
+# final selection.
+#
+# policy: select (pick in the panel, default) | min_moving_avg (lowest latency)
+# | fallback (first alive in order) | loadbalance (round robin) | score (scored
+# by connection quality). final: the group used when the selection is gone.
+group {
+    Proxy {
+        filter: !name(regex: '官网|剩余|流量|套餐|免费|订阅|到期时间|拉取于|直连|Expire Date|Traffic|ExpireDate')
+        final: Final
+        interrupt_connections: true
+    }
+    Final {
+        filter: !name(regex: '官网|剩余|流量|套餐|免费|订阅|到期时间|拉取于|直连|Expire Date|Traffic|ExpireDate')
+        policy: score
+    }
+}

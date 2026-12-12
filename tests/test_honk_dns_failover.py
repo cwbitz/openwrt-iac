@@ -32,9 +32,12 @@ config dhcp 'lan'
 {lan_servers}
 """
 
-LISTENER = """\
+LISTENER_HEADER = """\
 Active Internet connections (only servers)
 Proto Recv-Q Send-Q Local Address           Foreign Address         State       PID/Program name
+"""
+
+LISTENER_ROW = """\
 {proto}        0      0 {address}          0.0.0.0:*                           1234/honk-core
 """
 
@@ -72,7 +75,7 @@ def _run(
     honk_running: bool,
     config: pathlib.Path,
     *,
-    listeners: str | None = None,
+    listeners: str | list[str] | None = None,
     proto: str = "udp",
     state: str | None = None,
     healthy: bool = True,
@@ -87,11 +90,23 @@ def _run(
     env["HONK_FAILOVER_STATE"] = str(tmp_path / "endpoints")
     env["DNSMASQ_CONFIG"] = str(dnsmasq if dnsmasq is not None else tmp_path / "dhcp")
     env["DNSMASQ_INIT"] = "/bin/true"
+    addresses = [listeners] if isinstance(listeners, str) else list(listeners or [])
+    port = addresses[0].rsplit(":", 1)[1] if addresses else "53535"
+    honk_config = tmp_path / "config.dae"
+    honk_config.write_text(
+        "dns {\n    bind: '127.0.0.1:%s'\n}\n" % port, encoding="utf-8"
+    )
+    env["HONK_CONFIG"] = str(honk_config)
     env.pop("FAKE_NETSTAT", None)
-    if listeners is not None:
+    if addresses:
         listeners_file = tmp_path / "netstat.txt"
         listeners_file.write_text(
-            LISTENER.format(address=listeners, proto=proto), encoding="utf-8"
+            LISTENER_HEADER
+            + "".join(
+                LISTENER_ROW.format(address=address, proto=proto)
+                for address in addresses
+            ),
+            encoding="utf-8",
         )
         env["FAKE_NETSTAT"] = str(listeners_file)
     if state is not None:
@@ -145,10 +160,23 @@ def _dnsmasq_section(path: pathlib.Path, section: str) -> list[str]:
     return values
 
 
-def test_down_replaces_the_confirmed_endpoint_not_the_last_entry(tmp_path):
-    config = _config(tmp_path / "agh.yaml", "'[/lan/]127.0.0.1:54'", "127.0.0.1:5353", "1.1.1.1")
+def _dnsmasq_option(path: pathlib.Path, section: str, option: str) -> str | None:
+    lines = path.read_text(encoding="utf-8").splitlines()
+    inside = False
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith("config "):
+            inside = stripped.startswith(f"config {section}")
+            continue
+        if inside and stripped.startswith(f"option {option} "):
+            return stripped.split(maxsplit=2)[2].strip("'\"")
+    return None
 
-    result = _run(tmp_path, honk_running=False, config=config, state="127.0.0.1:5353")
+
+def test_down_replaces_the_confirmed_endpoint_not_the_last_entry(tmp_path):
+    config = _config(tmp_path / "agh.yaml", "'[/lan/]127.0.0.1:54'", "127.0.0.1:53535", "1.1.1.1")
+
+    result = _run(tmp_path, honk_running=False, config=config, state="127.0.0.1:53535")
 
     assert result.returncode == 0
     assert _agh_upstreams(config) == [
@@ -159,7 +187,7 @@ def test_down_replaces_the_confirmed_endpoint_not_the_last_entry(tmp_path):
 
 
 def test_down_without_a_confirmed_endpoint_does_nothing(tmp_path):
-    config = _config(tmp_path / "agh.yaml", "127.0.0.1:5353")
+    config = _config(tmp_path / "agh.yaml", "127.0.0.1:53535")
     before = config.read_bytes()
 
     _run(tmp_path, honk_running=False, config=config)
@@ -168,20 +196,48 @@ def test_down_without_a_confirmed_endpoint_does_nothing(tmp_path):
 
 
 def test_down_matches_the_endpoint_exactly(tmp_path):
-    config = _config(tmp_path / "agh.yaml", "127.0.0.1:5352")
+    config = _config(tmp_path / "agh.yaml", "127.0.0.1:53534")
     before = config.read_bytes()
 
-    _run(tmp_path, honk_running=False, config=config, state="127.0.0.1:5353")
+    _run(tmp_path, honk_running=False, config=config, state="127.0.0.1:53535")
 
     assert config.read_bytes() == before
 
 
+def test_down_reads_the_endpoint_without_busybox_tr(tmp_path):
+    """BusyBox tr deletes ':' for '[:space:]', so the state read must not use it."""
+    config = _config(tmp_path / "agh.yaml", "127.0.0.1:53535")
+    bin_dir = _bins(tmp_path, honk_running=False, healthy=True)
+    tr = bin_dir / "tr"
+    tr.write_text("#!/bin/sh\nsed 's/[[:space:]:]//g'\n", encoding="utf-8")
+    tr.chmod(0o755)
+
+    result = _run(tmp_path, honk_running=False, config=config, state="127.0.0.1:53535")
+
+    assert result.returncode == 0
+    assert _agh_upstreams(config) == ["- 223.5.5.5:53"]
+
+
+def test_down_works_without_stat(tmp_path):
+    """The base OpenWrt userland has no stat; the replace must not depend on it."""
+    config = _config(tmp_path / "agh.yaml", "127.0.0.1:53535")
+    bin_dir = _bins(tmp_path, honk_running=False, healthy=True)
+    stat = bin_dir / "stat"
+    stat.write_text("#!/bin/sh\nexit 127\n", encoding="utf-8")
+    stat.chmod(0o755)
+
+    result = _run(tmp_path, honk_running=False, config=config, state="127.0.0.1:53535")
+
+    assert result.returncode == 0
+    assert _agh_upstreams(config) == ["- 223.5.5.5:53"]
+
+
 def test_down_is_idempotent(tmp_path):
-    config = _config(tmp_path / "agh.yaml", "127.0.0.1:5353")
-    _run(tmp_path, honk_running=False, config=config, state="127.0.0.1:5353")
+    config = _config(tmp_path / "agh.yaml", "127.0.0.1:53535")
+    _run(tmp_path, honk_running=False, config=config, state="127.0.0.1:53535")
     first = config.read_bytes()
 
-    _run(tmp_path, honk_running=False, config=config, state="127.0.0.1:5353")
+    _run(tmp_path, honk_running=False, config=config, state="127.0.0.1:53535")
 
     assert config.read_bytes() == first
 
@@ -211,14 +267,14 @@ def test_up_keeps_alidns_when_the_probe_fails(tmp_path):
 
 
 def test_up_switches_away_from_a_failing_honk(tmp_path):
-    config = _config(tmp_path / "agh.yaml", "127.0.0.1:5353")
+    config = _config(tmp_path / "agh.yaml", "127.0.0.1:53535")
 
     _run(
         tmp_path,
         honk_running=True,
         config=config,
-        listeners="127.0.0.1:5353",
-        state="127.0.0.1:5353",
+        listeners="127.0.0.1:53535",
+        state="127.0.0.1:53535",
         healthy=False,
     )
 
@@ -226,18 +282,18 @@ def test_up_switches_away_from_a_failing_honk(tmp_path):
 
 
 def test_up_switches_away_from_a_failing_honk_without_state(tmp_path):
-    config = _config(tmp_path / "agh.yaml", "127.0.0.1:5353")
+    config = _config(tmp_path / "agh.yaml", "127.0.0.1:53535")
 
     _run(
         tmp_path,
         honk_running=True,
         config=config,
-        listeners="127.0.0.1:5353",
+        listeners="127.0.0.1:53535",
         healthy=False,
     )
 
     assert _agh_upstreams(config) == ["- 223.5.5.5:53"]
-    assert (tmp_path / "endpoints").read_text(encoding="utf-8").strip() == "127.0.0.1:5353"
+    assert (tmp_path / "endpoints").read_text(encoding="utf-8").strip() == "127.0.0.1:53535"
 
 
 def test_up_discovers_the_socket_owned_by_honk(tmp_path):
@@ -282,14 +338,14 @@ def test_up_leaves_an_operator_chosen_upstream_alone(tmp_path):
 
 
 def test_up_updates_a_stale_endpoint(tmp_path):
-    config = _config(tmp_path / "agh.yaml", "127.0.0.1:5353", "1.1.1.1")
+    config = _config(tmp_path / "agh.yaml", "127.0.0.1:53535", "1.1.1.1")
 
     _run(
         tmp_path,
         honk_running=True,
         config=config,
         listeners="127.0.0.1:5399",
-        state="127.0.0.1:5353",
+        state="127.0.0.1:53535",
     )
 
     assert _agh_upstreams(config) == ["- 127.0.0.1:5399", "- 1.1.1.1"]
@@ -309,20 +365,20 @@ def test_dnsmasq_down_switches_only_the_matching_entry(tmp_path):
     config = _config(tmp_path / "agh.yaml", "223.5.5.5:53")
     dhcp = _dnsmasq(
         tmp_path / "dhcp",
-        ("127.0.0.1#5353", "1.1.1.1"),
-        lan=("127.0.0.1#5353",),
+        ("127.0.0.1#53535", "1.1.1.1"),
+        lan=("127.0.0.1#53535",),
     )
 
     _run(
         tmp_path,
         honk_running=False,
         config=config,
-        state="127.0.0.1:5353",
+        state="127.0.0.1:53535",
         dnsmasq=dhcp,
     )
 
     assert _dnsmasq_section(dhcp, "dnsmasq") == ["223.5.5.5#53", "1.1.1.1"]
-    assert _dnsmasq_section(dhcp, "dhcp") == ["127.0.0.1#5353"]
+    assert _dnsmasq_section(dhcp, "dhcp") == ["127.0.0.1#53535"]
 
 
 def test_dnsmasq_up_switches_back(tmp_path):
@@ -355,7 +411,7 @@ def test_dnsmasq_adds_an_upstream_when_none_exists(tmp_path):
         tmp_path,
         honk_running=False,
         config=config,
-        state="127.0.0.1:5353",
+        state="127.0.0.1:53535",
         dnsmasq=dhcp,
     )
 
@@ -371,7 +427,7 @@ def test_dnsmasq_leaves_a_section_with_an_unknown_upstream_alone(tmp_path):
         tmp_path,
         honk_running=False,
         config=config,
-        state="127.0.0.1:5353",
+        state="127.0.0.1:53535",
         dnsmasq=dhcp,
     )
 
@@ -380,12 +436,12 @@ def test_dnsmasq_leaves_a_section_with_an_unknown_upstream_alone(tmp_path):
 
 def test_dnsmasq_is_idempotent(tmp_path):
     config = _config(tmp_path / "agh.yaml", "223.5.5.5:53")
-    dhcp = _dnsmasq(tmp_path / "dhcp", ("127.0.0.1#5353",))
+    dhcp = _dnsmasq(tmp_path / "dhcp", ("127.0.0.1#53535",))
     _run(
         tmp_path,
         honk_running=False,
         config=config,
-        state="127.0.0.1:5353",
+        state="127.0.0.1:53535",
         dnsmasq=dhcp,
     )
     first = dhcp.read_bytes()
@@ -394,40 +450,78 @@ def test_dnsmasq_is_idempotent(tmp_path):
         tmp_path,
         honk_running=False,
         config=config,
-        state="127.0.0.1:5353",
+        state="127.0.0.1:53535",
         dnsmasq=dhcp,
     )
 
     assert dhcp.read_bytes() == first
 
 
-def test_dnsmasq_is_left_alone_while_agh_runs(tmp_path):
-    config = _config(tmp_path / "agh.yaml", "127.0.0.1:5353")
-    dhcp = _dnsmasq(tmp_path / "dhcp", ("127.0.0.1#5353",))
-    before = dhcp.read_bytes()
+def test_dnsmasq_stays_local_only_while_agh_runs(tmp_path):
+    config = _config(tmp_path / "agh.yaml", "127.0.0.1:53535")
+    dhcp = _dnsmasq(
+        tmp_path / "dhcp",
+        ("127.0.0.1#53535", "223.5.5.5#53", "1.1.1.1"),
+        lan=("127.0.0.1#53535",),
+    )
 
     _run(
         tmp_path,
         honk_running=False,
         config=config,
-        state="127.0.0.1:5353",
+        state="127.0.0.1:53535",
         dnsmasq=dhcp,
         agh_running=True,
     )
 
-    assert dhcp.read_bytes() == before
+    assert _dnsmasq_section(dhcp, "dnsmasq") == ["1.1.1.1"]
+    assert _dnsmasq_section(dhcp, "dhcp") == ["127.0.0.1#53535"]
+    assert _dnsmasq_option(dhcp, "dnsmasq", "noresolv") == "1"
     assert _agh_upstreams(config) == ["- 223.5.5.5:53"]
 
 
-def test_mode_is_preserved(tmp_path):
-    config = _config(tmp_path / "agh.yaml", "127.0.0.1:5353")
-    dhcp = _dnsmasq(tmp_path / "dhcp", ("127.0.0.1#5353",))
+def test_dnsmasq_adds_noresolv_when_missing(tmp_path):
+    config = _config(tmp_path / "agh.yaml", "223.5.5.5:53")
+    dhcp = tmp_path / "dhcp"
+    dhcp.write_text("config dnsmasq\n\toption port '53'\n", encoding="utf-8")
 
     _run(
         tmp_path,
         honk_running=False,
         config=config,
-        state="127.0.0.1:5353",
+        state="127.0.0.1:53535",
+        dnsmasq=dhcp,
+    )
+
+    assert _dnsmasq_section(dhcp, "dnsmasq") == ["223.5.5.5#53"]
+    assert _dnsmasq_option(dhcp, "dnsmasq", "noresolv") == "1"
+
+
+def test_dnsmasq_uses_the_configured_honk_port(tmp_path):
+    config = _config(tmp_path / "agh.yaml", "223.5.5.5:53")
+    dhcp = _dnsmasq(tmp_path / "dhcp", ("223.5.5.5#53",))
+
+    _run(
+        tmp_path,
+        honk_running=True,
+        config=config,
+        listeners=["127.0.0.1:53535", "127.0.0.1:5399"],
+        dnsmasq=dhcp,
+    )
+
+    assert _dnsmasq_section(dhcp, "dnsmasq") == ["127.0.0.1#53535"]
+    assert (tmp_path / "endpoints").read_text(encoding="utf-8").strip() == "127.0.0.1:53535"
+
+
+def test_mode_is_preserved(tmp_path):
+    config = _config(tmp_path / "agh.yaml", "127.0.0.1:53535")
+    dhcp = _dnsmasq(tmp_path / "dhcp", ("127.0.0.1#53535",))
+
+    _run(
+        tmp_path,
+        honk_running=False,
+        config=config,
+        state="127.0.0.1:53535",
         dnsmasq=dhcp,
     )
 

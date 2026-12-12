@@ -3,7 +3,7 @@
 # Copy to inventory/host_vars/<host>/.config/adguardhome/AdGuardHome.yaml and adapt:
 #   - AGH owns :53 for the LAN
 #   - <domain_suffix> and private PTR lookups go to dnsmasq on 127.0.0.1:54
-#   - everything else goes to honk's loopback resolver (dns.bind 127.0.0.1:5353)
+#   - everything else goes to honk's loopback resolver (dns.bind 127.0.0.1:53535)
 #   - `fallback_dns` keeps the LAN resolving when honk is stopped (a refused
 #     connection); it is a liveness safety net, not the normal path
 # `users: []` disables the admin login; set a password after the first start.
@@ -33,14 +33,9 @@ dns:
     - '[/home.arpa/]127.0.0.1:54'
     - '[/internal/]127.0.0.1:54'
     - '[/intranet/]127.0.0.1:54'
-    - '[/invalid/]127.0.0.1:54'
     - '[/lan/]127.0.0.1:54'
-    - '[/local/]127.0.0.1:54'
-    - '[/localdomain/]127.0.0.1:54'
-    - '[/localhost/]127.0.0.1:54'
     - '[/private/]127.0.0.1:54'
-    - '[/test/]127.0.0.1:54'
-    - 127.0.0.1:5353
+    - 127.0.0.1:53535
   upstream_dns_file: ""
   bootstrap_dns:
     - 223.5.5.5
@@ -63,7 +58,7 @@ dns:
   cache_ttl_max: 0
   cache_optimistic: true
   bogus_nxdomain: []
-  aaaa_disabled: true
+  aaaa_disabled: false
   enable_dnssec: false
   edns_client_subnet:
     enabled: false

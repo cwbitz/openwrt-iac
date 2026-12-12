@@ -1,0 +1,31 @@
+---
+- name: Assert a full wpad provides 802.11k/v and BSS Transition
+  ansible.builtin.assert:
+    that:
+      - openwrt_wireless.features.full | default(false) | bool
+    fail_msg: >-
+      usteer needs hostapd with 802.11k/v and BSS Transition, but the device runs
+      '{{ openwrt_wireless.features.wpad | default('no wpad') }}'. Install
+      wpad-mbedtls (the wireless role reports the detected features).
+    quiet: true
+
+- name: Install usteer
+  community.general.apk:
+    name: usteer
+    state: present
+    update_cache: true
+
+- name: Render the usteer configuration
+  ansible.builtin.template:
+    src: usteer.j2
+    dest: /etc/config/usteer
+    owner: root
+    group: root
+    mode: "0600"
+  notify: Restart usteer
+
+- name: Enable and start usteer
+  community.general.openwrt_init:
+    name: usteer
+    enabled: true
+    state: started

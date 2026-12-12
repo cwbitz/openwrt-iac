@@ -97,6 +97,41 @@
     manage_dir: true
   when: root_ssh_pubkey_file | length > 0
 
+- name: Check whether the root account already has a password
+  ansible.builtin.command:
+    argv:
+      - awk
+      - "-F:"
+      - '$1 == "root" {print $2}'
+      - /etc/shadow
+  register: system_root_hash
+  changed_when: false
+  failed_when: false
+  no_log: true
+  when: not (ansible_check_mode | default(false))
+
+- name: Require a usable vault root password when the device has none
+  ansible.builtin.assert:
+    that:
+      - vault_root_password | default('', true) | length >= 8
+    fail_msg: >-
+      The device has no root password and vault_root_password is empty or
+      shorter than 8 characters. Set it with `make edit`, then re-run.
+    quiet: true
+  when:
+    - not (ansible_check_mode | default(false))
+    - system_root_hash.stdout | default('', true) | trim in ['', '!', '*', '!!', '!*']
+
+- name: Set the root password when the system has none
+  ansible.builtin.command:
+    argv: [passwd, root]
+    stdin: "{{ vault_root_password }}\n{{ vault_root_password }}"
+  no_log: true
+  when:
+    - not (ansible_check_mode | default(false))
+    - system_root_hash.stdout | default('', true) | trim in ['', '!', '*', '!!', '!*']
+  changed_when: true
+
 - name: Keep the managed hostname in /etc/hosts
   ansible.builtin.lineinfile:
     path: /etc/hosts

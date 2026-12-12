@@ -7,14 +7,27 @@ The image must only:
    ImageBuilder/ASU decision — the role probes capabilities), and
 3. ship LuCI (add `luci` to `openwrt_extra_packages` if it is missing).
 
-The management credential is user-provided (`vault_root_password` and/or the
-root SSH public-key path `root_ssh_pubkey_file` in
-`host_vars/<host>/main.yml`), not baked. The first Ansible run installs the
-Python runtime (`roles/bootstrap`) unless the image already bakes it; bake it only
-to avoid that first download. Everything else — PPPoE, VLANs,
+The management credential is user-provided: set the root password once via
+LuCI/console and put the same value in `vault_root_password` for Ansible's SSH
+login, or rely on the root SSH public key at `root_ssh_pubkey_file` in
+`host_vars/<host>/main.yml`. Neither is baked, and the `system` slice installs
+only the public key — it never writes the root password. The first Ansible run
+installs the Python runtime (`roles/bootstrap`) unless the image already bakes
+it; bake it only to avoid that first download. Everything else — PPPoE, VLANs,
 hostname/timezone, IPv6, firewall, wireless, DHCP/DNS, AdGuard Home, honk,
 openNDS and extra packages — is owned by the slice roles and exposed as
-variables.
-Baked values are static and survive `sysupgrade` with "keep configuration";
-ASU/`owut` upgrades preserve `/etc/config` and the overlay. Do NOT add per-device
-service configuration back into the image.
+variables. Baked values are static and survive `sysupgrade` with "keep
+configuration"; ASU/`owut` upgrades preserve `/etc/config` and the overlay. Do
+not add per-device service configuration back into the image.
+
+## uhttpd ships with its modules
+
+`uhttpd` loads its modules in-process, so the core and every `uhttpd-mod-*` must
+come from the same build. The monitoring slice installs
+`prometheus-node-exporter-lua`, whose `uhttpd-mod-lua` dependency otherwise
+arrives from a feed that may be newer than the image's `uhttpd`; the plugin then
+fails to register and the exporter crash-loops. The same skew breaks
+`uhttpd-mod-ubus`, which serves LuCI's ubus endpoint. `roles/monitoring`
+upgrades the uhttpd core and every installed `uhttpd-mod-*` to the feed build
+before it probes the Lua handler, and fails with the installed versions when they
+still differ; an image built from the current feed snapshot avoids that upgrade.

@@ -7,6 +7,6 @@
 
 - name: Restart dropbear
   ansible.builtin.raw: >-
-    nohup sh -c 'sleep 3; /etc/init.d/dropbear stop >/dev/null 2>&1;
+    setsid sh -c 'sleep 3; /etc/init.d/dropbear stop >/dev/null 2>&1;
     pkill -9 dropbear >/dev/null 2>&1; sleep 1; /etc/init.d/dropbear start >/dev/null 2>&1' >/dev/null 2>&1 &
   changed_when: false

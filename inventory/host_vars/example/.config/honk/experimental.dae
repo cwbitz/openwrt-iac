@@ -1,0 +1,21 @@
+# Doona panel: http://<LAN-IP>:9527/. Authentication is a static token: the role
+# renders this file as a template and fills `secret` from vault_honk_ui_secret,
+# so the file is mode 0600 and honk marks it read-only. Leave `password_auth`
+# out. The password-login alternative sets `secret: ''` and `password_auth:
+# true` (the first visit then creates the admin account under
+# `global.data_dir`). For a loopback-only panel use
+# `listen: '127.0.0.1:9527'` + `allow_anonymous_loopback: true` and drop both;
+# reach it through an SSH tunnel.
+experimental {
+    native_api {
+        enabled: true
+        listen: '<LAN-IP>:9527'
+        secret: '{{ honk_ui_secret }}'
+        config_write: true
+        ui: 'embedded'
+    }
+    cache_file {
+        enabled: true
+        store_dns: true
+    }
+}

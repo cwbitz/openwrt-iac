@@ -1,0 +1,6 @@
+---
+- name: Restart proxy policy
+  community.general.openwrt_init:
+    name: external-proxy
+    state: restarted
+  when: external_proxy_cfg.enabled | bool
