@@ -4,7 +4,6 @@ config defaults
 	option output 'ACCEPT'
 	option forward 'ACCEPT'
 	option drop_invalid '0'
-	option disable_ipv6 '{{ 0 if network_ipv6_enabled | bool else 1 }}'
 {% else %}
 config defaults
 	option input 'ACCEPT'
@@ -19,8 +18,6 @@ config defaults
 	option tcp_window_scaling '1'
 	option accept_redirects '0'
 	option accept_source_route '0'
-	option custom_chains '1'
-	option disable_ipv6 '{{ 0 if network_ipv6_enabled | bool else 1 }}'
 	option flow_offloading '0'
 	option flow_offloading_hw '0'
 	option tcp_reject_code 'tcp-reset'

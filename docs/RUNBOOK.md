@@ -48,6 +48,9 @@ not a reason to skip.
       trusts the new address.
 - [ ] dnsmasq answers DHCP and DNS on the LAN, odhcpd announces RAs, and AdGuard
       Home answers on its port when enabled.
+- [ ] Each `dhcp.dnsmasq.addresses` zone answers its A record and returns NODATA
+      for AAAA (`dig @<lan-ip> AAAA <zone>` shows `NOERROR` with no answer), so
+      IPv4-only resolvers (musl/Alpine containers) still use the A record.
 - [ ] Each per-band SSID/security/roaming setting matches the declaration; a
       client associates and gets an address. A legacy 2.4 GHz client (printer,
       plug) associates on its WPA2 band and stays reachable.

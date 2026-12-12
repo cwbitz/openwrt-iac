@@ -56,3 +56,43 @@ def test_project_owned_configs_discard_uci_deltas() -> None:
 def test_network_guard_creates_the_helper_directory() -> None:
     playbook = read("playbooks/network_guarded.yml")
     assert playbook.index("path: /usr/lib/openwrt-iac") < playbook.index("network-guard.sh")
+
+
+def test_firewall_template_avoids_fw3_only_options() -> None:
+    template = read("roles/firewall/templates/firewall.j2")
+    assert "custom_chains" not in template
+    assert "disable_ipv6" not in template
+
+
+def test_network_rebinds_dropbear_after_a_restart() -> None:
+    helper = ROOT / "roles/network/files/dropbear-rebind.sh"
+    assert helper.is_file()
+    assert helper.stat().st_mode & 0o111
+    tasks = read("roles/network/tasks/apply.yml")
+    assert "dropbear-rebind.sh" in tasks
+    assert "delay: 25" in tasks
+
+
+def test_sqm_init_reports_the_active_queues() -> None:
+    script = read("roles/packages/templates/sqm.init")
+    assert 'EXTRA_COMMANDS="status running"' in script
+    assert "status()" in script
+    assert "running()" in script
+    assert "src: sqm.init" in read("roles/packages/tasks/main.yml")
+
+
+def test_pure_ap_with_ipv6_warns() -> None:
+    assert "network.mode is ap and network.ipv6.enabled is true" in read(
+        "roles/network/tasks/apply.yml"
+    )
+
+
+def test_detached_device_helpers_use_setsid() -> None:
+    for path in (
+        "roles/network/tasks/apply.yml",
+        "playbooks/network_guarded.yml",
+        "roles/system/handlers/main.yml",
+    ):
+        text = read(path)
+        assert "setsid" in text
+        assert "nohup" not in text

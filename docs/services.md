@@ -35,6 +35,11 @@ itself. The service is configured only when both
 `sqm.download_mbps` and `sqm.upload_mbps` carry a measured baseline; an empty
 list skips SQM instead of guessing a rate.
 
+The `packages` role renders the `/etc/init.d/sqm` wrapper: `start`, `stop` and
+`reload` delegate to `/usr/lib/sqm/run.sh`, and `status` checks the configured
+queues and reports `running (<iface>)` or `inactive` instead of procd's
+`active with no instances`.
+
 Knobs (defaults are in `inventory/group_vars/all/services.yml`):
 
 | Key | Default | Meaning |
