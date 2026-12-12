@@ -1,0 +1,46 @@
+#!/bin/sh /etc/rc.common
+
+START=50
+
+EXTRA_COMMANDS="status running"
+EXTRA_HELP="	status	Report whether the configured SQM queues are active
+	running	Exit zero when the configured SQM queues are active"
+
+start() {
+	/usr/lib/sqm/run.sh start "$@"
+}
+
+stop() {
+	/usr/lib/sqm/run.sh stop "$@"
+}
+
+reload() {
+	stop "$@"
+	start "$@"
+}
+
+boot() {
+	SQM_VERBOSITY_MIN=5 start "$@"
+}
+
+status() {
+	local section interface found=0
+	for section in $(uci show sqm 2>/dev/null | sed -n 's/^sqm\.\([^.]*\)=queue$/\1/p'); do
+		[ "$(uci -q get "sqm.$section.enabled")" = "1" ] || continue
+		interface=$(uci -q get "sqm.$section.interface")
+		[ -n "$interface" ] || continue
+		if tc qdisc show dev "$interface" 2>/dev/null | grep -qE 'qdisc (cake|fq_codel|codel|hfsc|sfb|pie|fq)'; then
+			echo "running ($interface)"
+			found=1
+		fi
+	done
+	if [ "$found" -eq 1 ]; then
+		return 0
+	fi
+	echo "inactive"
+	return 1
+}
+
+running() {
+	status >/dev/null
+}

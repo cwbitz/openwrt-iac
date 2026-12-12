@@ -14,9 +14,9 @@ openwrt`:
 | `packages` | `packages` | `packages_enabled` | AdGuard Home/extra packages, SQM shaping |
 | `wireless` | `wireless` | `wireless.enabled` | radio Device Configuration, per-band SSID/security/advanced/roaming |
 | `usteer` | `usteer` | `usteer.enabled` | 802.11k/v/BTM client and band steering; requires a full wpad |
+| `adguardhome` | `adguardhome` | `adguardhome_enabled` | seeds the per-host `.config/adguardhome/AdGuardHome.yaml` once; owns the AGH service state and the resolver switch |
 | `dhcp` | `dhcp` | `dhcp.enabled` | per-zone dnsmasq instances; renders the resolver port when it owns `/etc/config/dhcp` |
 | `firewall` | `firewall` | `firewall.enabled` | default-deny zones + `firewall.custom_rules` |
-| `adguardhome` | `adguardhome` | `adguardhome_enabled` | seeds the per-host `.config/adguardhome/AdGuardHome.yaml` once; owns the AGH service state and the resolver switch |
 | `honk` | `honk` | `honk.enabled` | honk install + geo data; deploys the split per-host `.config/honk/*.dae` configuration (converge); runs the shared resolver switch and the DNS failover watcher |
 | `opennds` | `opennds` | `opennds.enabled` | captive portal, local/remote FAS |
 | `monitoring` | `monitoring` | `monitoring_enabled` | prometheus-node-exporter-lua |

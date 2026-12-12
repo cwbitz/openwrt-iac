@@ -56,6 +56,10 @@
         and wireless_enabled | default(true) | bool
         and not (ansible_check_mode | default(false))
 
+    - role: adguardhome
+      tags: [adguardhome]
+      when: adguardhome_enabled | default(false) | bool and not (ansible_check_mode | default(false))
+
     - role: dhcp
       tags: [dhcp]
       when: >-
@@ -65,10 +69,6 @@
     - role: firewall
       tags: [firewall]
       when: firewall_enabled | default(true) | bool
-
-    - role: adguardhome
-      tags: [adguardhome]
-      when: adguardhome_enabled | default(false) | bool and not (ansible_check_mode | default(false))
 
     - role: honk
       tags: [honk]

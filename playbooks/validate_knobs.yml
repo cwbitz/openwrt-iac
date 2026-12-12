@@ -79,11 +79,28 @@
           - (dhcp_cfg.dnsmasq.port | string | regex_replace('-[0-9]+$', '') | int) >= 1
           - (dhcp_cfg.dnsmasq.port | string | regex_replace('^[0-9]+-', '') | int) <= 65535
           - dhcp_cfg.dnsmasq.domain is string
+          - dhcp_cfg.dnsmasq.upstreams is sequence
+          - not (dhcp_cfg.dnsmasq.upstreams is string)
+          - not (dhcp_cfg.dnsmasq.upstreams is mapping)
           - dhcp_cfg.dnsmasq.addresses is sequence
           - not (dhcp_cfg.dnsmasq.addresses is string)
           - not (dhcp_cfg.dnsmasq.addresses is mapping)
         fail_msg: "{{ inventory_hostname }}: invalid dhcp mapping"
         quiet: true
+
+    - name: Validate each public DNS upstream
+      ansible.builtin.assert:
+        that:
+          - item is string
+          - item | length > 0
+        fail_msg: >-
+          {{ inventory_hostname }}: invalid dhcp.dnsmasq.upstreams entry
+          {{ item | default('') | to_json }}; every upstream must be a
+          nonempty string (for example 223.5.5.5 or 10.0.254.2#53535).
+        quiet: true
+      loop: "{{ dhcp_cfg.dnsmasq.upstreams | default([]) }}"
+      loop_control:
+        label: "{{ item | default('?') }}"
 
     - name: Validate the DHCP static record lists
       ansible.builtin.assert:

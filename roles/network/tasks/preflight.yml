@@ -4,6 +4,7 @@
     path: /usr/lib/openwrt-iac
     state: directory
     mode: "0755"
+  check_mode: false
 
 - name: "Preflight: install the topology probe"
   ansible.builtin.copy:
@@ -12,6 +13,7 @@
     owner: root
     group: root
     mode: "0755"
+  check_mode: false
 
 - name: "Preflight: detect link type, switch mode and port topology"
   ansible.builtin.command:

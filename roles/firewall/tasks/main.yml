@@ -24,10 +24,30 @@
     mode: "0600"
   register: openwrt_firewall_config
 
+- name: Read uncommitted firewall changes
+  ansible.builtin.command:
+    argv: [uci, changes, firewall]
+  register: openwrt_firewall_changes
+  changed_when: false
+  check_mode: false
+
+- name: Discard uncommitted firewall changes
+  ansible.builtin.command:
+    argv: [uci, revert, firewall]
+  when:
+    - openwrt_firewall_changes.stdout | length > 0
+    - not (ansible_check_mode | default(false))
+  register: openwrt_firewall_revert
+  changed_when: true
+
+- name: Record whether the firewall must be restarted
+  ansible.builtin.set_fact:
+    openwrt_firewall_apply: "{{ openwrt_firewall_config.changed or openwrt_firewall_revert is changed }}"
+
 - name: Restart the firewall with the new configuration
   ansible.builtin.command:
     argv: [/etc/init.d/firewall, restart]
-  when: openwrt_firewall_config.changed
+  when: openwrt_firewall_apply | bool
   register: openwrt_firewall_restart
   changed_when: true
   failed_when: false
@@ -48,6 +68,6 @@
       /etc/init.d/firewall restart failed (rc={{ openwrt_firewall_restart.rc | default('unknown') }});
       check 'logread' on the device.
   when:
-    - openwrt_firewall_config.changed
+    - openwrt_firewall_apply | bool
     - openwrt_firewall_restart.rc | default(0) != 0
     - not (openwrt_firewall_restart.unreachable | default(false))

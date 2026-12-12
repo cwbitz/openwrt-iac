@@ -6,6 +6,7 @@ dhcp_defaults:
   dnsmasq:
     port: 54
     domain: internal
+    upstreams: []
     addresses: []
     hosts: []
     leases: []
@@ -15,3 +16,4 @@ dhcp_enabled: "{{ dhcp_cfg.enabled }}"
 network_dnsmasq_port: "{{ dhcp_cfg.dnsmasq.port }}"
 network_domain_suffix: "{{ dhcp_cfg.dnsmasq.domain }}"
 dhcp_zone_addresses: "{{ dhcp_cfg.dnsmasq.addresses }}"
+dhcp_dnsmasq_upstreams: "{{ dhcp_cfg.dnsmasq.upstreams | default([]) }}"

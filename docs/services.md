@@ -35,6 +35,11 @@ itself. The service is configured only when both
 `sqm.download_mbps` and `sqm.upload_mbps` carry a measured baseline; an empty
 list skips SQM instead of guessing a rate.
 
+The `packages` role renders the `/etc/init.d/sqm` wrapper: `start`, `stop` and
+`reload` delegate to `/usr/lib/sqm/run.sh`, and `status` checks the configured
+queues and reports `running (<iface>)` or `inactive` instead of procd's
+`active with no instances`.
+
 Knobs (defaults are in `inventory/group_vars/all/services.yml`):
 
 | Key | Default | Meaning |
@@ -114,6 +119,12 @@ rewrites and the admin account are edited in the per-host source, not in the UI.
 seeded YAML's `schema_version` MUST be >= the schema the installed AGH ships, or
 it crash-loops on startup. Enable it together with `dhcp.enabled` (the dhcp
 slice moves dnsmasq off `:53`).
+
+With `adguardhome_enabled: false` and `honk.enabled: false`, dnsmasq owns `:53`
+but has no public upstream. Set `dhcp.dnsmasq.upstreams` (for example
+`[223.5.5.5, 119.29.29.29]`, or the external resolver's `host#port`) so LAN
+resolution keeps working; the dhcp slice fails the run when the list is empty.
+When honk is enabled it owns the upstream and the list can stay empty.
 
 
 ## honk (`honk.enabled`)

@@ -27,6 +27,16 @@
     state: present
   when: packages_install | length > 0
 
+- name: Render the SQM init script
+  ansible.builtin.template:
+    src: sqm.init
+    dest: /etc/init.d/sqm
+    owner: root
+    group: root
+    mode: "0755"
+  when: sqm_enabled | bool
+  notify: Restart SQM
+
 - name: Install openNDS without running its post-install service enable
   ansible.builtin.command:
     argv: [apk, add, --scripts=no, opennds]
