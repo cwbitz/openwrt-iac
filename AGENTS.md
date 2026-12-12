@@ -27,6 +27,10 @@ version and `CHANGELOG.md` from them. Config lives in `release-please-config.jso
   (version + `CHANGELOG.md`) → merge it **only after the required CI checks pass**
   → release-please tags `vX.Y.Z` and cuts the GitHub Release
   (`.github/workflows/release-please.yml` runs on `main` pushes only).
+- Auto-merge: the `release-please` workflow enables auto-merge for a patch
+  release and, once the project is at `1.0.0` or later, a minor release; a major
+  release — and a pre-1.0 minor, where `feat` and a breaking change both bump the
+  minor — waits for a manual merge.
 - `VERSION`, the manifest and `CHANGELOG.md` are owned by release-please; edit
   them only to bootstrap.
 
