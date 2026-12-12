@@ -238,8 +238,9 @@ dhcp:
     # Public upstreams dnsmasq uses while AdGuard Home is off; required when
     # both AdGuard Home and honk are disabled, e.g. [223.5.5.5].
     upstreams: []
-    # Internal service zones answered by dnsmasq (apex and every subdomain) and
-    # forwarded by AdGuard Home, e.g. [{ domain: example.com, address: 192.0.2.10 }].
+    # Internal service zones answered authoritatively by dnsmasq (apex and every
+    # subdomain; non-A types get NODATA) and forwarded by AdGuard Home, e.g.
+    # [{ domain: example.com, address: 192.0.2.10 }].
     addresses: []
     # Static DNS records for hosts that do not take a DHCP lease.
     hosts: []

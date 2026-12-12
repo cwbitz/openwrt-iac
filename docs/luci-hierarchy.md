@@ -239,6 +239,7 @@ shared odhcpd section.
 | Files → Lease file | role-managed (`/tmp/dhcp.leases.<zone>`) | role-internal |
 | PXE/TFTP → Enable TFTP server | role-managed (disabled) | role-internal |
 | Address (UCI `address`, no LuCI field) | `dhcp.dnsmasq.addresses` | implemented |
+| Address as local (UCI `address_as_local`) | role-managed (`1`: `address` domains are authoritative and non-A/AAAA types get NODATA) | role-internal |
 | DNS forwardings / resolver options | role-managed (`noresolv`, rebind protection, cache size, EDNS) | role-internal |
 
 #### DHCP Server (per-interface tab)
