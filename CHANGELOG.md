@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.3.0](https://github.com/cwbitz/openwrt-iac/compare/v0.2.0...v0.3.0) (2026-12-21)
+
+
+### ⚠ BREAKING CHANGES
+
+* mirror raw UCI config and harden OpenWrt deployment ([#7](https://github.com/cwbitz/openwrt-iac/issues/7))
+
+### Features
+
+* mirror raw UCI config and harden OpenWrt deployment ([#7](https://github.com/cwbitz/openwrt-iac/issues/7)) ([aa866db](https://github.com/cwbitz/openwrt-iac/commit/aa866dba10c6667ca589a3db0e12f7dc81e18d2b))
+
 ## [0.2.0](https://github.com/cwbitz/openwrt-iac/compare/v0.1.0...v0.2.0) (2026-12-12)
 
 
