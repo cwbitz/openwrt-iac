@@ -1,17 +1,17 @@
 ---
 external_proxy_defaults:
   enabled: false
-  gateway: "198.18.254.2"
-  transit_network: "198.18.254.0/24"
+  gateway: "192.168.254.2"
+  transit_network: "192.168.254.0/24"
   gateway6: "2001:db8:254::2"
   transit_network6: "2001:db8:254::/64"
   transit_address6: "2001:db8:254::1/64"
   table: 100
   mark: 1
   exclude_sources:
-    - "198.51.100.2"
-    - "198.18.254.2"
-    - "192.0.2.87"
+    - "192.168.40.2"
+    - "192.168.254.2"
+    - "198.51.100.87"
   exclude_sources6:
     - "2001:db8:254::2"
   sources:
