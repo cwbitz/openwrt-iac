@@ -258,16 +258,24 @@ edit: vault-init ## Edit a device's vault, plaintext encrypted first; HOST=<host
 	fi; \
 	python3 $(CURDIR)/scripts/edit_vault.py "$$f"
 
-view: vault-init ## Print a device vault; HOST=<host>
-	@$(HOST_SINGLE_GUARD); host="$(EFFECTIVE_HOST)"; \
-	test -n "$$host" || { echo "ERROR: cannot determine HOST (inventory has no single host); pass HOST=<hostname>." >&2; exit 1; }; \
-	f="inventory/host_vars/$$host/vault.yml"; \
-	printf '\n\033[1m== %s ==\033[0m\n' "$$f"; \
-	if [ ! -f "$$f" ]; then echo "No such vault file: $$f" >&2; exit 1; fi; \
-	if grep -q 'ANSIBLE_VAULT' "$$f"; then \
-		ansible-vault view "$$f" 2>/dev/null \
-			|| { printf '%s\n' "$(VAULT_PASSWORD_HINT)" >&2; exit 1; }; \
-	else cat "$$f"; fi
+view: vault-init ## Print device vault(s); HOST=<host> (all inventory hosts when omitted)
+	@test -f $(INV) || { echo "ERROR: $(INV) missing — copy inventory/hosts.yml.example to inventory/hosts.yml first." >&2; exit 1; }
+	@set -e; \
+	if [ -n "$(HOST_LIST)" ]; then \
+		hosts="$(HOST_LIST)"; \
+	else \
+		hosts=$$(ansible-inventory -i $(INV) --list 2>/dev/null | python3 -c 'import json,sys; hv=json.load(sys.stdin).get("_meta", {}).get("hostvars", {}) or {}; print(" ".join(hv))'); \
+	fi; \
+	test -n "$$hosts" || { echo "ERROR: no hosts resolved from $(INV)." >&2; exit 1; }; \
+	for host in $$hosts; do \
+		f="inventory/host_vars/$$host/vault.yml"; \
+		printf '\n\033[1m== %s ==\033[0m\n' "$$f"; \
+		if [ ! -f "$$f" ]; then echo "No such vault file: $$f" >&2; exit 1; fi; \
+		if grep -q 'ANSIBLE_VAULT' "$$f"; then \
+			ansible-vault view "$$f" 2>/dev/null \
+				|| { printf '%s\n' "$(VAULT_PASSWORD_HINT)" >&2; exit 1; }; \
+		else cat "$$f"; fi; \
+	done
 
 keychain-fetch:
 	@set -e; \
