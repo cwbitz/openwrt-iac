@@ -48,7 +48,7 @@
 
         - name: "Probe: stage each host's root password"
           ansible.builtin.copy:
-            content: "{{ hostvars[item].vault_root_password | default('') }}"
+            content: "{{ hostvars[item].vault_user_root_pam_password | default('') }}"
             dest: "{{ probe_dir.path }}/{{ item }}.pw"
             mode: "0600"
           loop: "{{ probe_targets }}"
@@ -112,9 +112,9 @@
         fail_msg: >-
           Host '{{ probe_result.probe_host }}': no working SSH credential. Tried
           users.root.ssh.private_key, an SSH-agent/default key and the 'root'
-          password (vault_root_password). Point users.root.ssh.private_key at a
+          password (vault_user_root_pam_password). Point users.root.ssh.private_key at a
           usable key (load it with `make ssh-agent-load` when it has a
-          passphrase), or set vault_root_password in
+          passphrase), or set vault_user_root_pam_password in
           host_vars/{{ probe_result.probe_host }}/vault.yml (`make edit`), then
           re-run.
         success_msg: "{{ probe_result.probe_host }}: connecting as {{ probe_result.stdout | trim }}"
@@ -132,7 +132,7 @@
           {{ hostvars[probe_result.probe_host].users.root.ssh.private_key | default('', true)
              if (probe_result.stdout | trim) == 'root:key' else omit }}
         ansible_password: >-
-          {{ hostvars[probe_result.probe_host].vault_root_password | default('')
+          {{ hostvars[probe_result.probe_host].vault_user_root_pam_password | default('')
              if (probe_result.stdout | trim) == 'root:password' else omit }}
         ansible_ssh_common_args: >-
           {{ '-o PreferredAuthentications=publickey,password'

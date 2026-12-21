@@ -14,7 +14,7 @@
 
 # --- Operator-set values -----------------------------------------------------
 # Root password for the connection probe (empty when an SSH key is used).
-vault_root_password: ""
+vault_user_root_pam_password: ""
 
 # --- WAN (network_wan_proto: pppoe) -------------------------------------------
 # REQUIRED for the main router; the secrets slice fails fast when one is

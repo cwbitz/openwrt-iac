@@ -1,7 +1,7 @@
 ---
 # Static inventory: the OpenWrt device(s). `make prep HOST=<name>
 # IP=<addr>` creates it and the matching host_vars entry. The connection
-# user is not set here: OpenWrt is reached as root via vault_root_password or an
+# user is not set here: OpenWrt is reached as root via vault_user_root_pam_password or an
 # SSH key in the agent.
 openwrt:
   hosts:
