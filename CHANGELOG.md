@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/cwbitz/openwrt-iac/compare/v0.3.0...v0.3.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **privacy:** use reserved placeholder addresses in examples ([#1](https://github.com/cwbitz/openwrt-iac/issues/1)) ([2473d72](https://github.com/cwbitz/openwrt-iac/commit/2473d7269f1ea5885b8b1e536b080b00b31662b1))
+
 ## [0.3.0](https://github.com/cwbitz/openwrt-iac/compare/v0.2.0...v0.3.0) (2026-12-21)
 
 
