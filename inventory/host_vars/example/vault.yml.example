@@ -8,8 +8,8 @@
 #
 # Values left empty are generated on the first run when their consumer is
 # active: the Wi-Fi keys when the VLAN publishes a band and `wireless.enabled`
-# is true, `vault_opennds_faskey` when `opennds_enabled` is true, and
-# `vault_honk_ui_secret` when `honk_enabled` is true.
+# is true, `vault_opennds_faskey` when `opennds.enabled` is true, and
+# `vault_honk_ui_secret` when `honk.enabled` is true.
 # ==============================================================================
 
 # --- Operator-set values -----------------------------------------------------
@@ -39,7 +39,7 @@ vault_wifi_key:
     2g: ""
     5g: ""
 
-# --- openNDS captive portal (used only while opennds_enabled) ----------------
+# --- openNDS captive portal (used only while opennds.enabled) ----------------
 # The operator-set voucher/account lists the role feeds to openNDS; empty = none.
 # `vault_opennds_faskey` is generated when the slice is enabled.
 vault_opennds_accounts: []
@@ -48,7 +48,7 @@ vault_opennds_vouchers: []
 
 # --- honk ---------------------------------------------------------------------
 # Native API static token, injected into the read-only secrets include when
-# honk_enabled; empty is generated on the first run.
+# honk.enabled; empty is generated on the first run.
 vault_honk_ui_secret: ""
 
 # --- Snort3 VRT rules (optional) ----------------------------------------------

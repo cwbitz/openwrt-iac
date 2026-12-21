@@ -96,7 +96,7 @@
         fail_msg: >-
           {{ inventory_hostname }}: invalid dhcp.dnsmasq.server entry
           {{ item | default('') | to_json }}; every upstream must be a
-          nonempty string (for example 223.5.5.5 or 198.18.254.2#53535).
+          nonempty string (for example 223.5.5.5 or 192.168.254.2#53535).
         quiet: true
       loop: "{{ dhcp_cfg.dnsmasq.upstreams | default([]) }}"
       loop_control:
