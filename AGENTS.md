@@ -208,7 +208,7 @@ mapping. Every sub-knob of a service takes effect only through that service's
   copy` for a directory of operator files (honk's split `*.dae`), and `format:
   text`/`yaml` for a rendered artifact (`experimental.dae`). Do not hand-roll
   stat/copy/stamp blocks in a role.
-- Operator-set keys: `vault_root_password`, `vault_pppoe_username` and
+- Operator-set keys: `vault_user_root_pam_password`, `vault_pppoe_username` and
   `vault_pppoe_password`. The root SSH key PATHS are non-secret and live in
   `inventory/host_vars/<host>/main.yml` (`users.root.ssh.public_key`,
   `users.root.ssh.private_key`).

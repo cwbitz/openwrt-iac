@@ -57,9 +57,9 @@ carry the SAME `vault_wifi_key` entries as the main router: copy them into the
 AP's own vault before the first run. See [wireless.md](wireless.md) and the Secrets & Local
 Files section of `../AGENTS.md`.
 
-`vault_root_password` is the root credential. When the device has no root
+`vault_user_root_pam_password` is the root credential. When the device has no root
 password (an empty, locked or `*` hash in `/etc/shadow`), the `system` slice sets
 it from this value. When a password already exists it is left untouched; set
-`vault_root_password` to that existing password so the connectivity probe's
+`vault_user_root_pam_password` to that existing password so the connectivity probe's
 password fallback can use it. This closes the password-auth hole of an image that ships root with an
 empty hash, where dropbear accepts any password.
