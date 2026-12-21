@@ -70,6 +70,10 @@
       tags: [firewall]
       when: firewall_enabled | default(true) | bool
 
+    - role: mdns_repeater
+      tags: [mdns_repeater]
+      when: mdns_repeater_enabled | default(false) | bool and not (ansible_check_mode | default(false))
+
     - role: honk
       tags: [honk]
       when: honk_enabled | default(false) | bool and not (ansible_check_mode | default(false))

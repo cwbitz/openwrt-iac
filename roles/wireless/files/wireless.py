@@ -1,11 +1,10 @@
 #!/usr/bin/python3
 """Configure OpenWrt wireless radios and AP interfaces from the slice knobs.
 
-The knob tree mirrors LuCI: ``wireless.radios.<band>`` is the radio's Device
-Configuration (General Setup + Advanced Settings) and
-``wireless.interfaces.<network>.<band>`` is one Interface Configuration
-(General Setup + Wireless Security + MAC-Filter + Advanced Settings + WLAN
-roaming). Every band is a separate ``wifi-iface``, exactly like LuCI.
+The helper receives the internal config shape derived by
+``filter_plugins/uci_plan.py`` from the raw ``wireless.wifi-device.<band>`` and
+``wireless.wifi-iface.<network>.<band>`` UCI trees. Every band is a separate
+``wifi-iface``.
 """
 
 import hashlib
@@ -141,7 +140,7 @@ def band_channel(band, value):
         return value
     if not value.isdigit() or not 1 <= int(value) <= 233:
         fail(
-            f"wireless.radios.{band}.channel must be 'auto' or an integer "
+            f"wireless.wifi-device.{band}.channel must be 'auto' or an integer "
             f"between 1 and 233, not '{value}'."
         )
     return value
@@ -149,19 +148,19 @@ def band_channel(band, value):
 
 def band_chan_bias(band, value):
     if not isinstance(value, list):
-        fail(f"wireless.radios.{band}.acs_chan_bias must be a list of '<channel>:<bias>' entries.")
+        fail(f"wireless.wifi-device.{band}.acs_chan_bias must be a list of '<channel>:<bias>' entries.")
     entries = []
     for entry in value:
         match = BIAS_RE.match(str(entry).strip()) if isinstance(entry, str) else None
         if not match:
             fail(
-                f"wireless.radios.{band}.acs_chan_bias has an invalid entry {entry!r}; "
+                f"wireless.wifi-device.{band}.acs_chan_bias has an invalid entry {entry!r}; "
                 "use '<channel>:<bias>', e.g. '36:0.8'."
             )
         channel = int(match.group(1))
         if not 1 <= channel <= 233:
             fail(
-                f"wireless.radios.{band}.acs_chan_bias channel must be 1..233, "
+                f"wireless.wifi-device.{band}.acs_chan_bias channel must be 1..233, "
                 f"not {channel}."
             )
         entries.append(f"{channel}:{match.group(2)}")
@@ -171,30 +170,30 @@ def band_chan_bias(band, value):
 def band_width(band, value):
     width = str(value).strip()
     if width not in WIDTHS:
-        fail(f"wireless.radios.{band}.width must be one of {', '.join(WIDTHS)}, not '{width}'.")
+        fail(f"wireless.wifi-device.{band}.htmode must be one of {', '.join(WIDTHS)}, not '{width}'.")
     if band == "2g" and width not in ("20", "40"):
-        fail(f"wireless.radios.{band}.width cannot be {width} MHz on 2.4 GHz.")
+        fail(f"wireless.wifi-device.{band}.htmode cannot be {width} MHz on 2.4 GHz.")
     return width
 
 
 def band_mode(band, value):
     mode = str(value).strip().lower()
     if mode not in MODES:
-        fail(f"wireless.radios.{band}.mode must be one of {', '.join(MODES)}, not '{mode}'.")
+        fail(f"wireless.wifi-device.{band}.htmode must be one of {', '.join(MODES)}, not '{mode}'.")
     if band == "2g" and mode == "ac":
-        fail("wireless.radios.2g.mode cannot be 'ac'; 802.11ac is 5 GHz only.")
+        fail("wireless.wifi-device.2g.htmode cannot be 'ac'; 802.11ac is 5 GHz only.")
     if band == "6g" and mode != "ax":
-        fail("wireless.radios.6g.mode must be 'ax'; 6 GHz requires 802.11ax or newer.")
+        fail("wireless.wifi-device.6g.htmode must be 'ax'; 6 GHz requires 802.11ax or newer.")
     return mode
 
 
 def htmode(band, mode, width):
     if mode == "legacy":
         if width != "20":
-            fail(f"wireless.radios.{band}: legacy mode is 20 MHz only, not {width} MHz.")
+            fail(f"wireless.wifi-device.{band}.htmode: legacy mode is 20 MHz only, not {width} MHz.")
         return ""
     if mode == "n" and width not in ("20", "40"):
-        fail(f"wireless.radios.{band}: 802.11n supports 20/40 MHz only, not {width} MHz.")
+        fail(f"wireless.wifi-device.{band}.htmode: 802.11n supports 20/40 MHz only, not {width} MHz.")
     prefix = {"n": "HT", "ac": "VHT", "ax": "HE"}[mode]
     return f"{prefix}{width}"
 
@@ -208,29 +207,29 @@ def parse_radios(raw, defaults_raw):
     radios = {}
     for band in BANDS:
         if band not in defaults:
-            fail(f"wireless.radios.{band} has no default; check wireless_defaults in group_vars.")
+            fail(f"wireless.wifi-device.{band} has no default; check wireless_defaults in group_vars.")
         record = deep_merge(defaults[band], declared.get(band) or {})
         advanced = record.get("advanced") or {}
         mode = band_mode(band, record.get("mode", "ax"))
         width = band_width(band, record.get("width", "20"))
         radios[band] = {
-            "enabled": as_bool(record.get("enabled", True), f"wireless.radios.{band}.enabled"),
+            "enabled": as_bool(record.get("enabled", True), f"wireless.wifi-device.{band}.disabled"),
             "mode": mode,
             "channel": band_channel(band, record.get("channel", "auto")),
             "exclude_dfs": as_bool(
-                record.get("exclude_dfs", False), f"wireless.radios.{band}.exclude_dfs"
+                record.get("exclude_dfs", False), f"wireless.wifi-device.{band}.acs_exclude_dfs"
             ),
             "acs_chan_bias": band_chan_bias(band, record.get("acs_chan_bias", [])),
             "width": width,
             "htmode": htmode(band, mode, width),
             "legacy_rates": as_bool(
-                record.get("legacy_rates", False), f"wireless.radios.{band}.legacy_rates"
+                record.get("legacy_rates", False), f"wireless.wifi-device.{band}.legacy_rates"
             ),
-            "txpower": str(as_int(record.get("txpower", 20), f"wireless.radios.{band}.txpower", 0, 40)),
+            "txpower": str(as_int(record.get("txpower", 20), f"wireless.wifi-device.{band}.txpower", 0, 40)),
             "advanced": {
                 "cell_density": as_enum(
                     advanced.get("cell_density", "normal"),
-                    f"wireless.radios.{band}.advanced.cell_density",
+                    f"wireless.wifi-device.{band}.cell_density",
                     tuple(CELL_DENSITY),
                 ),
                 "distance": advanced.get("distance", "auto"),
@@ -238,21 +237,21 @@ def parse_radios(raw, defaults_raw):
                 "rts_threshold": advanced.get("rts_threshold", "off"),
                 "force_40mhz": as_bool(
                     advanced.get("force_40mhz", False),
-                    f"wireless.radios.{band}.advanced.force_40mhz",
+                    f"wireless.wifi-device.{band}.noscan",
                 ),
                 "beacon_interval": as_int(
                     advanced.get("beacon_interval", 100),
-                    f"wireless.radios.{band}.advanced.beacon_interval",
+                    f"wireless.wifi-device.{band}.beacon_int",
                     15,
                     65535,
                 ),
                 "rx_ldpc": as_bool(
                     advanced.get("rx_ldpc", True),
-                    f"wireless.radios.{band}.advanced.rx_ldpc",
+                    f"wireless.wifi-device.{band}.rxldpc",
                 ),
                 "tx_ldpc": as_bool(
                     advanced.get("tx_ldpc", True),
-                    f"wireless.radios.{band}.advanced.tx_ldpc",
+                    f"wireless.wifi-device.{band}.ldpc",
                 ),
             },
         }
@@ -260,19 +259,19 @@ def parse_radios(raw, defaults_raw):
         if distance == "auto":
             radios[band]["advanced"]["distance"] = 0
         elif not distance.isdigit() or not 0 <= int(distance) <= 114750:
-            fail(f"wireless.radios.{band}.advanced.distance must be 'auto' or 0..114750.")
+            fail(f"wireless.wifi-device.{band}.distance must be 'auto' or 0..114750.")
         else:
             radios[band]["advanced"]["distance"] = int(distance)
-        for key in ("fragmentation_threshold", "rts_threshold"):
+        for key, raw_key in (("fragmentation_threshold", "frag"), ("rts_threshold", "rts")):
             value = str(radios[band]["advanced"][key]).strip().lower()
             if value == "off":
                 radios[band]["advanced"][key] = 0
             elif not value.isdigit():
-                fail(f"wireless.radios.{band}.advanced.{key} must be 'off' or a number.")
+                fail(f"wireless.wifi-device.{band}.{raw_key} must be 'off' or a number.")
             else:
                 radios[band]["advanced"][key] = int(value)
         if band != "5g" and radios[band]["exclude_dfs"]:
-            fail(f"wireless.radios.{band}.exclude_dfs is 5 GHz only.")
+            fail(f"wireless.wifi-device.{band}.acs_exclude_dfs is 5 GHz only.")
         if band != "2g":
             radios[band]["legacy_rates"] = False
         if radios[band]["mode"] == "legacy":
@@ -282,28 +281,28 @@ def parse_radios(raw, defaults_raw):
 
 def band_encryption(band, config, where):
     encryption = as_enum(
-        config.get("encryption", "sae-mixed"), f"{where}.security.encryption", ENCRYPTIONS
+        config.get("encryption", "sae-mixed"), f"{where}.encryption", ENCRYPTIONS
     )
     if band == "6g" and encryption not in ("sae", "sae-mixed"):
-        fail(f"{where}.security.encryption must be sae or sae-mixed on 6 GHz.")
+        fail(f"{where}.encryption must be sae or sae-mixed on 6 GHz.")
     cipher = str(config.get("cipher", "auto")).strip().lower()
     if cipher not in CIPHERS:
-        fail(f"{where}.security.cipher must be one of {', '.join(CIPHERS)}, not '{cipher}'.")
+        fail(f"{where}.encryption cipher must be one of {', '.join(CIPHERS)}, not '{cipher}'.")
     if encryption in ("sae", "sae-mixed", "owe") and cipher not in ("auto", "ccmp"):
-        fail(f"{where}.security.cipher must be auto or ccmp with WPA3/OWE, not '{cipher}'.")
+        fail(f"{where}.encryption cipher must be auto or ccmp with WPA3/OWE, not '{cipher}'.")
     return encryption, cipher
 
 
 def band_pmf(config, encryption, where):
     pmf = str(config.get("pmf", "auto")).strip().lower()
     if pmf not in ("auto",) + tuple(PMF):
-        fail(f"{where}.security.pmf must be auto, disabled, optional or required.")
+        fail(f"{where}.ieee80211w must be auto, disabled, optional or required.")
     if pmf == "auto":
         pmf = "required" if encryption in ("sae", "owe") else (
             "optional" if encryption == "sae-mixed" else "disabled"
         )
     if encryption in ("sae", "sae-mixed", "owe") and pmf == "disabled":
-        fail(f"{where}.security.pmf cannot be disabled with WPA3/OWE ({encryption}).")
+        fail(f"{where}.ieee80211w cannot be disabled with WPA3/OWE ({encryption}).")
     return pmf
 
 
@@ -328,17 +327,17 @@ def parse_interfaces(raw, network_raw, defaults_raw, keys, enabled_vlans, radios
     interfaces = {}
     for interface, bands in json.loads(raw or "{}").items():
         if interface not in network:
-            fail(f"wireless.interfaces.{interface} has no network.interfaces entry.")
+            fail(f"wireless.wifi-iface.{interface} has no network.interface entry.")
         if not isinstance(bands, dict):
-            fail(f"wireless.interfaces.{interface} must be a mapping of bands.")
+            fail(f"wireless.wifi-iface.{interface} must be a mapping of bands.")
         interfaces[interface] = {}
         for band, record in bands.items():
             if band not in BANDS:
-                fail(f"wireless.interfaces.{interface}: unsupported band '{band}'.")
+                fail(f"wireless.wifi-iface.{interface}: unsupported band '{band}'.")
             if not isinstance(record, dict):
-                fail(f"wireless.interfaces.{interface}.{band} must be a mapping.")
+                fail(f"wireless.wifi-iface.{interface}.{band} must be a mapping.")
             cfg = deep_merge(defaults, record)
-            where = f"wireless.interfaces.{interface}.{band}"
+            where = f"wireless.wifi-iface.{interface}.{band}"
             encryption, cipher = band_encryption(band, cfg.get("security") or {}, where)
             security = cfg.get("security") or {}
             pmf = band_pmf(security, encryption, where)
@@ -353,40 +352,40 @@ def parse_interfaces(raw, network_raw, defaults_raw, keys, enabled_vlans, radios
                 fail(f"Wi-Fi key for {interface}.{band} must be 8-63 characters.")
             mac_filter = cfg.get("mac_filter") or {}
             policy = as_enum(
-                mac_filter.get("policy", "disable"), f"{where}.mac_filter.policy", MAC_FILTER
+                mac_filter.get("policy", "disable"), f"{where}.macfilter", MAC_FILTER
             )
             maclist = mac_filter.get("list") or []
             if not isinstance(maclist, list):
-                fail(f"{where}.mac_filter.list must be a list of MAC addresses.")
+                fail(f"{where}.maclist must be a list of MAC addresses.")
             for mac in maclist:
                 if not MAC_RE.match(str(mac)):
-                    fail(f"{where}.mac_filter.list has an invalid MAC address: {mac!r}.")
+                    fail(f"{where}.maclist has an invalid MAC address: {mac!r}.")
             advanced = cfg.get("advanced") or {}
             ifname = str(advanced.get("ifname", "") or "").strip()
             if ifname and not IFNAME_RE.match(ifname):
-                fail(f"{where}.advanced.ifname is not a valid interface name: {ifname!r}.")
+                fail(f"{where}.ifname is not a valid interface name: {ifname!r}.")
             macaddr = str(advanced.get("macaddr", "") or "").strip()
             if macaddr and macaddr != "random" and not MAC_RE.match(macaddr):
-                fail(f"{where}.advanced.macaddr must be empty, 'random' or a MAC address.")
+                fail(f"{where}.macaddr must be empty, 'random' or a MAC address.")
             roaming = cfg.get("roaming") or {}
-            roaming_enabled = as_bool(roaming.get("enabled", True), f"{where}.roaming.enabled")
-            wants_11k = as_bool(roaming.get("k", False), f"{where}.roaming.k")
+            roaming_enabled = as_bool(roaming.get("enabled", True), f"{where}.ieee80211r")
+            wants_11k = as_bool(roaming.get("k", False), f"{where}.ieee80211k")
             wants_11v = (
                 str(roaming.get("time_advertisement", "disabled")).strip().lower() == "enabled"
-                or as_bool(roaming.get("bss_transition", False), f"{where}.roaming.bss_transition")
-                or as_bool(roaming.get("proxy_arp", False), f"{where}.roaming.proxy_arp")
-                or as_bool(roaming.get("wnm_sleep_mode", False), f"{where}.roaming.wnm_sleep_mode")
+                or as_bool(roaming.get("bss_transition", False), f"{where}.bss_transition")
+                or as_bool(roaming.get("proxy_arp", False), f"{where}.proxy_arp")
+                or as_bool(roaming.get("wnm_sleep_mode", False), f"{where}.wnm_sleep_mode")
                 or as_bool(
                     roaming.get("wnm_sleep_mode_no_keys", False),
-                    f"{where}.roaming.wnm_sleep_mode_no_keys",
+                    f"{where}.wnm_sleep_mode_no_keys",
                 )
             )
             if active and encryption in ("sae", "sae-mixed") and not features["sae"]:
-                fail(f"{where}.security.encryption={encryption} needs wpad with SAE; install wpad-mbedtls.")
+                fail(f"{where}.encryption={encryption} needs wpad with SAE; install wpad-mbedtls.")
             if active and encryption == "owe" and not features["full"]:
-                fail(f"{where}.security.encryption=owe needs full wpad (wpad-mbedtls); install it first.")
+                fail(f"{where}.encryption=owe needs full wpad (wpad-mbedtls); install it first.")
             interfaces[interface][band] = {
-                "enabled": as_bool(cfg.get("enabled", True), f"{where}.enabled"),
+                "enabled": as_bool(cfg.get("enabled", True), f"{where}.disabled"),
                 "ssid": as_string(cfg.get("ssid", ""), f"{where}.ssid"),
                 "hidden": as_bool(cfg.get("hidden", False), f"{where}.hidden"),
                 "wmm": as_bool(cfg.get("wmm", True), f"{where}.wmm"),
@@ -394,99 +393,99 @@ def parse_interfaces(raw, network_raw, defaults_raw, keys, enabled_vlans, radios
                 "cipher": cipher,
                 "pmf": pmf,
                 "key": key,
-                "krack": as_bool(security.get("krack", False), f"{where}.security.krack"),
-                "wps": as_bool(security.get("wps", False), f"{where}.security.wps"),
+                "krack": as_bool(security.get("krack", False), f"{where}.wpa_disable_eapol_key_retries"),
+                "wps": as_bool(security.get("wps", False), f"{where}.wps_pushbutton"),
                 "mac_filter": {"policy": policy, "list": [str(mac) for mac in maclist]},
                 "advanced": {
                     "multicast_to_unicast": as_bool(
                         advanced.get("multicast_to_unicast", False),
-                        f"{where}.advanced.multicast_to_unicast",
+                        f"{where}.multicast_to_unicast_all",
                     ),
                     "isolate_clients": as_bool(
                         advanced.get("isolate_clients", False),
-                        f"{where}.advanced.isolate_clients",
+                        f"{where}.isolate",
                     ),
                     "isolate_bridge_port": as_bool(
                         advanced.get("isolate_bridge_port", False),
-                        f"{where}.advanced.isolate_bridge_port",
+                        f"{where}.bridge_isolate",
                     ),
                     "ifname": ifname,
                     "macaddr": macaddr,
                     "short_preamble": as_bool(
                         advanced.get("short_preamble", True),
-                        f"{where}.advanced.short_preamble",
+                        f"{where}.short_preamble",
                     ),
                     "dtim_period": as_int(
-                        advanced.get("dtim_period", 2), f"{where}.advanced.dtim_period", 1, 255
+                        advanced.get("dtim_period", 2), f"{where}.dtim_period", 1, 255
                     ),
                     "gtk_rekey": as_int(
-                        advanced.get("gtk_rekey", 600), f"{where}.advanced.gtk_rekey"
+                        advanced.get("gtk_rekey", 600), f"{where}.wpa_group_rekey"
                     ),
                     "disable_inactivity_poll": as_bool(
                         advanced.get("disable_inactivity_poll", False),
-                        f"{where}.advanced.disable_inactivity_poll",
+                        f"{where}.skip_inactivity_poll",
                     ),
                     "inactivity_limit": as_int(
                         advanced.get("inactivity_limit", 300),
-                        f"{where}.advanced.inactivity_limit",
+                        f"{where}.max_inactivity",
                     ),
                     "max_listen_interval": as_int(
                         advanced.get("max_listen_interval", 65535),
-                        f"{where}.advanced.max_listen_interval",
+                        f"{where}.max_listen_interval",
                     ),
                     "disassoc_low_ack": as_bool(
                         advanced.get("disassoc_low_ack", True),
-                        f"{where}.advanced.disassoc_low_ack",
+                        f"{where}.disassoc_low_ack",
                     ),
                 },
                 "roaming": {
                     "enabled": roaming_enabled,
                     "mobility_domain": str(roaming.get("mobility_domain", "") or "").strip().lower(),
                     "ft_over_ds": as_bool(
-                        roaming.get("ft_over_ds", False), f"{where}.roaming.ft_over_ds"
+                        roaming.get("ft_over_ds", False), f"{where}.ft_over_ds"
                     ),
                     "ft_psk_generate_local": as_bool(
                         roaming.get("ft_psk_generate_local", True),
-                        f"{where}.roaming.ft_psk_generate_local",
+                        f"{where}.ft_psk_generate_local",
                     ),
                     "reassociation_deadline": as_int(
                         roaming.get("reassociation_deadline", 20000),
-                        f"{where}.roaming.reassociation_deadline",
+                        f"{where}.reassociation_deadline",
                         1000,
                         65535,
                     ),
                     "k": wants_11k,
                     "neighbor_report": as_bool(
-                        roaming.get("neighbor_report", True), f"{where}.roaming.neighbor_report"
+                        roaming.get("neighbor_report", True), f"{where}.rrm_neighbor_report"
                     ),
                     "beacon_report": as_bool(
-                        roaming.get("beacon_report", True), f"{where}.roaming.beacon_report"
+                        roaming.get("beacon_report", True), f"{where}.rrm_beacon_report"
                     ),
                     "time_advertisement": as_enum(
                         roaming.get("time_advertisement", "disabled"),
-                        f"{where}.roaming.time_advertisement",
+                        f"{where}.time_advertisement",
                         ("disabled", "enabled"),
                     ),
                     "time_zone": str(roaming.get("time_zone", "") or "").strip(),
                     "wnm_sleep_mode": as_bool(
-                        roaming.get("wnm_sleep_mode", False), f"{where}.roaming.wnm_sleep_mode"
+                        roaming.get("wnm_sleep_mode", False), f"{where}.wnm_sleep_mode"
                     ),
                     "wnm_sleep_mode_no_keys": as_bool(
                         roaming.get("wnm_sleep_mode_no_keys", False),
-                        f"{where}.roaming.wnm_sleep_mode_no_keys",
+                        f"{where}.wnm_sleep_mode_no_keys",
                     ),
                     "bss_transition": as_bool(
-                        roaming.get("bss_transition", False), f"{where}.roaming.bss_transition"
+                        roaming.get("bss_transition", False), f"{where}.bss_transition"
                     ),
                     "proxy_arp": as_bool(
-                        roaming.get("proxy_arp", False), f"{where}.roaming.proxy_arp"
+                        roaming.get("proxy_arp", False), f"{where}.proxy_arp"
                     ),
                 },
             }
             entry = interfaces[interface][band]
             md = entry["roaming"]["mobility_domain"]
             if md and not re.match(r"^[0-9a-f]{4}$", md):
-                fail(f"{where}.roaming.mobility_domain must be 4 hex characters, not '{md}'.")
+                fail(f"{where}.mobility_domain must be 4 hex characters, not '{md}'.")
             entry["roaming"]["vlan_id"] = int(network[interface]["id"])
             if active and not features["full"]:
                 if wants_11k or wants_11v:
@@ -507,10 +506,10 @@ def parse_interfaces(raw, network_raw, defaults_raw, keys, enabled_vlans, radios
                     }
                 )
             if active and entry["roaming"]["enabled"] and not features["11r"]:
-                warn(f"{where}.roaming.enabled needs 802.11r support; disabling it.")
+                warn(f"{where}.ieee80211r needs 802.11r support; disabling it.")
                 entry["roaming"]["enabled"] = False
             if active and entry["wps"] and not features["wps"]:
-                warn(f"{where}.security.wps needs WPS support; disabling it.")
+                warn(f"{where}.wps_pushbutton needs WPS support; disabling it.")
                 entry["wps"] = False
     return interfaces
 
@@ -641,23 +640,24 @@ def create_ap(section, radio, interface, band, cfg, timezone_code):
 
 
 def main():
+    payload = json.load(sys.stdin)
     features = probe_features()
     radios = parse_radios(
-        os.environ.get("WIFI_RADIOS", "{}"),
-        os.environ.get("WIFI_RADIO_DEFAULTS", "{}"),
+        json.dumps(payload.get("radios", {})),
+        json.dumps(payload.get("radio_defaults", {})),
     )
-    enabled_vlans = os.environ.get("ENABLED_VLANS", "").split()
+    enabled_vlans = payload.get("enabled_vlans", [])
     interfaces = parse_interfaces(
-        os.environ.get("WIFI_INTERFACES", "{}"),
-        os.environ.get("VLANS", "{}"),
-        os.environ.get("WIFI_BAND_DEFAULTS", "{}"),
-        json.loads(os.environ.get("WIFI_KEYS", "{}")),
+        json.dumps(payload.get("interfaces", {})),
+        json.dumps(payload.get("vlans", {})),
+        json.dumps(payload.get("band_defaults", {})),
+        payload.get("keys", {}),
         enabled_vlans,
         radios,
         features,
     )
-    country = os.environ.get("WIFI_COUNTRY", "CN")
-    timezone_code = os.environ.get("TIMEZONE_CODE", "UTC0")
+    country = payload.get("country", "CN")
+    timezone_code = payload.get("timezone_code", "UTC0")
 
     show = uci_show("wireless")
     detected = {}
@@ -675,7 +675,7 @@ def main():
     for band in BANDS:
         sections = detected.get(band, [])
         if radios[band]["enabled"] and not sections:
-            warn(f"wireless.radios.{band} is enabled but the device has no {band} radio; skipping it.")
+            warn(f"wireless.wifi-device.{band}.disabled is false but the device has no {band} radio; skipping it.")
         for radio in sections:
             cfg = dict(radios[band])
             cfg["country"] = country

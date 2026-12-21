@@ -1,3 +1,6 @@
 ---
-root_ssh_pubkey_file: ""
-root_ssh_privkey_file: ""
+users:
+  root:
+    ssh:
+      public_key: ""
+      private_key: ""

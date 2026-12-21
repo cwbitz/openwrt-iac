@@ -48,7 +48,7 @@ not a reason to skip.
       trusts the new address.
 - [ ] dnsmasq answers DHCP and DNS on the LAN, odhcpd announces RAs, and AdGuard
       Home answers on its port when enabled.
-- [ ] Each `dhcp.dnsmasq.addresses` zone answers its A record and returns NODATA
+- [ ] Each `dhcp.dnsmasq.address` zone answers its A record and returns NODATA
       for AAAA (`dig @<lan-ip> AAAA <zone>` shows `NOERROR` with no answer), so
       IPv4-only resolvers (musl/Alpine containers) still use the A record.
 - [ ] Each per-band SSID/security/roaming setting matches the declaration; a
@@ -58,6 +58,10 @@ not a reason to skip.
       the SSID, and a dual-band client that starts on 2.4 GHz is steered to
       5 GHz (or ignores BTM and stays connected). A missing full `wpad-mbedtls`
       fails the run with an actionable message.
+- [ ] With `mdns_repeater.enabled`: `/etc/init.d/mdns-repeater` is running on
+      the declared `br-lan.<id>` interfaces, and a LAN client discovers an
+      AirPrint/IPP printer on the `iot` VLAN while the printer's DNS record
+      resolves and TCP 631/9100/515 reach its host.
 - [ ] Firewall zones and forwarding are as declared, and only the intended
       services are reachable from the WAN side.
 

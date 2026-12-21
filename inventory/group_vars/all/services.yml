@@ -15,26 +15,25 @@ honk_lan_exclude: "{{ honk_cfg.lan_exclude }}"
 
 opennds_defaults:
   enabled: false
-  interface: guest
-  gateway_name: Guest WiFi
-  gateway_fqdn: status.client
-  gateway_port: 2050
-  fas_mode: local
-  fas_secure_enabled: 2
-  fas_host: ""
-  fas_port: 2080
-  fas_path: /fas-aes.php
-  walled_garden_fqdn: []
-  walled_garden_ports: []
-  session_timeout: 1440
-  uploadrate: ""
-  downloadrate: ""
-  uploadquota: ""
-  downloadquota: ""
-  fup_upload_throttle_rate: ""
-  fup_download_throttle_rate: ""
+  setup:
+    gatewayinterface: guest
+    gatewayname: Guest WiFi
+    gatewayfqdn: status.client
+    gatewayport: 2050
+    fasport: 2080
+    faspath: /fas-aes.php
+    fas_secure_enabled: 2
+    walledgarden_fqdn_list: []
+    walledgarden_port_list: []
+    sessiontimeout: 1440
+    uploadrate: ""
+    downloadrate: ""
+    uploadquota: ""
+    downloadquota: ""
+    fup_upload_throttle_rate: ""
+    fup_download_throttle_rate: ""
 
-opennds_cfg: "{{ opennds_defaults | combine(opennds | default({}, true), recursive=True) }}"
+opennds_cfg: "{{ opennds | default({}, true) | uci_opennds(opennds_defaults) }}"
 opennds_enabled: "{{ opennds_cfg.enabled }}"
 opennds_interface: "{{ opennds_cfg.interface }}"
 opennds_gateway_name: "{{ opennds_cfg.gateway_name }}"
@@ -55,6 +54,21 @@ opennds_downloadquota: "{{ opennds_cfg.downloadquota }}"
 opennds_fup_upload_throttle_rate: "{{ opennds_cfg.fup_upload_throttle_rate }}"
 opennds_fup_download_throttle_rate: "{{ opennds_cfg.fup_download_throttle_rate }}"
 
+mdns_repeater_defaults:
+  enabled: false
+  main:
+    interface: []
+
+mdns_repeater_cfg: "{{ mdns_repeater | default({}, true) | uci_mdns_repeater(mdns_repeater_defaults) }}"
+mdns_repeater_enabled: "{{ mdns_repeater_cfg.enabled | bool }}"
+mdns_repeater_interfaces: "{{ mdns_repeater_cfg.interfaces }}"
+mdns_repeater_bridge_interfaces: >-
+  {%- set ns = namespace(items=[]) -%}
+  {%- for name in mdns_repeater_interfaces -%}
+  {%-   set ns.items = ns.items + ['br-lan.' ~ (network_vlans[name].id | string)] -%}
+  {%- endfor -%}
+  {{ ns.items }}
+
 traffic_defaults:
   enabled: false
   nlbwmon:
@@ -62,14 +76,15 @@ traffic_defaults:
     database_directory: /etc/nlbwmon
   vnstat:
     enabled: true
-    interface: pppoe-wan
+    interface:
+      - pppoe-wan
 
-traffic_cfg: "{{ traffic_defaults | combine(traffic | default({}, true), recursive=True) }}"
+traffic_cfg: "{{ traffic | default({}, true) | uci_traffic(traffic_defaults) }}"
 traffic_enabled: "{{ traffic_cfg.enabled | bool }}"
 traffic_nlbwmon_enabled: "{{ traffic_cfg.nlbwmon.enabled | bool }}"
 traffic_nlbwmon_database_directory: "{{ traffic_cfg.nlbwmon.database_directory }}"
 traffic_vnstat_enabled: "{{ traffic_cfg.vnstat.enabled | bool }}"
-traffic_vnstat_interface: "{{ traffic_cfg.vnstat.interface }}"
+traffic_vnstat_interface: "{{ traffic_cfg.vnstat.interfaces | first }}"
 traffic_vnstat_database_directory: /etc/vnstat
 
 snort3_defaults:
@@ -132,21 +147,22 @@ sqm_overhead_override: "{{ sqm_cfg.overhead_override }}"
 
 usteer_defaults:
   enabled: false
-  network: lan
-  syslog: true
-  local_mode: false
-  ipv6: false
-  debug_level: 2
-  aggressiveness: 1
-  band_steering_interval: 30000
-  band_steering_min_snr: -60
-  band_steering_signal_threshold: 5
-  min_connect_snr: 0
-  min_snr: 0
-  roam_trigger_snr: 0
-  ssid_list: []
+  usteer:
+    network: lan
+    syslog: true
+    local_mode: false
+    ipv6: false
+    debug_level: 2
+    aggressiveness: 1
+    band_steering_interval: 30000
+    band_steering_min_snr: -60
+    band_steering_signal_threshold: 5
+    min_connect_snr: 0
+    min_snr: 0
+    roam_trigger_snr: 0
+    ssid_list: []
 
-usteer_cfg: "{{ usteer_defaults | combine(usteer | default({}, true), recursive=True) }}"
+usteer_cfg: "{{ usteer | default({}, true) | uci_usteer(usteer_defaults) }}"
 usteer_enabled: "{{ usteer_cfg.enabled }}"
 usteer_network: "{{ usteer_cfg.network }}"
 usteer_syslog: "{{ usteer_cfg.syslog }}"

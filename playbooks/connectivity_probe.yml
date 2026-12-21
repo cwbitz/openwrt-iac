@@ -65,7 +65,7 @@
             addr="{{ hostvars[probe_host].ansible_host | default(probe_host) }}"
             opts="{{ probe_ssh_opts }}"
             pw="{{ probe_dir.path }}/{{ probe_host }}.pw"
-            key="{{ hostvars[probe_host].root_ssh_privkey_file | default('') }}"
+            key="{{ hostvars[probe_host].users.root.ssh.private_key | default('', true) }}"
             case "$key" in
               "~/"*) key="$HOME/${key#\~/}" ;;
             esac
@@ -111,8 +111,8 @@
           - (probe_result.stdout | default('none') | trim) != 'none'
         fail_msg: >-
           Host '{{ probe_result.probe_host }}': no working SSH credential. Tried
-          the configured root_ssh_privkey_file, an SSH-agent/default key and the
-          'root' password (vault_root_password). Point root_ssh_privkey_file at a
+          users.root.ssh.private_key, an SSH-agent/default key and the 'root'
+          password (vault_root_password). Point users.root.ssh.private_key at a
           usable key (load it with `make ssh-agent-load` when it has a
           passphrase), or set vault_root_password in
           host_vars/{{ probe_result.probe_host }}/vault.yml (`make edit`), then
@@ -129,7 +129,7 @@
         name: "{{ probe_result.probe_host }}"
         ansible_user: root
         ansible_ssh_private_key_file: >-
-          {{ hostvars[probe_result.probe_host].root_ssh_privkey_file | default('')
+          {{ hostvars[probe_result.probe_host].users.root.ssh.private_key | default('', true)
              if (probe_result.stdout | trim) == 'root:key' else omit }}
         ansible_password: >-
           {{ hostvars[probe_result.probe_host].vault_root_password | default('')

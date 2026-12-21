@@ -17,7 +17,6 @@
 
 - name: Resolve the forwarder endpoint
   ansible.builtin.set_fact:
-    fluent_bit_url_scheme: "{{ fluent_bit_url | urlsplit('scheme') }}"
     fluent_bit_url_host: "{{ fluent_bit_url | urlsplit('hostname') }}"
     fluent_bit_url_path: "{{ fluent_bit_url | urlsplit('path') | default('/', true) }}"
     fluent_bit_url_port: >-

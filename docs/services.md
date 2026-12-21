@@ -40,11 +40,17 @@ The `packages` role renders the `/etc/init.d/sqm` wrapper: `start`, `stop` and
 queues and reports `running (<iface>)` or `inactive` instead of procd's
 `active with no instances`.
 
+The SQM knobs are project controls rather than raw `/etc/config/sqm` options:
+the role computes the raw queue options (`interface`, `download`, `upload`,
+`qdisc`, `script`, `linklayer`, `overhead`, ...) from the measured baselines and
+profile knobs below. The same applies to the project-only `honk`, `snort3` and
+`external_proxy` slices, which manage files/scripts rather than a UCI package.
+
 Knobs (defaults are in `inventory/group_vars/all/services.yml`):
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `enabled` | `false` | install and run SQM |
+| `sqm.enabled` | `false` | install and run SQM |
 | `download_mbps` / `upload_mbps` | `[]` | measured line rates; the minimum of the list is used |
 | `shaping_factor` | `0.95` | share of the measured rate the shaper may use (0 < x <= 1) |
 | `link_type` | `ftth` | `ftth`, `vdsl2` or `adsl`; selects the per-packet overhead preset and the link layer |
@@ -83,29 +89,30 @@ kicking it blindly.
 
 Requirements:
 
-- a full `wpad-mbedtls` (or `wpad-openssl`) and `roaming.bss_transition: true`
+- a full `wpad-mbedtls` (or `wpad-openssl`) and `wireless.wifi-iface.*.bss_transition: true`
   on the SSID. The role asserts the wireless role's detected `features.full`;
   `validate_knobs.yml` also requires `wireless.enabled`;
-- the steering network (`usteer.network`) must be a configured network, and
-  every `usteer.ssid_list` entry must be one of the wireless SSIDs.
+- the steering network (`usteer.usteer.network`) must be a configured network,
+  and every `usteer.usteer.ssid_list` entry must be one of the wireless SSIDs.
 
-Knobs (defaults are in `inventory/group_vars/all/services.yml`):
+Raw `/etc/config/usteer` knobs under `usteer.usteer` (defaults are in
+`inventory/group_vars/all/services.yml`):
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `enabled` | `false` | install/run usteer (teardown stops it when false) |
-| `network` | `lan` | interface used for inter-AP state exchange |
-| `syslog` / `debug_level` | `true` / `2` | logging |
-| `local_mode` / `ipv6` | `false` | no inter-AP exchange / IPv6 exchange |
-| `aggressiveness` | `1` | 0 = no BTM, 1 = passive BTM, 2..4 = increasingly aggressive |
-| `band_steering_interval` | `30000` | ms between band-steering decisions; 0 disables |
-| `band_steering_min_snr` | `-60` | minimum signal to steer to a higher band |
-| `band_steering_signal_threshold` | `5` | minimum signal delta before steering |
-| `min_connect_snr` / `min_snr` | `0` | 0 disables the corresponding kick policy |
-| `roam_trigger_snr` | `0` | 0 disables forced roaming |
-| `ssid_list` | `[]` | empty = every SSID; restrict steering with a list |
+| `usteer.enabled` | `false` | install/run usteer (teardown stops it when false) |
+| `usteer.usteer.network` | `lan` | interface used for inter-AP state exchange |
+| `usteer.usteer.syslog` / `usteer.usteer.debug_level` | `true` / `2` | logging |
+| `usteer.usteer.local_mode` / `usteer.usteer.ipv6` | `false` | no inter-AP exchange / IPv6 exchange |
+| `usteer.usteer.aggressiveness` | `1` | 0 = no BTM, 1 = passive BTM, 2..4 = increasingly aggressive |
+| `usteer.usteer.band_steering_interval` | `30000` | ms between band-steering decisions; 0 disables |
+| `usteer.usteer.band_steering_min_snr` | `-60` | minimum signal to steer to a higher band |
+| `usteer.usteer.band_steering_signal_threshold` | `5` | minimum signal delta before steering |
+| `usteer.usteer.min_connect_snr` / `usteer.usteer.min_snr` | `0` | 0 disables the corresponding kick policy |
+| `usteer.usteer.roam_trigger_snr` | `0` | 0 disables forced roaming |
+| `usteer.usteer.ssid_list` | `[]` | empty = every SSID; restrict steering with a list |
 
-`bss_transition` is a hostapd/interface option (`wireless.interfaces`), not a
+`bss_transition` is a hostapd/interface option (`wireless.wifi-iface`), not a
 usteer option; usteer's `aggressiveness` decides whether it sends BTM requests.
 A client that ignores BTM simply keeps its current band.
 
@@ -121,7 +128,7 @@ it crash-loops on startup. Enable it together with `dhcp.enabled` (the dhcp
 slice moves dnsmasq off `:53`).
 
 With `adguardhome_enabled: false` and `honk.enabled: false`, dnsmasq owns `:53`
-but has no public upstream. Set `dhcp.dnsmasq.upstreams` (for example
+but has no public upstream. Set `dhcp.dnsmasq.server` (for example
 `[223.5.5.5, 119.29.29.29]`, or the external resolver's `host#port`) so LAN
 resolution keeps working; the dhcp slice fails the run when the list is empty.
 When honk is enabled it owns the upstream and the list can stay empty.
@@ -177,6 +184,7 @@ include {
     experimental.dae
     subscription.dae
     00-default-routing.dae
+    1*-routing.dae
     2*-routing.dae
     99-custom-routing.dae
 }
@@ -204,16 +212,22 @@ routing {
 - `00-default-routing.dae` — `dns` and the safety rules that must run before every
   fragment (private destinations, the router's own daemons). The broad
   domain/geoip catch-alls live in `99-custom-routing.dae`.
+- `1*-routing.dae` — the operator's finance-rule slot (for example
+  `10-finance-routing.dae`). It loads after the safety rules and before the
+  exact-host and broad rules. Banking domains with per-country entities route
+  to the country group; multi-country unified-domain institutions route to
+  `FIN` and `googledns_fin`.
 - `2*-routing.dae` — the operator's exact-host slot. It loads after the safety
   rules and before the broad rules, so a measured host wins even when it is also
   in `geosite:cn`. DNS is optional: a `dns` block in this file is merged by
   honk; a `domain(full:)` without a `qname` is only a warning.
 - `99-custom-routing.dae` — the broad catch-alls. It loads last, so an exact-host
-  rule in a `2*` fragment overrides it. DNS is allowed here too; if omitted, the
-  name follows the regular DNS fallback.
+  rule in a `1*` or `2*` fragment overrides it. DNS is allowed here too; if
+  omitted, the name follows the regular DNS fallback.
 
 The role fails with an actionable message when a required file is missing;
-`2*-routing.dae` and `99-custom-routing.dae` extension files are optional.
+`1*-routing.dae`, `2*-routing.dae` and `99-custom-routing.dae` extension files
+are optional.
 
 ### LAN interfaces
 
@@ -222,7 +236,7 @@ traffic. The `network` slice builds a VLAN-filtering bridge, so every subnet
 lives on its own `br-lan.<id>` device and a hook on `br-lan` alone sees no
 tagged frame: that VLAN then connects directly, and every proxied site on it
 times out while the router's own traffic still works. List every active VLAN
-device (`network.interfaces` plus the always-on `lan`), comma separated. The slice
+device (`network.interface` plus the always-on `lan`), comma separated. The slice
 asserts the list covers the active VLANs before it deploys the configuration,
 so a missing device fails the run instead of silently degrading the proxy.
 
@@ -240,7 +254,7 @@ the rc.d link alone does not start honk at boot, because the init script gates
 
 When `network.mode` is `router` and `honk.enabled` is true, the slice installs
 `honk-self-protection` (a 60-second procd poll plus the `ifup`/`ifupdate`
-hotplug) and seeds `/etc/honk/10-self-protection.dae`. The updater re-renders
+hotplug) and seeds `/etc/honk/05-self-protection.dae`. The updater re-renders
 that fragment from the router's own global IPv4/IPv6 addresses as the ISP
 prefix delegation renews and reloads honk only when the content changes.
 `config.dae` includes the fragment before the operator routing rules, so the
@@ -253,18 +267,24 @@ excluded from the operator-config prune.
 honk merges the entry file's own sections first, then the includes in
 declaration order. Every routing-rule fragment ends in `-routing.dae`:
 
+- `1*-routing.dae` is the operator's finance-rule slot. It loads before the
+  exact-host and broad slots and carries DNS pairing for every finance domain.
+  Multi-country unified-domain institutions use the `FIN` group (manual select,
+  `final: HK`) through `googledns_fin`; per-country banks and split-domain
+  groups pin their country group.
 - `2*-routing.dae` is the operator's exact-host slot. It may contain any
   routing rules, and it may carry a `dns` block or not. The operator chooses:
   if the DNS pairing is written, honk merges it and the name resolves through
   that region; if it is omitted, the name uses the normal DNS fallback. The
   checker only warns about a missing pairing.
-- `99-custom-routing.dae` is the broad catch-all slot. It loads after every `2*`
-  fragment, so those exact rules override it. It may also carry DNS; the
-  checker only verifies that any resolver named there is declared in
+- `99-custom-routing.dae` is the broad catch-all slot. It loads after every `1*`
+  and `2*` fragment, so those exact rules override it. It may also carry DNS;
+  the checker only verifies that any resolver named there is declared in
   `00-default-routing.dae`.
 
-Both are copied into `inventory/host_vars/<host>/.config/honk/` and deployed
-like any other file. A new operator fragment starts with `2` (for example
+All are copied into `inventory/host_vars/<host>/.config/honk/` and deployed
+like any other file. A new finance fragment starts with `1` (for example
+`10-finance-routing.dae`); a new operator fragment starts with `2` (for example
 `22-iptv-routing.dae`); a new broad fragment starts with `99` (for example
 `99-custom-routing.dae`).
 
@@ -401,15 +421,19 @@ than the one carrying the traffic yields the wrong edge, the wrong catalogue,
 or a rejected token.
 
 `00-default-routing.dae` declares the DoH upstreams and the DNS fallback;
-`99-custom-routing.dae` pairs every broad group that carries domain-routed
-traffic with its upstream (`googledns_hk/us/uk/de/tw/sg/br/in/kr/my/ph/th/tr/ua`)
-and mirrors the routing list in `dns.routing.request`. When adding a rule for
-such a site, add both:
+`1*-routing.dae` and `99-custom-routing.dae` pair every country or finance
+group that carries domain-routed traffic with its upstream
+(`googledns_hk/us/uk/de/tw/sg/br/in/kr/my/ph/th/tr/ua/fin`) and mirror the
+routing list in `dns.routing.request`. When adding a rule for such a site, add
+both:
 
 ```dae
-qname(geosite:n26) -> googledns_de
-domain(geosite:n26) -> DE
+qname(geosite:n26) -> googledns_fin
+domain(geosite:n26) -> FIN
 ```
+
+`FIN` is the manual-select finance group with `final: HK`; `googledns_fin`
+binds its DoH query to the same node group.
 
 The pairing keeps a GeoDNS/CDN answer inside the region that carries the
 traffic: the same name resolved through two configured upstreams returns
@@ -575,7 +599,7 @@ candidates`). Never add `ipversion(6) -> block` to such a host: it drops every
 IPv6 connection a client opens, including the ones honk cannot route by name.
 
 Only an IPv4-only pool needs the fail-closed layout: keep LAN IPv6 off
-(`network.interfaces.*.ipv6: false`) and set AdGuard Home's `aaaa_disabled: true`
+(`network.interface.*.ip6assign: '0'`) and set AdGuard Home's `aaaa_disabled: true`
 so the first resolver never returns an AAAA answer. If LAN IPv6 is handed out
 while the pool stays IPv4-only, `ipversion(6) -> block` in
 `00-default-routing.dae` is the guard; it is an ordinary rule, so it runs below
@@ -699,7 +723,7 @@ therefore stays with dnsmasq instead of going to a public resolver; AdGuard Home
 answers only the private zones it explicitly forwards.
 
 An internal service zone the operator owns (a public domain used split-horizon,
-for example) belongs to dnsmasq as well: declare it in `dhcp.dnsmasq.addresses`,
+for example) belongs to dnsmasq as well: declare it in `dhcp.dnsmasq.address`,
 which renders `address=/<domain>/<address>` into every dnsmasq instance, and add
 `[/<domain>/]127.0.0.1:54` to AdGuard Home's upstreams plus one `suffix:` to the
 honk `local` routing rule. Write the zone once, in the authoritative server; a
@@ -795,7 +819,7 @@ Fluent Bit's `Mem_Buf_Limit`, and retry is unbounded. Fluent Bit's metrics
 endpoint on `127.0.0.1:2021` feeds `snort3_forward_*`; the HTTP output sends
 `vault_snort3_forward_token` as a bearer header when set. The Loki output uses
 ingest time, while the OpenSearch path keeps the record's `seconds`/`alert_time`.
-`alert_syslog` plus `monitoring.syslog_target` remains the fallback path; see
+`alert_syslog` plus `monitoring.system.log_ip` remains the fallback path; see
 [IDS observability stack](#ids-observability-stack) for the collector and
 dashboard layout.
 
@@ -809,13 +833,13 @@ fields to the index schema (`timestamp`/`seconds` -> `@timestamp`, `src_addr` ->
 `src_ip`, `sid` -> `signature_id`); Grafana is the metrics view, OpenSearch
 Dashboards is for the alert documents.
 
-`monitoring.syslog_target` is the complementary path: it forwards `logd`
+`monitoring.system.log_ip` is the complementary path: it forwards `logd`
 (dnsmasq, honk, firewall) to the same collector, which is what puts DNS and
 system events on the IDS timeline.
 
 ## openNDS (`opennds.enabled`)
 
-A guest captive portal on `opennds.interface` (must be an enabled VLAN): the
+A guest captive portal on `opennds.setup.gatewayinterface` (must be an enabled VLAN): the
 `packages` slice installs `opennds` with `apk add --scripts=no` (plus
 `lighttpd` with `lighttpd-mod-cgi`, `-access`, `-accesslog`, `php8-cgi` +
 `php8-cli` for a local FAS), and the `opennds` slice rebuilds the UCI options,
@@ -825,19 +849,43 @@ default `br-lan` config before the guest interface exists, which blocks HTTP for
 clients outside its DHCP leases (LuCI included); skipping the script keeps it
 stopped until the slice has set `gatewayinterface` and the firewall hook. The
 slice requires `network.enabled`, `firewall.enabled` and `dhcp.enabled`, and
-asserts the guest kernel device exists before it starts the service. `opennds.fas_mode` is
-`local` (a PHP FAS on the router, `fas_secure 2`) or `remote` (an external HTTPS
-FAS, `fas_secure 3`; also set `opennds.fas_host`, `opennds.fas_port: 443`).
+asserts the guest kernel device exists before it starts the service. The raw
+`opennds.setup` options select a local FAS (a PHP FAS on the router,
+`fas_secure_enabled: 2`) or a remote one (`fas_secure_enabled: 3`; set
+`opennds.setup.fasremotefqdn` and `opennds.setup.fasport: 443`).
 `vault_opennds_faskey` is auto-generated when the slice is enabled, and the
 firewall/dhcp slices skip a captive-portal zone's blanket allows (see
 [firewall.md](firewall.md)). openNDS hooks the kernel device behind
-`opennds.interface` (resolved through UCI, e.g. `lan` -> `br-lan`), and a local
-FAS also needs its port allowed for unauthenticated clients, so the slice adds
-`allow tcp port <opennds.fas_port>` to `users_to_router`. A port-based
-`opennds.walled_garden_ports` entry works with the stock resolver; an
-FQDN-based `opennds.walled_garden_fqdn` needs a dnsmasq built with
+`opennds.setup.gatewayinterface` (resolved through UCI, e.g. `lan` -> `br-lan`),
+and a local FAS also needs its port allowed for unauthenticated clients, so the
+slice adds `allow tcp port <opennds.setup.fasport>` to `users_to_router`. A
+port-based `opennds.setup.walledgarden_port_list` entry works with the stock
+resolver; an FQDN-based `opennds.setup.walledgarden_fqdn_list` needs a dnsmasq built with
 `nftset`/`ipset` (the `dnsmasq-full` package), so the slice refuses to run when
 that list is set and the resolver cannot feed the set.
+
+## mDNS repeater (`mdns_repeater.enabled`)
+
+Installs `mdns-repeater` and renders `/etc/config/mdns_repeater`. The slice
+bridges multicast DNS between 2..5 distinct enabled VLANs, so clients on one
+VLAN can discover services advertised on another — for example a LAN client
+finding an AirPrint/IPP printer on the `iot` VLAN. `mdns_repeater.main.interface`
+names VLANs from `network.interface`; the role resolves each to its
+`br-lan.<id>` bridge device and asserts the list is valid and active.
+
+Knobs (defaults in `inventory/group_vars/all/services.yml`):
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `mdns_repeater.enabled` | `false` | install and run mdns-repeater |
+| `mdns_repeater.main.interface` | `[]` | 2..5 distinct enabled VLANs to repeat between |
+
+The firewall remains default-deny: add router-input rules allowing UDP 5353 to
+`224.0.0.251` from each repeated VLAN (for example `LAN-Allow-mDNS` and
+`IOT-Allow-mDNS`). `external_proxy` never marks multicast or limited-broadcast
+destinations, so mDNS is not sent to the proxy gateway when a repeated VLAN is
+policy-routed. Disabling the slice stops and disables the service through the
+`teardown` role.
 
 ## Traffic accounting (`traffic.enabled`)
 
@@ -846,8 +894,9 @@ storage:
 
 - `traffic.nlbwmon.database_directory` defaults to `/etc/nlbwmon`; nlbwmon
   accounts per-host bytes from conntrack.
-- `traffic.vnstat.interface` is the WAN interface (for example `pppoe-wan`);
-  the database lives under `/etc/vnstat`.
+- `traffic.vnstat.interface` is the raw `/etc/config/vnstat` interface list
+  (one WAN interface, for example `[pppoe-wan]`); the database lives under
+  `/etc/vnstat`.
 
 No flow exporter (IPFIX, NetFlow or sFlow) is installed on the router. The
 router keeps only its local per-host and per-interface counters; central flow

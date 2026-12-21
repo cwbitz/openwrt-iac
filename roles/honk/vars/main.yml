@@ -13,5 +13,5 @@ honk_ui_secret: "{{ vault_honk_ui_secret | default('', true) }}"
 honk_self_protection_enabled: >-
   {{ (honk_enabled | default(false) | bool)
      and (network_mode | default('router')) == 'router' }}
-honk_self_protection_file: /etc/honk/10-self-protection.dae
+honk_self_protection_file: /etc/honk/05-self-protection.dae
 honk_self_protection_script: /usr/libexec/honk-self-protection

@@ -37,7 +37,7 @@ nft add chain inet external_proxy proxy_mark '{ type filter hook prerouting prio
 # on the WAN side still matches.
 nft add rule inet external_proxy proxy_mark \
   iifname { {% for iface in external_proxy_interfaces %}"{{ iface }}"{{ ", " if not loop.last else "" }}{% endfor %} } \
-  ip daddr != { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, {{ external_proxy_cfg.transit_network }} } \
+  ip daddr != { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/4, 255.255.255.255/32, {{ external_proxy_cfg.transit_network }} } \
   ip saddr != { {% for ip in external_proxy_cfg.exclude_sources %}"{{ ip }}"{{ ", " if not loop.last else "" }}{% endfor %} } \
   meta l4proto { tcp, udp } \
   ct state new \
@@ -49,7 +49,7 @@ nft add rule inet external_proxy proxy_mark \
 # reply direction enters from the WAN side, so this rule never re-routes it.
 nft add rule inet external_proxy proxy_mark \
   iifname { {% for iface in external_proxy_interfaces %}"{{ iface }}"{{ ", " if not loop.last else "" }}{% endfor %} } \
-  ip daddr != { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, {{ external_proxy_cfg.transit_network }} } \
+  ip daddr != { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/4, 255.255.255.255/32, {{ external_proxy_cfg.transit_network }} } \
   ip saddr != { {% for ip in external_proxy_cfg.exclude_sources %}"{{ ip }}"{{ ", " if not loop.last else "" }}{% endfor %} } \
   meta l4proto { tcp, udp } \
   ct mark "$MARK" \

@@ -9,8 +9,8 @@ only in the values shown. Ready template: `inventory/host_vars/example/`
 | Setting | Main router | Bypass router | Pure AP |
 | --- | --- | --- | --- |
 | `network.mode` | `router` | `router` | `ap` |
-| `network.interfaces.wan.proto` | `pppoe` | `dhcp` (or `static`) | forced `none` |
-| `network.interfaces` | `192.168.x.1` | own subnets | `192.168.x.2` (same VLANs) |
+| `network.interface.wan.proto` | `pppoe` | `dhcp` (or `static`) | forced `none` |
+| `network.interface` | `192.168.x.1` | own subnets | `192.168.x.2` (same VLANs) |
 | `network.ipv6.enabled` | `true` | `false` | `false` |
 | `dhcp.enabled` | `true` | `false` | `false` |
 | `firewall.enabled` | `true` | `true` | `true` (permissive, LAN-only) |
@@ -22,7 +22,7 @@ only in the values shown. Ready template: `inventory/host_vars/example/`
   router.
 - **Pure AP (`network.mode: ap`)** — an L2 access point: the former WAN port is
   bridged into `br-lan` as the VLAN trunk (the cable to the main router),
-  `network.interfaces.wan.proto` is forced to `none` and the firewall slice
+  `network.interface.wan.proto` is forced to `none` and the firewall slice
   applies a permissive LAN-only firewall. An AP MUST use DIFFERENT management IPs than the
   main router (`192.168.x.2`). See [network.md](network.md) for the port topology.
   With `dhcp.enabled: false` the `dhcp` slice still runs on a pure AP to stop
@@ -36,14 +36,14 @@ Every slice is its own role and has a per-host enable toggle, applied as the
 `playbooks/openwrt.yml`. The toggles are `network.enabled`,
 `system_enabled`, `packages_enabled`, `wireless.enabled`, `dhcp.enabled`,
 `firewall.enabled` (core) and `adguardhome_enabled`, `honk.enabled`,
-`opennds.enabled`, `monitoring_enabled` (services). See
+`mdns_repeater.enabled`, `opennds.enabled`, `monitoring_enabled` (services). See
 [services.md](services.md). Turn `network.enabled` off while the device is being
 migrated to other hardware or its VLAN topology is unknown, so a full deploy
 keeps the running network; the other core toggles stay independent.
 
 Disabling a slice never reverts the device. A disabled **service** slice
-(`adguardhome`, `honk`, `opennds`, `snort3`, `monitoring`) stops and
-disables its service(s) through the `teardown` role. A disabled **core** slice
+(`adguardhome`, `honk`, `mdns_repeater`, `opennds`, `snort3`, `monitoring`)
+stops and disables its service(s) through the `teardown` role. A disabled **core** slice
 (`network`, `system`, `packages`, `wireless`, `dhcp`, `firewall`) is no longer
 managed and keeps its last applied state; that is what makes
 `network.enabled: false` a safe way to preserve the running network while

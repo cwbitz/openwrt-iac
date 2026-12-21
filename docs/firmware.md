@@ -9,7 +9,7 @@ The image must only:
 
 The management credential is user-provided: set the root password once via
 LuCI/console and put the same value in `vault_root_password` for Ansible's SSH
-login, or rely on the root SSH public key at `root_ssh_pubkey_file` in
+login, or rely on the root SSH public key at `users.root.ssh.public_key` in
 `host_vars/<host>/main.yml`. Neither is baked, and the `system` slice installs
 only the public key — it never writes the root password. The first Ansible run
 installs the Python runtime (`roles/bootstrap`) unless the image already bakes

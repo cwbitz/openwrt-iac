@@ -5,9 +5,9 @@
       - adguardhome_enabled | bool or honk_enabled | default(false) | bool
         or (dhcp_dnsmasq_upstreams | default([]) | length > 0)
     fail_msg: >-
-      dhcp.dnsmasq.upstreams is empty while adguardhome_enabled and honk.enabled
+      dhcp.dnsmasq.server is empty while adguardhome_enabled and honk.enabled
       are both false: dnsmasq would move to :53 without a public upstream, so
-      LAN name resolution would fail. Set dhcp.dnsmasq.upstreams (for example
+      LAN name resolution would fail. Set dhcp.dnsmasq.server (for example
       [223.5.5.5, 119.29.29.29]) or enable honk or AdGuard Home.
     quiet: true
   when:

@@ -18,7 +18,7 @@
       - opennds_interface in openwrt_vlans_active
     fail_msg: >-
       opennds_interface '{{ opennds_interface }}' is not an enabled VLAN on
-      {{ inventory_hostname }}. Enable it in network.interfaces (and run the network
+      {{ inventory_hostname }}. Enable it in network.interface (and run the network
       slice) before enabling the captive portal.
 
 - name: Assert the openNDS FAS key is present

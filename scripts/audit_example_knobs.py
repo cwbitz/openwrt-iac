@@ -30,7 +30,7 @@ import re
 import sys
 
 INTERNAL = {"monitoring_listen_port", "monitoring_syslog_port"}
-TOOLING = {"helper_vault_password_file", "helper_ansible_vault_bin"}
+TOOLING = {"helper_vault_password_file"}
 DERIVED: set[str] = set()
 
 EXAMPLE = "inventory/host_vars/example/main.yml"

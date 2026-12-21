@@ -1,0 +1,42 @@
+---
+- name: Validate the mDNS repeater interfaces
+  ansible.builtin.assert:
+    that:
+      - mdns_repeater_cfg.enabled is boolean
+      - mdns_repeater_cfg.interfaces is sequence
+      - mdns_repeater_cfg.interfaces is not string
+      - mdns_repeater_cfg.interfaces is not mapping
+      - mdns_repeater_cfg.interfaces | unique | length == mdns_repeater_cfg.interfaces | length
+      - mdns_repeater_cfg.interfaces | length >= 2
+      - mdns_repeater_cfg.interfaces | length <= 5
+      - mdns_repeater_cfg.interfaces | difference(openwrt_vlans_active.keys() | list) | length == 0
+    fail_msg: >-
+      mdns_repeater.main.interface must name 2..5 distinct enabled VLANs
+      (got {{ mdns_repeater_cfg.interfaces | default([]) }}).
+    quiet: true
+
+- name: Point the apk feeds at the configured mirror
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: apk_mirror
+
+- name: Install the mDNS repeater
+  community.general.apk:
+    name: mdns-repeater
+    state: present
+    update_cache: true
+
+- name: Render the mDNS repeater configuration
+  ansible.builtin.template:
+    src: mdns_repeater.j2
+    dest: /etc/config/mdns_repeater
+    owner: root
+    group: root
+    mode: "0600"
+  notify: Restart mdns-repeater
+
+- name: Enable and start the mDNS repeater
+  community.general.openwrt_init:
+    name: mdns-repeater
+    enabled: true
+    state: started

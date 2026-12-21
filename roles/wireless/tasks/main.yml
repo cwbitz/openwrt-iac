@@ -14,18 +14,20 @@
     mode: "0755"
 
 - name: Configure wireless (radios, SSIDs, roaming)
+  vars:
+    wireless_helper_payload:
+      country: "{{ wifi_country }}"
+      radios: "{{ wireless_radios }}"
+      radio_defaults: "{{ wireless_radio_defaults_cfg }}"
+      interfaces: "{{ wireless_interfaces }}"
+      band_defaults: "{{ wireless_band_defaults_cfg }}"
+      keys: "{{ vault_wifi_key | default({}, true) }}"
+      timezone_code: "{{ timezone_code }}"
+      vlans: "{{ openwrt_vlans_active }}"
+      enabled_vlans: "{{ openwrt_vlans_active.keys() | list }}"
   ansible.builtin.command:
     argv: [python3, /usr/lib/openwrt-iac/wireless.py]
-  environment:
-    WIFI_COUNTRY: "{{ wifi_country }}"
-    WIFI_RADIOS: "{{ wireless_radios | to_json }}"
-    WIFI_RADIO_DEFAULTS: "{{ wireless_defaults.radios | to_json }}"
-    WIFI_INTERFACES: "{{ wireless_interfaces | to_json }}"
-    WIFI_BAND_DEFAULTS: "{{ wireless_band_defaults_cfg | to_json }}"
-    WIFI_KEYS: "{{ vault_wifi_key | default({}, true) | to_json }}"
-    TIMEZONE_CODE: "{{ timezone_code }}"
-    VLANS: "{{ openwrt_vlans_active | to_json }}"
-    ENABLED_VLANS: "{{ openwrt_vlans_active.keys() | join(' ') }}"
+    stdin: "{{ wireless_helper_payload | to_json }}"
   register: openwrt_wireless_raw
   changed_when: "'\"changed\": true' in openwrt_wireless_raw.stdout"
   failed_when: false

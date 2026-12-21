@@ -1,0 +1,4 @@
+config mdns_repeater 'main'
+{% for interface in mdns_repeater_bridge_interfaces %}
+	list interface '{{ interface }}'
+{% endfor %}

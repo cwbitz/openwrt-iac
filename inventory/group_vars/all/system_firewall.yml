@@ -1,17 +1,23 @@
 ---
+# Raw UCI tree: /etc/config/system (system, ntp, luci) and /etc/config/dropbear.
 system_defaults:
   enabled: true
-  hostname: OpenWrt
-  timezone: Asia/Shanghai
-  timezone_code: CST-8
-  ntp_servers:
-    - ntp.aliyun.com
-    - time1.cloud.tencent.com
-  luci_mediaurlbase: /luci-static/bootstrap-dark
-  manage_dropbear: true
-  password_auth: false
+  system:
+    hostname: OpenWrt
+    zonename: Asia/Shanghai
+    timezone: CST-8
+  ntp:
+    server:
+      - ntp.aliyun.com
+      - time1.cloud.tencent.com
+  luci:
+    mediaurlbase: /luci-static/bootstrap-dark
+  dropbear:
+    manage: true
+    PasswordAuth: "off"
+    RootPasswordAuth: "off"
 
-system_cfg: "{{ system_defaults | combine(system | default({}, true), recursive=True) }}"
+system_cfg: "{{ system | default({}, true) | uci_system(system_defaults) }}"
 system_enabled: "{{ system_cfg.enabled }}"
 hostname: "{{ system_cfg.hostname }}"
 timezone: "{{ system_cfg.timezone }}"
@@ -21,12 +27,13 @@ luci_mediaurlbase: "{{ system_cfg.luci_mediaurlbase }}"
 system_manage_dropbear: "{{ system_cfg.manage_dropbear }}"
 system_password_auth: "{{ system_cfg.password_auth }}"
 
+# Raw UCI firewall sections: /etc/config/firewall rule[] / redirect[].
 firewall_defaults:
   enabled: true
-  custom_rules: []
-  custom_redirects: []
+  rule: []
+  redirect: []
 
-firewall_cfg: "{{ firewall_defaults | combine(firewall | default({}, true), recursive=True) }}"
+firewall_cfg: "{{ firewall | default({}, true) | uci_firewall(firewall_defaults) }}"
 firewall_enabled: "{{ firewall_cfg.enabled }}"
 firewall_custom_rules: "{{ firewall_cfg.custom_rules }}"
 firewall_custom_redirects: "{{ firewall_cfg.custom_redirects }}"

@@ -73,7 +73,7 @@ config dhcp '{{ iface }}'
 	option interface '{{ iface }}'
 	option networkid '{{ iface }}'
 	option instance 'dnsmasq_{{ iface }}'
-	option leasetime '12h'
+	option leasetime '4000s'
 	option dhcpv4 '{{ vlan.dhcpv4 | default("server") }}'
 	list dhcp_option '3,{{ vlan.ipv4 }}'
 	list dhcp_option '6,{{ vlan.ipv4 }}'
@@ -82,13 +82,8 @@ config dhcp '{{ iface }}'
 {% if iface == opennds_interface and opennds_enabled | bool %}
 	list dhcp_option_force '114,http://{{ opennds_gateway_fqdn }}:{{ opennds_gateway_port }}'
 {% endif %}
-{% if iface == 'iot' %}
-	option start '10'
-	option limit '240'
-{% else %}
 	option start '100'
-	option limit '150'
-{% endif %}
+	option limit '101'
 {% if network_ipv6_enabled | bool and vlan.ipv6 | default(true) | bool %}
 	option ra 'server'
 	option ra_slaac '1'

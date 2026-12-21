@@ -4,7 +4,7 @@
 # prefix delegation, so a static rule cannot cover them.
 set -eu
 
-out=/etc/honk/10-self-protection.dae
+out=/etc/honk/05-self-protection.dae
 tmp="$out.tmp"
 
 [ -x /etc/init.d/honk ] || exit 0

@@ -34,6 +34,7 @@ def test_example_is_split_into_function_blocks():
         "experimental.dae",
         "subscription.dae",
         "00-default-routing.dae",
+        "1*-routing.dae",
         "2*-routing.dae",
         "99-custom-routing.dae",
     ]
@@ -78,6 +79,7 @@ def test_four_star_fragments_are_checked(tmp_path):
         "    experimental.dae\n"
         "    subscription.dae\n"
         "    00-default-routing.dae\n"
+        "    1*-routing.dae\n"
         "    2*-routing.dae\n"
         "    4*-routing.dae\n"
         "    99-custom-routing.dae\n"
@@ -127,10 +129,12 @@ def test_entry_owns_the_dns_listener():
 
 
 def test_extension_globs_cover_generated_fragments():
+    assert fnmatch.fnmatch("10-finance-routing.dae", "1*-routing.dae")
     assert fnmatch.fnmatch("22-iptv-routing.dae", "2*-routing.dae")
     assert fnmatch.fnmatch("23-iptv-routing.dae", "2*-routing.dae")
     assert fnmatch.fnmatch("20-iptv-routing.dae", "2*-routing.dae")
     assert fnmatch.fnmatch("99-custom-routing.dae", "*-routing.dae")
+    assert not fnmatch.fnmatch("00-default-routing.dae", "1*-routing.dae")
     assert not fnmatch.fnmatch("00-default-routing.dae", "2*-routing.dae")
 
 

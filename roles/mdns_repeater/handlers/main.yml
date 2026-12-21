@@ -1,0 +1,5 @@
+---
+- name: Restart mdns-repeater
+  community.general.openwrt_init:
+    name: mdns-repeater
+    state: restarted

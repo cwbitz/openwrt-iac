@@ -3,7 +3,7 @@
   ansible.builtin.assert:
     that:
       - network_vlans.lan.enabled | default(true) | bool
-    fail_msg: "network.interfaces.lan.enabled must stay true (the LAN VLAN cannot be disabled)."
+    fail_msg: "network.interface.lan.enabled must stay true (the LAN VLAN cannot be disabled)."
 
 - name: Select the WAN protocol for the detected mode
   ansible.builtin.set_fact:
@@ -120,30 +120,20 @@
     - not (ansible_check_mode | default(false))
   # noqa: command-instead-of-shell (the rebind must survive the network restart)
 
-- name: Announce the reconnect window before the network restart
-  ansible.builtin.debug:
-    msg: >-
-      The next task restarts the network and drops this SSH session. The switch
-      port facing this device's trunk must carry the management VLAN the same
-      way the device now does (untagged for a native VLAN, tagged otherwise):
-      flip it now if it does not. The run restarts dropbear after the
-      management interface returns and waits up to 120s for the connection to
-      come back; a missed flip only means flipping the port and re-running.
-  when:
-    - openwrt_network_apply | default(false) | bool
-    - not (ansible_check_mode | default(false))
-
 - name: Restart the network with the new configuration
-  ansible.builtin.command:
-    argv: [/etc/init.d/network, restart]
+  ansible.builtin.shell: >-
+    rm -f /tmp/openwrt-network-restart.rc;
+    setsid sh -c 'sleep 1; /etc/init.d/network restart >/tmp/openwrt-network-restart.log 2>&1;
+    echo $? >/tmp/openwrt-network-restart.rc' >/dev/null 2>&1 &
+  args:
+    executable: /bin/sh
+  async: 10
+  poll: 0
+  changed_when: true
   when:
     - openwrt_network_apply | default(false) | bool
     - not (ansible_check_mode | default(false))
-  register: openwrt_network_restart
-  changed_when: true
-  failed_when: false
-  ignore_unreachable: true
-  # noqa: no-handler
+  # noqa: command-instead-of-shell (the restart must outlive the SSH session)
 
 - name: Classify the management address the run just applied
   ansible.builtin.set_fact:
@@ -154,7 +144,7 @@
 - name: Fail with the address-change guidance when the LAN address moved
   ansible.builtin.fail:
     msg: >-
-      The network slice applied {{ network_vlans.lan.ipv4 }} (network.interfaces.lan.ipv4) on the LAN but
+      The network slice applied {{ network_vlans.lan.ipv4 }} (network.interface.lan.ipaddr) on the LAN but
       ansible_host is {{ ansible_host | default('', true) }}. Set ansible_host to
       the new address in the gitignored inventory/hosts.yml (this role never
       edits it), then re-run.
@@ -169,7 +159,7 @@
     timeout: 120
     sleep: 2
   register: openwrt_network_connection
-  failed_when: false
+  ignore_errors: true
   ignore_unreachable: true
   when:
     - openwrt_network_apply | default(false) | bool
@@ -190,18 +180,32 @@
     - not (ansible_check_mode | default(false))
     - openwrt_network_apply | default(false) | bool
     - not (openwrt_network_address_moves | bool)
-    - openwrt_network_connection is failed
+    - (openwrt_network_connection is failed) or (openwrt_network_connection.unreachable | default(false) | bool)
+
+- name: Read the network restart status
+  ansible.builtin.command:
+    argv: [cat, /tmp/openwrt-network-restart.rc]
+  register: openwrt_network_restart_status
+  until: openwrt_network_restart_status.rc == 0
+  retries: 15
+  delay: 1
+  changed_when: false
+  failed_when: false
+  when:
+    - not (ansible_check_mode | default(false))
+    - openwrt_network_apply | default(false) | bool
+    - not (openwrt_network_address_moves | bool)
 
 - name: Fail when the network restart failed
   ansible.builtin.fail:
     msg: >-
-      /etc/init.d/network restart failed (rc={{ openwrt_network_restart.rc | default('unknown') }});
-      check 'logread' on the device.
+      /etc/init.d/network restart failed (rc={{ openwrt_network_restart_status.stdout | default('unknown', true) | trim }});
+      check /tmp/openwrt-network-restart.log and 'logread' on the device.
   when:
     - not (ansible_check_mode | default(false))
     - openwrt_network_apply | default(false) | bool
-    - openwrt_network_restart.rc | default(0) != 0
-    - not (openwrt_network_restart.unreachable | default(false))
+    - not (openwrt_network_address_moves | bool)
+    - (openwrt_network_restart_status.stdout | default('', true) | trim) != '0'
 
 - name: Wait for the WAN interface
   ansible.builtin.command:

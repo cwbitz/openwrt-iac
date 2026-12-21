@@ -116,8 +116,8 @@ settings live in each device's `inventory/host_vars/<host>/main.yml` (see
 | Setting | Main router | Bypass router | Pure AP |
 | --- | --- | --- | --- |
 | `network.mode` | `router` | `router` | `ap` |
-| `network.interfaces.wan.proto` | `pppoe` | `dhcp` (or `static`) | forced `none` |
-| `network.interfaces` | `192.168.x.1` | own subnets | `192.168.x.2` (same VLANs) |
+| `network.interface.wan.proto` | `pppoe` | `dhcp` (or `static`) | forced `none` |
+| `network.interface` | `192.168.x.1` | own subnets | `192.168.x.2` (same VLANs) |
 | `network.ipv6.enabled` | `true` | `false` | `false` |
 | `dhcp.enabled` | `true` | `false` | `false` |
 | `firewall.enabled` | `true` | `true` | `true` (permissive, LAN-only) |
@@ -149,7 +149,7 @@ rotates existing values. The vault password lives outside the repo at
 
 ## SSH access
 
-The connection probe tries the host's configured `root_ssh_privkey_file` first,
+The connection probe tries the host's configured `users.root.ssh.private_key` first,
 then a `root` SSH-agent/default key, then the `root` password
 (`vault_root_password`); `hosts.yml` never sets a connection user. A usable key
 path needs no agent manager; a passphrase-protected key is loaded with
@@ -170,7 +170,7 @@ Bake into the image only a first-boot management IP/interface, the packages the
 operator chose and LuCI. The management credential is not baked: set the root
 password once via LuCI/console, then put the same value in `vault_root_password`
 if Ansible should fall back to password auth. The `system` slice installs only
-the root SSH public key (`root_ssh_pubkey_file`); it never writes the root
+the root SSH public key (`users.root.ssh.public_key`); it never writes the root
 password to the device. Everything else
 — PPPoE, VLANs, hostname/timezone, IPv6, firewall, wireless, DHCP/DNS, AdGuard
 Home, honk, openNDS and extra packages — is owned by the slice roles. See
@@ -247,8 +247,8 @@ the manifest and `CHANGELOG.md` are owned by release-please.
 
 ## Management path
 
-The `network` slice applies `network.interfaces.lan.ipv4` and does **not** follow a
+The `network` slice applies `network.interface.lan.ipaddr` and does **not** follow a
 changed LAN management IP: the run fails with an actionable message, you set
 `ansible_host` in the gitignored `inventory/hosts.yml` and re-run (`make
 hostkeys` then trusts the new address). The roles never edit the inventory.
-`system` refuses to disable password auth unless `root_ssh_pubkey_file` is set.
+`system` refuses to disable password auth unless `users.root.ssh.public_key` is set.

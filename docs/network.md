@@ -6,20 +6,25 @@ see [architecture.md](architecture.md) for the convergence contract.
 
 ## VLAN table
 
-`network.interfaces` is the per-zone store: each entry with an `id` is a VLAN
-and carries the 802.1Q tag, an `ipv4` address and two flags. `enabled` gates
+`network.interface` mirrors `/etc/config/network`: one key per logical
+interface (`lan`, `kid`, ..., `wan`). Every non-WAN entry with a
+`device: br-lan.<id>` carries the 802.1Q tag `<id>` in its raw device name and
+its own raw options: `proto: static`, `ipaddr`, `netmask` and `ip6assign`
+(`0`/`none` turns IPv6 off for that VLAN, any other value enables it when the
+global switch is on). `enabled` is the per-zone project gate: it controls
 whether the network/dhcp/wireless/firewall slices configure the VLAN (`lan` is
-always on); `ipv6` opts a VLAN into the global `network.ipv6.enabled` switch.
-`network.netmask` is shared by every VLAN interface. A disabled VLAN is never
-configured, so it leaves no stale address, zone or rule behind.
+always on). A disabled VLAN is never configured, so it leaves no stale address,
+zone or rule behind. The optional `dhcp`/`dhcpv4` raw options pass through to
+the same interface planner.
 
-`network.interfaces.wan` is the routed uplink, not a VLAN: it has no `id`, so it
-is not part of the VLAN set.
+`network.interface.wan` is the routed uplink, not a VLAN. `proto` is
+`pppoe | dhcp | static | none`; `ipaddr` / `netmask` / `gateway` / `dns` are its
+raw options.
 
 The wireless policy (SSIDs, bands, WPA mode, client isolation, roaming) is not
-expressed here; it lives in `wireless.interfaces` (see [wireless.md](wireless.md)).
+expressed here; it lives in `wireless.wifi-iface` (see [wireless.md](wireless.md)).
 Firewall policy is not expressed here either; it lives only in
-`firewall.custom_rules` (see [firewall.md](firewall.md)).
+`firewall.rule` (see [firewall.md](firewall.md)).
 
 ## External proxy policy routing (`external_proxy`)
 
@@ -43,8 +48,10 @@ it, so ping and `tracert` stay on the main table.
 `external_proxy.sources` names VLANs; `external_proxy.exclude_sources` lists
 addresses that are never marked. The proxy's own egress address must stay in
 `exclude_sources` when it forwards without SNAT, because the preserved client
-source would otherwise be routed back to the proxy. Private destinations and
-the transit network are never marked.
+source would otherwise be routed back to the proxy. Private destinations,
+multicast (`224.0.0.0/4`), limited broadcast (`255.255.255.255/32`) and the
+transit network are never marked, so IPv4 mDNS stays on the local bridge and
+reaches the mDNS repeater instead of the proxy gateway.
 
 A marked packet that becomes local after DNAT falls through to the main table
 through `throw` routes in table 100, so NAT reflection and other local
@@ -89,11 +96,11 @@ the number but cannot inspect the switch itself.
 
 ## WAN
 
-`network.interfaces.wan.proto` is `pppoe | dhcp | static | none`:
+`network.interface.wan.proto` is `pppoe | dhcp | static | none`:
 
 - `pppoe` — the main router; `vault_pppoe_username` / `vault_pppoe_password`
   (vault) are then REQUIRED (the `secrets` slice asserts this for a `router`).
-- `static` — uses `network.interfaces.wan.ipv4` / `.netmask` / `.gateway` /
+- `static` — uses `network.interface.wan.ipaddr` / `.netmask` / `.gateway` /
   `.dns`.
 - `dhcp` — the typical bypass-router WAN.
 - `none` — no routed WAN (forced in AP mode).
@@ -101,8 +108,8 @@ the number but cannot inspect the switch itself.
 ## AP uplink gateway
 
 A pure AP is an L2 device: `network.mode: ap` forces
-`network.interfaces.wan.proto: none`, so no WAN interface exists to install a
-default route or a resolver. In AP mode `network.interfaces.wan.gateway` is
+`network.interface.wan.proto: none`, so no WAN interface exists to install a
+default route or a resolver. In AP mode `network.interface.wan.gateway` is
 written as `gateway` on the `lan` management VLAN, and `.dns` provides the
 resolvers (empty = the gateway, since the main router is the only DNS server on
 an AP). Without a gateway the AP still serves its bridges, but `apk update`, NTP
@@ -117,8 +124,8 @@ from the AP's own subnet keeps working.
 ## IPv6
 
 `network.ipv6.enabled` (default `true`) is a single global switch: it gates the
-WAN6 DHCPv6 + prefix-delegation client, the per-VLAN `ip6assign` (only for VLANs
-whose `ipv6` flag is true) and router advertisements, and sets
+WAN6 DHCPv6 + prefix-delegation client, the per-VLAN `ip6assign` (only for
+interfaces whose `ip6assign` is not `0`) and router advertisements, and sets
 `firewall.disable_ipv6` plus the kernel sysctls. There is no separate per-WAN6
 toggle. On PPPoE it also sets the link's IPv6CP option: without IPv6CP the
 `pppoe-wan` device has no IPv6 link-local address and the WAN6 client cannot
@@ -126,11 +133,11 @@ run. `network.ipv6.wan6_prefix_length` sets the minimum accepted PD length;
 `network.checks.require_wan` / `.require_ipv6` choose fail vs warn when the
 uplink does not come up.
 
-A VLAN keeps `ipv6: false` when its access control is IPv4-only. The guest VLAN
-is the case that matters: openNDS authorises a client by its IPv4 address, so a
-global IPv6 address would carry the traffic past the portal entirely. A VLAN
-with the flag off gets `ip6assign 0` and no router advertisement, so no client
-on it ever receives a global address.
+A VLAN keeps `ip6assign: '0'` when its access control is IPv4-only. The guest
+VLAN is the case that matters: openNDS authorises a client by its IPv4 address,
+so a global IPv6 address would carry the traffic past the portal entirely. An
+interface with `ip6assign 0` gets no global address and no router
+advertisement, so no client on it ever receives a global address.
 
 ## Port topology
 
@@ -182,14 +189,14 @@ network:
 Packet steering is sized from `network.globals.steering_ram_percent`;
 `dhcp.dnsmasq.port` and `dhcp.dnsmasq.domain` feed the DHCP/DNS slice. Internal
 service zones are operator knobs, not resolver rewrites:
-`dhcp.dnsmasq.addresses` renders one `list address '<domain>/<address>'` per
+`dhcp.dnsmasq.address` renders one raw `list address '/<domain>/<address>'` per
 entry into every dnsmasq instance, which covers the apex and every subdomain,
 and AdGuard Home forwards each zone to `127.0.0.1:54` instead of synthesizing
 answers.
 
 ## Management address change
 
-The role applies `network.interfaces.lan.ipv4` and does **not** follow the
+The role applies `network.interface.lan.ipaddr` and does **not** follow the
 management address mid-play: it never rewrites `ansible_host`, never resets the
 connection and never edits `known_hosts`. A run that moves the LAN address away
 from `ansible_host` therefore ends with the network restart step unreachable, and

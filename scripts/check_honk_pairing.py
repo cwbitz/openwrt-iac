@@ -2,6 +2,7 @@
 """Check the honk routing layout and resolver declarations.
 
 ``00-default-routing.dae`` holds the DNS base and the safety rules.
+``1*-routing.dae`` is the operator's finance-rule slot.
 ``2*-routing.dae`` is the operator's exact-host slot; it may carry a DNS block
 and honk merges it, but a missing ``qname`` is only a warning.
 ``99-custom-routing.dae`` holds the operator catch-alls and loads last.
@@ -16,6 +17,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 HONK_TEMPLATE = ROOT / "inventory/host_vars/example/.config/honk"
 DEFAULT_FILE = "00-default-routing.dae"
+FINANCE_GLOB = "1*-routing.dae"
 CUSTOM_GLOB = "2*-routing.dae"
 EXTRA_GLOB = "4*-routing.dae"
 CUSTOM_FILE = "99-custom-routing.dae"
@@ -108,16 +110,16 @@ def check_root(root: pathlib.Path) -> list[str]:
     problems: list[str] = []
     entry = (root / "config.dae").read_text(encoding="utf-8")
     entries = include_entries(entry)
-    for slot in (DEFAULT_FILE, CUSTOM_GLOB, CUSTOM_FILE):
+    for slot in (DEFAULT_FILE, FINANCE_GLOB, CUSTOM_GLOB, CUSTOM_FILE):
         if slot not in entries:
             problems.append(f"{root}/config.dae: no {slot} include")
-    if all(slot in entries for slot in (DEFAULT_FILE, CUSTOM_GLOB, CUSTOM_FILE)):
-        ordered = (entries.index(DEFAULT_FILE), entries.index(CUSTOM_GLOB),
-                   entries.index(CUSTOM_FILE))
-        if not ordered[0] < ordered[1] < ordered[2]:
+    if all(slot in entries for slot in (DEFAULT_FILE, FINANCE_GLOB, CUSTOM_GLOB, CUSTOM_FILE)):
+        ordered = (entries.index(DEFAULT_FILE), entries.index(FINANCE_GLOB),
+                   entries.index(CUSTOM_GLOB), entries.index(CUSTOM_FILE))
+        if not ordered[0] < ordered[1] < ordered[2] < ordered[3]:
             problems.append(
-                f"{root}/config.dae: {DEFAULT_FILE} must load before {CUSTOM_GLOB}, "
-                f"and {CUSTOM_GLOB} before {CUSTOM_FILE}"
+                f"{root}/config.dae: {DEFAULT_FILE} must load before {FINANCE_GLOB}, "
+                f"{FINANCE_GLOB} before {CUSTOM_GLOB}, and {CUSTOM_GLOB} before {CUSTOM_FILE}"
             )
     if EXTRA_GLOB in entries and not (
         entries.index(CUSTOM_GLOB) < entries.index(EXTRA_GLOB) < entries.index(CUSTOM_FILE)
@@ -133,7 +135,7 @@ def check_root(root: pathlib.Path) -> list[str]:
         if re.search(r"(?m)^\s*bind\s*:", path.read_text(encoding="utf-8")):
             problems.append(f"{path}: dns.bind belongs in {root}/config.dae")
     fragments = []
-    for pattern in (CUSTOM_GLOB, EXTRA_GLOB):
+    for pattern in (FINANCE_GLOB, CUSTOM_GLOB, EXTRA_GLOB):
         for path in sorted(root.glob(pattern)):
             fragments.append((path, "custom", path.read_text(encoding="utf-8")))
     broad = root / CUSTOM_FILE

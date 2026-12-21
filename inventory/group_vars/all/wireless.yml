@@ -1,127 +1,115 @@
 ---
-# Device Configuration: one block per radio, mirroring LuCI's
-# "Device Configuration" tabs (General Setup / Advanced Settings).
+# Raw /etc/config/wireless hierarchy: wifi-device options per band and
+# wifi-iface options per network/band. The band/network keys replace the
+# device-specific radio0/wlanN section names.
 wireless_defaults:
   enabled: true
   country: CN
-  radios:
+  wifi-device:
     2g:
-      enabled: true
-      mode: AX
+      disabled: false
+      htmode: HE20
       channel: auto
       acs_chan_bias: []
-      width: 20
+      acs_exclude_dfs: false
       legacy_rates: false
       txpower: 16
-      advanced:
-        cell_density: normal
-        distance: auto
-        fragmentation_threshold: "off"
-        rts_threshold: "off"
-        force_40mhz: false
-        beacon_interval: 100
-        rx_ldpc: true
-        tx_ldpc: true
+      cell_density: 1
+      distance: auto
+      frag: 'off'
+      rts: 'off'
+      noscan: false
+      beacon_int: 100
+      rxldpc: true
+      ldpc: true
     5g:
-      enabled: true
-      mode: AX
+      disabled: false
+      htmode: HE80
       channel: auto
-      exclude_dfs: false
       acs_chan_bias: []
-      width: 80
+      acs_exclude_dfs: false
+      legacy_rates: false
       txpower: 19
-      advanced:
-        cell_density: very_high
-        distance: auto
-        fragmentation_threshold: "off"
-        rts_threshold: "off"
-        force_40mhz: false
-        beacon_interval: 100
-        rx_ldpc: true
-        tx_ldpc: true
+      cell_density: 3
+      distance: auto
+      frag: 'off'
+      rts: 'off'
+      noscan: false
+      beacon_int: 100
+      rxldpc: true
+      ldpc: true
     6g:
-      enabled: false
-      mode: AX
+      disabled: true
+      htmode: HE160
       channel: auto
       acs_chan_bias: []
-      width: 160
+      acs_exclude_dfs: false
+      legacy_rates: false
       txpower: 20
-      advanced:
-        cell_density: very_high
-        distance: auto
-        fragmentation_threshold: "off"
-        rts_threshold: "off"
-        force_40mhz: false
-        beacon_interval: 100
-        rx_ldpc: true
-        tx_ldpc: true
-  # Interface Configuration: one block per SSID/network. The key is the network
-  # interface (lan/kid/guest/iot), the sub-key is the band. Each band is a
-  # wifi-iface, exactly like LuCI's per-band "Interface Configuration".
-  interfaces: {}
-
-# Per-interface, per-band defaults. A host only writes what differs from this
-# block; the role merges it recursively. Keep this the single source of truth
-# for the wireless interface surface.
-wireless_band_defaults:
-  enabled: true
-  ssid: ""
+      cell_density: 3
+      distance: auto
+      frag: 'off'
+      rts: 'off'
+      noscan: false
+      beacon_int: 100
+      rxldpc: true
+      ldpc: true
+  wifi-iface: {}
+wireless_iface_defaults:
+  disabled: false
+  ssid: ''
   hidden: false
   wmm: true
-  security:
-    encryption: sae-mixed
-    cipher: auto
-    pmf: auto
-    krack: false
-    wps: false
-  mac_filter:
-    policy: disable
-    list: []
-  advanced:
-    multicast_to_unicast: false
-    isolate_clients: false
-    isolate_bridge_port: false
-    ifname: ""
-    macaddr: ""
-    short_preamble: true
-    dtim_period: 2
-    gtk_rekey: 600
-    disable_inactivity_poll: false
-    inactivity_limit: 300
-    max_listen_interval: 65535
-    disassoc_low_ack: true
-  roaming:
-    enabled: true
-    mobility_domain: ""
-    ft_over_ds: false
-    ft_psk_generate_local: true
-    reassociation_deadline: 20000
-    k: false
-    neighbor_report: true
-    beacon_report: true
-    time_advertisement: disabled
-    time_zone: ""
-    wnm_sleep_mode: false
-    wnm_sleep_mode_no_keys: false
-    bss_transition: false
-    proxy_arp: false
+  encryption: sae-mixed
+  ieee80211w: auto
+  wpa_disable_eapol_key_retries: false
+  wps_pushbutton: false
+  macfilter: ''
+  maclist: []
+  multicast_to_unicast_all: false
+  isolate: false
+  bridge_isolate: false
+  ifname: ''
+  macaddr: ''
+  short_preamble: true
+  dtim_period: 2
+  wpa_group_rekey: 600
+  skip_inactivity_poll: false
+  max_inactivity: 300
+  max_listen_interval: 65535
+  disassoc_low_ack: true
+  ieee80211r: true
+  mobility_domain: ''
+  ft_over_ds: false
+  ft_psk_generate_local: true
+  reassociation_deadline: 20000
+  ieee80211k: false
+  rrm_neighbor_report: true
+  rrm_beacon_report: true
+  time_advertisement: 0
+  time_zone: ''
+  wnm_sleep_mode: false
+  wnm_sleep_mode_no_keys: false
+  bss_transition: false
+  proxy_arp: false
 
-wireless_cfg: "{{ wireless_defaults | combine(wireless | default({}, true), recursive=True) }}"
+wireless_cfg: "{{ wireless | default({}, true) | uci_wireless(wireless_defaults, wireless_iface_defaults) }}"
+wireless_radio_defaults_cfg: "{{ wireless_defaults | uci_wireless_radio_defaults }}"
+wireless_band_defaults_cfg: "{{ wireless_iface_defaults | uci_wireless_iface_defaults({}) }}"
 wireless_enabled: "{{ wireless_cfg.enabled }}"
 wifi_country: "{{ wireless_cfg.country }}"
 wireless_radios: "{{ wireless_cfg.radios }}"
 wireless_interfaces: "{{ wireless_cfg.interfaces }}"
-wireless_band_defaults_cfg: "{{ wireless_band_defaults }}"
 
-# One row per published band, with the LuCI interface defaults merged in. Used
-# by the knob validation and by the secrets role to decide which keys exist.
+# One row per published band, with the raw iface defaults merged in. Used by
+# the knob validation and by the secrets role to decide which keys exist.
 wireless_band_interfaces: >-
   {%- set ns = namespace(items=[]) -%}
   {%- for interface, bands in wireless_interfaces.items() -%}
   {%-   set vlan_cfg = (network_vlans | default({}, true)).get(interface, {}) -%}
   {%-   set interface_enabled = (interface == 'lan') or (vlan_cfg.enabled | default(false)) -%}
   {%-   for band, record in bands.items() -%}
-  {%-     set merged = wireless_band_defaults | combine(record | default({}, true), recursive=True) -%}
+  {%-     set merged = wireless_band_defaults_cfg | combine(record | default({}, true), recursive=True) -%}
   {%-     set radio = wireless_radios[band] | default({}, true) -%}
   {%-     set ns.items = ns.items + [{'interface': interface, 'vlan': interface, 'band': band,
                                      'ssid': merged.ssid | default(''),

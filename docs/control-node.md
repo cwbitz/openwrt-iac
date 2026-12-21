@@ -26,19 +26,19 @@ format; read by mise, asdf and compatible managers).
 
 ## SSH agent & Keychain (Mandatory)
 
-The connection probe tries the host's configured `root_ssh_privkey_file` first
-(`ssh -i` with `IdentitiesOnly`), then a `root` key held by an SSH agent or a
-default identity, then the `root` password. The selected credential reaches
-Ansible as `ansible_ssh_private_key_file`, the agent, or `ansible_password`; a
-password connection still prefers `publickey`.
+The connection probe tries the host's configured `users.root.ssh.private_key`
+first (`ssh -i` with `IdentitiesOnly`), then a `root` key held by an SSH agent
+or a default identity, then the `root` password. The selected credential
+reaches Ansible as `ansible_ssh_private_key_file`, the agent, or
+`ansible_password`; a password connection still prefers `publickey`.
 
 - **Default (plain key file)**: no agent manager is needed. The probe uses the
   configured path directly.
 - **Passphrase-protected key, or permissions NOT fixable (e.g. WSL `/mnt/c` mode
   0777)**: the pinned **Keychain 3** (`keychain.pin`) is the long-running agent.
   `make install` wires it into `~/.bashrc`; the internal `make ssh-agent-load`
-  loads each host's explicitly configured `root_ssh_privkey_file` (the
-  private-key path is never derived from `root_ssh_pubkey_file`).
+  loads each host's explicitly configured `users.root.ssh.private_key` (the
+  private-key path is never derived from `users.root.ssh.public_key`).
 - Every SSH-consuming target runs through the shared
   `scripts/run-with-ssh-agent.sh`: it prepares the agent only when a configured
   key has permissions OpenSSH would refuse (`agent-needed` probe; `agent-ensure`
@@ -73,6 +73,8 @@ The target reads every host and its `ansible_port` from
 (`host` on port 22, `[host]:port` otherwise) and appends a fresh
 `ssh-keyscan -T 5` result after printing its fingerprints. A key that differs
 from the trusted one is refused until `FORCE=1` is passed; verify the
-fingerprint before overriding it. It fails loudly when the inventory is empty or
-a scan returns no key, and `make deploy`/`make dry-run` run it before
-connecting. Keep host-key checking enabled for the managed connection.
+fingerprint before overriding it. The scan is retried for a short window before
+failing, covering a device still coming up after a reinstall. It fails loudly
+when the inventory is empty or no scan returns a key, and `make deploy`/`make
+dry-run` run it before connecting. Keep host-key checking enabled for the
+managed connection.

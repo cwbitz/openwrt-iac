@@ -30,3 +30,4 @@ ignore:
   - "inventory/host_vars/*/main.yml"
   - "!inventory/host_vars/example/main.yml"
   - ".github/"
+  - "backup/"

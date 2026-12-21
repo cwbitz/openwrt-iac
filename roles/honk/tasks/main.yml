@@ -317,7 +317,7 @@
     seed_config_exclude:
       - global.dae
       - experimental.dae
-      - 10-self-protection.dae
+      - 05-self-protection.dae
     seed_config_stamp: /etc/honk/.config.dae.sha256
     seed_config_secret: true
     seed_config_notify: Reload honk

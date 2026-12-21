@@ -2,11 +2,11 @@
 - name: Fail when SSH password auth is disabled without an installed key
   ansible.builtin.assert:
     that:
-      - root_ssh_pubkey_file | length > 0
+      - users.root.ssh.public_key | default('', true) | string | trim | length > 0
     fail_msg: >-
-      system_password_auth is false but root_ssh_pubkey_file is empty: the
+      system_password_auth is false but users.root.ssh.public_key is empty: the
       device would reject password logins after this run and no key would be
-      installed. Set root_ssh_pubkey_file (and system_password_auth: true on
+      installed. Set users.root.ssh.public_key (and system_password_auth: true on
       the first run until the key is verified), or set system_password_auth:
       true to keep password login.
     quiet: true
@@ -92,10 +92,10 @@
 - name: Install the root SSH public key
   ansible.posix.authorized_key:
     user: root
-    key: "{{ lookup('file', root_ssh_pubkey_file) | trim }}"
+    key: "{{ lookup('file', users.root.ssh.public_key) | trim }}"
     path: /etc/dropbear/authorized_keys
     manage_dir: true
-  when: root_ssh_pubkey_file | length > 0
+  when: users.root.ssh.public_key | default('', true) | string | trim | length > 0
 
 - name: Check whether the root account already has a password
   ansible.builtin.command:

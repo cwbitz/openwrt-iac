@@ -1,4 +1,11 @@
 SHELL := /bin/bash
+
+SUPPORTED_MAKE_VARS := ANSIBLE_CONFIG ANSIBLE_VAULT_PASSWORD_FILE ANS_PLAY CURDIR DEPLOY_ARG DEPLOY_GROUP DEPLOY_HOSTS EFFECTIVE_HOST FORCE HELP_TARGETS HOME HOST HOST_LIST HOST_LITERAL_BAD HOST_SINGLE_GUARD INV INVENTORY_HOST_COUNT IP KEYCHAIN_AGENT KEYCHAIN_ASSET KEYCHAIN_BIN KEYCHAIN_CACHE KEYCHAIN_PIN KEYCHAIN_SHA256 KEYCHAIN_URL KEYCHAIN_VERSION MAKE MAKECMDGOALS MAKEFILE_LIST ROTATE_APPLY ROTATE_POSITIONAL ROTATE_SECRETS ROTATE_VAULT_KEYS SECRET SHELL SSHPASS_BIN SSH_AGENT_ENV SSH_AGENT_FORCE SSH_AGENT_LOAD_PLAYBOOK SSH_AGENT_PREPARE SSH_AGENT_PROBE SSH_AGENT_RUN TAGS TAGS_ARG VAULT_PASSWORD_HINT comma mktemp secret v
+UNKNOWN_MAKE_VARS := $(filter-out $(SUPPORTED_MAKE_VARS),$(foreach v,$(.VARIABLES),$(if $(filter command line,$(origin $(v))),$(v))))
+ifneq ($(UNKNOWN_MAKE_VARS),)
+$(error unsupported variable(s): $(UNKNOWN_MAKE_VARS))
+endif
+
 .DEFAULT_GOAL := help
 
 TAGS ?=
@@ -10,6 +17,7 @@ INV      := inventory/hosts.yml
 export ANSIBLE_VAULT_PASSWORD_FILE := $(HOME)/.config/projects/openwrt-iac/ansible_vault_password
 VAULT_PASSWORD_HINT := ERROR: Ansible Vault cannot decrypt this file - the password in $(ANSIBLE_VAULT_PASSWORD_FILE) is missing or incorrect. Restore the original password, or re-encrypt the vault file with the current one.
 HOST ?=
+FORCE ?=
 
 comma := ,
 HOST_LITERAL_BAD = $(strip $(findstring *,$(HOST))$(findstring ?,$(HOST))$(findstring [,$(HOST))$(findstring ],$(HOST))$(findstring !,$(HOST))$(findstring :,$(HOST)))
@@ -22,7 +30,6 @@ DEPLOY_HOSTS  = $(if $(HOST),$(HOST),$(shell python3 $(CURDIR)/scripts/deploy_ho
 DEPLOY_ARG    = $(if $(DEPLOY_HOSTS),--limit '$(DEPLOY_HOSTS)$(comma)localhost',)
 
 IP ?=
-REBUILD ?=
 
 $(foreach v,HOST IP,$(if $(filter environment,$(origin $(v))),$(warning $(v) is inherited from the environment; pass $(v)=... explicitly if unintended)))
 
@@ -46,14 +53,13 @@ export ANSIBLE_CONFIG
 
 SSH_AGENT_ENV   ?= $(HOME)/.cache/iac/ssh-agent.env
 SSH_AGENT_RUN   ?= $(CURDIR)/scripts/run-with-ssh-agent.sh
-SSH_AGENT_KEY_VARS ?= root_ssh_privkey_file
 export SSH_AGENT_ENV
 export SSH_AGENT_KEYCHAIN_BIN  := $(KEYCHAIN_BIN)
 export SSH_AGENT_ANS_PLAY      := $(ANS_PLAY)
 export SSH_AGENT_INVENTORY     := $(INV)
 export SSH_AGENT_LOAD_PLAYBOOK := playbooks/ssh_agent_load.yml
 
-SSH_AGENT_PROBE := ansible-inventory -i $(INV) --list 2>/dev/null | SSH_AGENT_KEY_VARS="$(SSH_AGENT_KEY_VARS)" python3 -c "import json,os,sys; names=os.environ['SSH_AGENT_KEY_VARS'].split(); vs=json.load(sys.stdin).get('_meta',{}).get('hostvars',{}); ks={os.path.expanduser(h.get(v)) for h in vs.values() for v in names if h.get(v)}; sys.exit(0 if any(os.path.isfile(k) and (os.stat(k).st_mode & 0o077) for k in ks) else 1)"
+SSH_AGENT_PROBE := ansible-inventory -i $(INV) --list 2>/dev/null | python3 -c "import json,os,sys; vs=json.load(sys.stdin).get('_meta',{}).get('hostvars',{}); ps={((((h.get('users') or {}).get('root') or {}).get('ssh') or {}).get('private_key') or '') for h in vs.values()}; ks={os.path.expanduser(p) for p in ps if p}; sys.exit(0 if any(os.path.isfile(k) and (os.stat(k).st_mode & 0o077) for k in ks) else 1)"
 
 define SSH_AGENT_PREPARE
 	@set -e; \
@@ -73,7 +79,7 @@ define SSH_AGENT_PREPARE
 endef
 
 .PHONY: help install \
-        vault-init prep edit view \
+        vault-init prep edit view rotate \
         dry-run deploy python-install python-remove print
 
 .PHONY: ensure-sshpass ensure-keychain keychain-fetch verify-keychain-pin \
@@ -81,7 +87,7 @@ endef
         agent-needed agent-fallback agent-ensure \
         agent-check ssh-agent-load agent-setup lint
 
-HELP_TARGETS := install prep edit view \
+HELP_TARGETS := install prep edit view rotate \
                 deploy dry-run print \
                 help
 
@@ -352,8 +358,8 @@ lint: vault-init validate-knobs
 
 .PHONY: rebuild-reset
 rebuild-reset:
-	@if [ -n "$(REBUILD)" ]; then \
-		echo "REBUILD=1: a changed host key will be accepted, cached facts and generated state are dropped"; \
+	@if [ -n "$(FORCE)" ]; then \
+		echo "FORCE=1: a changed host key will be accepted, cached facts and generated state are dropped"; \
 		echo "           delete host-returned secrets from vault.yml (tokens, setup keys) before the first run"; \
 		rm -rf .cache/facts; \
 	fi
@@ -378,7 +384,13 @@ hostkeys: vault-init
 	while IFS=$$'\t' read -r name host port; do \
 		[ -n "$$name" ] || continue; \
 		echo "host key: $$name ($$host:$$port)"; \
-		if ! keys="$$(ssh-keyscan -T 5 -p "$$port" "$$host" 2>/dev/null)" || [ -z "$$keys" ]; then \
+		keys=""; \
+		for attempt in 1 2 3 4 5; do \
+			keys="$$(ssh-keyscan -T 5 -p "$$port" "$$host" 2>/dev/null | awk '$$2 ~ /^(ssh|ecdsa)-/')" || true; \
+			[ -n "$$keys" ] && break; \
+			[ "$$attempt" -eq 5 ] || sleep 2; \
+		done; \
+		if [ -z "$$keys" ]; then \
 			echo "ERROR: ssh-keyscan returned no host key for $$host:$$port; entry left unchanged" >&2; failures=1; continue; \
 		fi; \
 		if [ "$$port" = "22" ]; then key="$$host"; else key="[$$host]:$$port"; fi; \
@@ -387,8 +399,8 @@ hostkeys: vault-init
 	printf '%s\n' "$$keys" | awk '{print $$2" "$$3}' > "$$pub"; \
 	ssh-keygen -lf "$$pub" 2>/dev/null | sed 's/^/  fingerprint: /' >&2 || true; \
 		if [ -n "$$old" ] && [ -n "$$(comm -23 <(printf '%s\n' "$$old") <(printf '%s\n' "$$new"))" ]; then \
-			if [ "$(FORCE)" != "1" ] && [ "$(REBUILD)" != "1" ]; then \
-				echo "ERROR: host key changed for $$key; verify the fingerprint, then re-run with FORCE=1 (or REBUILD=1 after a host rebuild)" >&2; failures=1; continue; \
+			if [ "$(FORCE)" != "1" ]; then \
+				echo "ERROR: host key changed for $$key; verify the fingerprint, then re-run with FORCE=1" >&2; failures=1; continue; \
 			fi; \
 			echo "  changed: replacing the recorded key" >&2; \
 		fi; \
@@ -432,3 +444,21 @@ print: vault-init ## Print a device's resolved variables, including decrypted va
 .PHONY: validate-knobs
 validate-knobs: vault-init
 	@if [ -f $(INV) ]; then $(ANS_PLAY) -i $(INV) playbooks/validate_knobs.yml; else echo "validate-knobs: $(INV) missing, skipped"; fi
+
+SECRET ?=
+ROTATE_POSITIONAL := $(filter-out rotate,$(MAKECMDGOALS))
+ROTATE_SECRETS := $(strip $(subst $(comma), ,$(SECRET)) $(ROTATE_POSITIONAL))
+ifneq ($(filter rotate,$(MAKECMDGOALS)),)
+$(foreach secret,$(ROTATE_POSITIONAL),$(eval $(secret):; @:))
+endif
+ROTATE_VAULT_KEYS := vault_wifi_key vault_opennds_faskey vault_honk_ui_secret
+ROTATE_APPLY := deploy
+
+.PHONY: rotate
+rotate: vault-init ## Rotate project-generated vault secrets; make rotate <SECRET>... HOST=<host> (default: all generated)
+	@set -e; hosts="$(strip $(subst $(comma), ,$(DEPLOY_HOSTS)))"; set -- $$hosts; if [ "$$#" -ne 1 ]; then echo "ERROR: rotate needs exactly one HOST; pass HOST=<host>." >&2; exit 2; fi; host="$$1"; \
+	python3 $(CURDIR)/scripts/rotate_vault.py "inventory/host_vars/$$host/vault.yml" \
+		--backup-dir "backup/vaults/$$host" \
+		--allowed "$(ROTATE_VAULT_KEYS)" \
+		$(if $(ROTATE_SECRETS),--keys "$(ROTATE_SECRETS)",--keys "$(ROTATE_VAULT_KEYS)"); \
+	$(MAKE) --no-print-directory $(ROTATE_APPLY) HOST="$$host"

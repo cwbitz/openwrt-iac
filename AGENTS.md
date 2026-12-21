@@ -27,6 +27,10 @@ version and `CHANGELOG.md` from them. Config lives in `release-please-config.jso
   (version + `CHANGELOG.md`) → merge it **only after the required CI checks pass**
   → release-please tags `vX.Y.Z` and cuts the GitHub Release
   (`.github/workflows/release-please.yml` runs on `main` pushes only).
+- Auto-merge: the `release-please` workflow enables auto-merge for a patch
+  release and, once the project is at `1.0.0` or later, a minor release; a major
+  release — and a pre-1.0 minor, where `feat` and a breaking change both bump the
+  minor — waits for a manual merge.
 - `VERSION`, the manifest and `CHANGELOG.md` are owned by release-please; edit
   them only to bootstrap.
 
@@ -108,38 +112,58 @@ Consequences to respect when editing:
 
 ## Operator Knob Layout (Mandatory)
 
-Group operator knobs by the UCI package they configure, as one nested mapping per
-category, not as flat `<package>_<key>` names:
+Group operator knobs by the `/etc/config` UCI package they configure, using the
+raw UCI section and option names and hierarchy, not invented semantic names or
+flat `<package>_<key>` names. `filter_plugins/uci_plan.py` converts the raw tree
+into the semantic `*_cfg` values the roles consume and rejects unknown keys:
 
-- `system:` — `/etc/config/system` and dropbear (`hostname`, `timezone`,
-  `timezone_code`, `ntp_servers`, `luci_mediaurlbase`, `manage_dropbear`,
-  `password_auth`, `enabled`).
-- `network:` — `enabled`, `mode`, `netmask`, `interfaces`, `devices`, `globals`,
-  `ipv6`, `checks`. `interfaces.<zone>` is a VLAN (`id`, `ipv4`, `enabled`,
-  `ipv6`); `interfaces.wan` is the uplink (`proto`, `ipv4`, `netmask`,
-  `gateway`, `dns`). `devices` holds `ports` and `blackhole_vlan`; a `ports`
-  entry is `port`/`role`/`vlan`/`native` (`native` is a trunk-only VLAN name
-  that runs untagged with the PVID while the rest stay tagged), `globals`
-  holds `steering_ram_percent`, `ipv6` holds `enabled`/`wan6_prefix_length`, and
-  `checks` holds `require_wan`/`require_ipv6`.
-- `dhcp:` — `enabled` and `dnsmasq` (`port`, `domain`, `addresses`).
-- `firewall:` — `enabled`, `custom_rules`, `custom_redirects`.
-- `wireless:` — `enabled`, `country`, `radios` and `interfaces`, laid out like
-  LuCI. `radios.<band>` is Device Configuration (`enabled`, `mode`, `channel`,
-  `width`, `legacy_rates`, `txpower`, `advanced` cell density/distance/frag/RTS/
-  beacon/LDPC). `interfaces.<network>.<band>` is one Interface Configuration
-  (`ssid`, `hidden`, `wmm`, `security`, `mac_filter`, `advanced`, `roaming`);
-  there is no global `ssid_basename`, `roaming` or `vlans` key.
-- Service slices — `honk`, `opennds`, `snort3`, `sqm`, `usteer`, each
-  with `enabled` plus its own keys.
+- `system:` — `/etc/config/system` plus `/etc/config/dropbear`:
+  `system.enabled` (slice gate), `system.system` (`hostname`, `zonename`,
+  `timezone`), `system.ntp.server` (list), `system.luci.mediaurlbase` and
+  `system.dropbear` (`manage` project gate, `PasswordAuth`,
+  `RootPasswordAuth`).
+- `network:` — slice gate/topology extensions (`enabled`, `mode`, `devices`,
+  `globals`, `ipv6`, `checks`) plus raw `network.interface.<zone>` sections.
+  A VLAN carries `device: br-lan.<id>`, `proto: static`, `ipaddr`, `netmask`,
+  `ip6assign` and the per-zone `enabled` gate; `wan` carries `proto`, `ipaddr`,
+  `netmask`, `gateway`, `dns` (`none` is forced in AP mode). `devices` holds
+  `ports`/`blackhole_vlan` (`port`/`role`/`vlan`/`native`, where `native` is a
+  trunk-only VLAN name), `globals.steering_ram_percent`, `ipv6.enabled`/
+  `wan6_prefix_length` and `checks.require_wan`/`require_ipv6`.
+- `dhcp:` — slice gate `enabled`, raw dnsmasq options (`port`, `domain`,
+  `server`, `address`) and raw `host`/`lease` section lists (`name`, `ip`,
+  `domain`/`mac`, `interface`, `dns`, `leasetime`).
+- `firewall:` — slice gate `enabled` plus raw `rule` and `redirect` section
+  lists (`sid`, `name`, `src`, `dest`, `proto`, `dest_port`, `target`,
+  `family`, `enabled`, `icmp_type`, `limit`, `src_ip`, `dest_ip`;
+  `redirect` uses `src_dport`, `dest_ip`, `dest_port`).
+- `wireless:` — slice gate `enabled`, `country`, raw `wifi-device.<band>`
+  options (`disabled`, `htmode`, `channel`, `acs_exclude_dfs`, `acs_chan_bias`,
+  `legacy_rates`, `txpower`, `cell_density`, `distance`, `frag`, `rts`,
+  `noscan`, `beacon_int`, `rxldpc`, `ldpc`) and raw
+  `wifi-iface.<network>.<band>` options (`disabled`, `ssid`, `hidden`, `wmm`,
+  `encryption`, `ieee80211w`, `wpa_disable_eapol_key_retries`,
+  `wps_pushbutton`, `macfilter`, `maclist`, `multicast_to_unicast_all`,
+  `isolate`, `bridge_isolate`, `ifname`, `macaddr`, `short_preamble`,
+  `dtim_period`, `wpa_group_rekey`, `skip_inactivity_poll`, `max_inactivity`,
+  `max_listen_interval`, `disassoc_low_ack`, `ieee80211r`, `mobility_domain`,
+  `ft_over_ds`, `ft_psk_generate_local`, `reassociation_deadline`,
+  `ieee80211k`, `rrm_neighbor_report`, `rrm_beacon_report`,
+  `time_advertisement`, `time_zone`, `wnm_sleep_mode`,
+  `wnm_sleep_mode_no_keys`, `bss_transition`, `proxy_arp`).
+- UCI service slices use their package/section layout: `opennds.setup`,
+  `usteer.usteer`, `mdns_repeater.main`, `monitoring.system` +
+  `monitoring.prometheus-node-exporter-lua.main`; `traffic` groups nlbwmon/vnstat package
+  options. Project-only services without a UCI config (`honk`, `snort3`,
+  `sqm`, `external_proxy`) keep their own project-level keys, with `enabled`
+  as the slice gate.
 
-The defaults and the `combine()` merge live in a committed
+The defaults and the adapter calls live in a committed
 `inventory/group_vars/all/<category>.yml`; the flat names the roles already use
 (`system_enabled`, `firewall_custom_rules`, ...) are derived there, so a role
-keeps its stable internals while the operator only edits the nested mapping.
-Every sub-knob of a service takes effect only through that service's
-`enabled: true` gate. New knobs MUST follow this layout; the `monitoring`
-family is still flat.
+keeps its stable internals while the operator only edits the raw nested
+mapping. Every sub-knob of a service takes effect only through that service's
+`enabled: true` gate. New knobs MUST follow this layout.
 
 ## Secrets & Local Files (Mandatory)
 
@@ -171,9 +195,9 @@ family is still flat.
   secret only when its consumer is active: an interface's
   `vault_wifi_key.<interface>.<band>` only when `wireless.enabled` is true, the
   interface is active, that band is enabled in
-  `wireless.interfaces.<interface>.<band>` and
-  `wireless.radios.<band>.enabled` is true (lan is always on), and its vault
-  entry is still empty,
+  `wireless.wifi-iface.<interface>.<band>` (`disabled: false`) and
+  `wireless.wifi-device.<band>.disabled` is false (lan is always on), and its
+  vault entry is still empty,
   `vault_opennds_faskey` only when
   `opennds.enabled`, and `vault_honk_ui_secret` only when `honk.enabled` — see
   [docs/wireless.md](docs/wireless.md) and [docs/services.md](docs/services.md).
@@ -186,8 +210,8 @@ family is still flat.
   stat/copy/stamp blocks in a role.
 - Operator-set keys: `vault_root_password`, `vault_pppoe_username` and
   `vault_pppoe_password`. The root SSH key PATHS are non-secret and live in
-  `inventory/host_vars/<host>/main.yml` (`root_ssh_pubkey_file`,
-  `root_ssh_privkey_file`).
+  `inventory/host_vars/<host>/main.yml` (`users.root.ssh.public_key`,
+  `users.root.ssh.private_key`).
 - The vault password lives OUTSIDE the repo at
   `~/.config/projects/openwrt-iac/ansible_vault_password`, generated by
   `make prep` (exported as `ANSIBLE_VAULT_PASSWORD_FILE` and set in
@@ -364,9 +388,8 @@ Topic guides under `docs/`; the mandatory rules above win on conflict.
 ## Rebuilt hosts
 
 A reinstalled host changes its SSH host key, and the cached facts belong to the
-old machine. Run the first deploy with `REBUILD=1`: `deploy` and `dry-run` then accept the
+old machine. Run the first deploy with `FORCE=1`: `deploy` and `dry-run` then accept the
 changed key (printing the fingerprint), drop `.cache/facts` and print the reminder
 to delete host-returned secrets (tokens, setup keys) from `vault.yml`. The vault is
-never touched, and `REBUILD` is not a replacement for `FORCE` (the single,
-fingerprint-verified override). The convention is documented in
-`ansible-scaffold/docs/rebuild.md`.
+never touched; `FORCE=1` is the single, fingerprint-verified override. The
+convention is documented in `ansible-scaffold/docs/rebuild.md`.

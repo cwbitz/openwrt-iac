@@ -529,7 +529,7 @@ def test_wireless_rejects_an_interface_without_a_network_entry():
     except SystemExit as error:
         assert error.code == 1
     else:
-        raise AssertionError("a wireless.interfaces entry without a network must be rejected")
+        raise AssertionError("a wireless.wifi-iface entry without a network must be rejected")
 
 
 def test_wireless_maps_disabled_mac_filter_to_an_absent_option():

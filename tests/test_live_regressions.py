@@ -40,7 +40,7 @@ def test_network_preflight_stages_the_probe_in_check_mode() -> None:
 
 
 def test_dhcp_requires_an_upstream_when_agh_and_honk_are_off() -> None:
-    assert "dhcp.dnsmasq.upstreams" in read("roles/dhcp/tasks/main.yml")
+    assert "dhcp.dnsmasq.server" in read("roles/dhcp/tasks/main.yml")
     assert "dhcp_dnsmasq_upstreams" in read("roles/dhcp/templates/dhcp.j2")
 
 
@@ -71,6 +71,36 @@ def test_network_rebinds_dropbear_after_a_restart() -> None:
     tasks = read("roles/network/tasks/apply.yml")
     assert "dropbear-rebind.sh" in tasks
     assert "delay: 25" in tasks
+    blocks = tasks.split("- name:")
+    wait = next(block for block in blocks if "Wait for the management connection" in block)
+    assert "failed_when: false" not in wait
+    assert "ignore_errors: true" in wait
+
+
+def test_hostkeys_retries_transient_key_scans() -> None:
+    makefile = read("Makefile")
+    block = makefile.split("hostkeys: vault-init", 1)[1].split("\n\n", 1)[0]
+    assert "for attempt in 1 2 3 4 5" in block
+    assert "sleep 2" in block
+    assert "awk" in block
+
+
+def test_network_restart_runs_detached_and_records_its_status() -> None:
+    tasks = read("roles/network/tasks/apply.yml")
+    blocks = tasks.split("- name:")
+    restart = next(block for block in blocks if "Restart the network with the new configuration" in block)
+    assert "async: 10" in restart
+    assert "poll: 0" in restart
+    assert "setsid sh -c" in restart
+    assert "/tmp/openwrt-network-restart.rc" in restart
+    assert "openwrt_network_restart_status" in tasks
+
+
+def test_wireless_payload_is_sent_over_stdin() -> None:
+    task = read("roles/wireless/tasks/main.yml")
+    assert "environment:" not in task
+    assert "stdin:" in task
+    assert "json.load(sys.stdin)" in read("roles/wireless/files/wireless.py")
 
 
 def test_sqm_init_reports_the_active_queues() -> None:
@@ -96,3 +126,17 @@ def test_detached_device_helpers_use_setsid() -> None:
         text = read(path)
         assert "setsid" in text
         assert "nohup" not in text
+
+
+def test_external_proxy_does_not_mark_multicast_or_broadcast() -> None:
+    script = read("roles/external_proxy/templates/external-proxy.sh.j2")
+    assert "224.0.0.0/4" in script
+    assert "255.255.255.255/32" in script
+
+
+def test_mdns_repeater_slice_is_wired() -> None:
+    assert read("roles/mdns_repeater/templates/mdns_repeater.j2").splitlines()[0] == "config mdns_repeater 'main'"
+    assert "mdns-repeater" in read("roles/teardown/tasks/main.yml")
+    assert "mdns_repeater_enabled" in read("playbooks/openwrt.yml")
+    assert "mdns_repeater" in read("inventory/knob_schema.yml")
+    assert "mdns_repeater" in read("playbooks/validate_knobs.yml")

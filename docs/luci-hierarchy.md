@@ -1,9 +1,10 @@
 # LuCI functional hierarchy and knob mapping
 
 This page records the LuCI (OpenWrt 25.12) menu/tab tree this project follows,
-and maps the parts that are exposed as operator knobs. Wireless, Interfaces,
-DHCP/DNS and Firewall are implemented LuCI-shaped; the remaining families and
-tabs below are marked role-internal or future.
+and maps the parts that are exposed as operator knobs. Operator knobs use the
+raw `/etc/config/*` package/section/option names and hierarchy; Wireless,
+Interfaces, DHCP/DNS and Firewall map their UCI sections into the LuCI tabs
+below. The remaining families and tabs are marked role-internal or future.
 
 ## Main menu topology
 
@@ -68,33 +69,33 @@ graph TD
 
 Every field below is validated by `playbooks/validate_knobs.yml` and rendered by
 `roles/wireless/files/wireless.py`. `radio.<band>` means
-`wireless.radios.<band>` and `iface.<network>.<band>` means
-`wireless.interfaces.<network>.<band>`.
+`wireless.wifi-device.<band>` and `iface.<network>.<band>` means
+`wireless.wifi-iface.<network>.<band>`; the names are the raw UCI section
+options.
 
 ### Device Configuration (per radio)
 
 | LuCI (tab → field) | Knob | Status |
 | --- | --- | --- |
-| General → Wireless network is enabled | `radio.enabled` | implemented |
-| General → Mode | `radio.mode` (`legacy`/`N`/`AC`/`AX`) | implemented |
+| General → Wireless network is enabled | `radio.disabled` (inverted) | implemented |
+| General → Mode + Width | `radio.htmode` (`HT`/`VHT`/`HE` + 20..160) | implemented |
 | General → Channel | `radio.channel` (`auto`/1..233) | implemented |
-| General → Exclude DFS channels | `radio.exclude_dfs` | implemented (5 GHz, `channel: auto` only) |
-| ACS channel bias (hostapd `acs_chan_bias`, not a LuCI field) | `radio.acs_chan_bias` | implemented (ACS only) |
-| General → Width | `radio.width` (20/40/80/160) | implemented |
+| General → Exclude DFS channels | `radio.acs_exclude_dfs` | implemented (5 GHz, `channel: auto` only) |
+| ACS channel bias (hostapd, not a LuCI field) | `radio.acs_chan_bias` | implemented (ACS only) |
 | General → Allow legacy 802.11b rates | `radio.legacy_rates` | implemented |
 | General → Maximum transmit power | `radio.txpower` | implemented |
 | General → Country Code | `wireless.country` | implemented |
-| Advanced → Coverage cell density | `radio.advanced.cell_density` | implemented |
-| Advanced → Distance Optimization | `radio.advanced.distance` | implemented |
-| Advanced → Fragmentation Threshold | `radio.advanced.fragmentation_threshold` | implemented |
-| Advanced → RTS/CTS Threshold | `radio.advanced.rts_threshold` | implemented |
-| Advanced → Force 40MHz mode | `radio.advanced.force_40mhz` | implemented |
-| Advanced → Beacon Interval | `radio.advanced.beacon_interval` | implemented |
-| Advanced → Rx LDPC | `radio.advanced.rx_ldpc` | implemented |
-| Advanced → Tx LDPC | `radio.advanced.tx_ldpc` | implemented |
+| Advanced → Coverage cell density | `radio.cell_density` (`0`..`3`) | implemented |
+| Advanced → Distance Optimization | `radio.distance` | implemented |
+| Advanced → Fragmentation Threshold | `radio.frag` | implemented |
+| Advanced → RTS/CTS Threshold | `radio.rts` | implemented |
+| Advanced → Force 40MHz mode | `radio.noscan` | implemented |
+| Advanced → Beacon Interval | `radio.beacon_int` | implemented |
+| Advanced → Rx LDPC | `radio.rxldpc` | implemented |
+| Advanced → Tx LDPC | `radio.ldpc` | implemented |
 
 `channel: auto` selects the channel through ACS, so the two channel-selection
-knobs apply: `radio.exclude_dfs` (LuCI's *Exclude DFS channels*, rejected on
+options apply: `radio.acs_exclude_dfs` (LuCI's *Exclude DFS channels*, rejected on
 bands other than 5 GHz) and `radio.acs_chan_bias` (hostapd's interference weight
 per candidate channel, e.g. `["36:0.8", "149:1.2"]`; below 1 favours a channel).
 A pinned channel bypasses ACS and makes both inert.
@@ -108,45 +109,46 @@ A pinned channel bypasses ACS and makes both inert.
 | General → Network | interface key (`lan`/`kid`/`guest`/`iot`) | implemented |
 | General → Hide ESSID | `.hidden` | implemented |
 | General → WMM Mode | `.wmm` | implemented |
-| Security → Encryption | `.security.encryption` | implemented |
-| Security → Cipher | `.security.cipher` | implemented |
+| General → Mode | fixed to AP | role-internal |
+| Security → Encryption | `.encryption` (raw UCI mode, optional `+cipher`) | implemented |
+| Security → Cipher | `.encryption` suffix (`+ccmp` etc.) | implemented |
 | Security → Key | `vault_wifi_key.<network>.<band>` | implemented (vault only) |
 | Security → Enable Private PSK (PPSK) | — | not exposed: needs a RADIUS server |
 | Security → QR Code | — | presentation helper, no device state |
-| Security → 802.11w Management Frame Protection | `.security.pmf` | implemented |
-| Security → Key reinstallation (KRACK) countermeasures | `.security.krack` | implemented |
-| Security → WPS pushbutton | `.security.wps` | implemented |
-| MAC-Filter → MAC Address Filter | `.mac_filter.policy` | implemented |
-| MAC-Filter → MAC-List | `.mac_filter.list` | implemented |
-| Advanced → Multi To Unicast | `.advanced.multicast_to_unicast` | implemented |
-| Advanced → Isolate Clients | `.advanced.isolate_clients` | implemented |
-| Advanced → Isolate Bridge Port | `.advanced.isolate_bridge_port` | implemented |
-| Advanced → Interface name | `.advanced.ifname` | implemented |
-| Advanced → MAC address | `.advanced.macaddr` | implemented |
-| Advanced → Short Preamble | `.advanced.short_preamble` | implemented |
-| Advanced → DTIM Interval | `.advanced.dtim_period` | implemented |
-| Advanced → Time interval for rekeying GTK | `.advanced.gtk_rekey` | implemented |
-| Advanced → Disable Inactivity Polling | `.advanced.disable_inactivity_poll` | implemented |
-| Advanced → Station inactivity limit | `.advanced.inactivity_limit` | implemented |
-| Advanced → Maximum allowed Listen Interval | `.advanced.max_listen_interval` | implemented |
-| Advanced → Disassociate On Low Acknowledgement | `.advanced.disassoc_low_ack` | implemented |
-| WLAN roaming → 802.11r Fast Transition | `.roaming.enabled` | implemented (per band) |
-| WLAN roaming → Mobility Domain | `.roaming.mobility_domain` | implemented (empty = derived) |
-| WLAN roaming → FT protocol | `.roaming.ft_over_ds` | implemented |
-| WLAN roaming → Generate PMK locally | `.roaming.ft_psk_generate_local` | implemented |
+| Security → 802.11w Management Frame Protection | `.ieee80211w` (`0`/`1`/`2`) | implemented |
+| Security → Key reinstallation (KRACK) countermeasures | `.wpa_disable_eapol_key_retries` | implemented |
+| Security → WPS pushbutton | `.wps_pushbutton` | implemented |
+| MAC-Filter → MAC Address Filter | `.macfilter` (`""`/`allow`/`deny`) | implemented |
+| MAC-Filter → MAC-List | `.maclist` | implemented |
+| Advanced → Multi To Unicast | `.multicast_to_unicast_all` | implemented |
+| Advanced → Isolate Clients | `.isolate` | implemented |
+| Advanced → Isolate Bridge Port | `.bridge_isolate` | implemented |
+| Advanced → Interface name | `.ifname` | implemented |
+| Advanced → MAC address | `.macaddr` | implemented |
+| Advanced → Short Preamble | `.short_preamble` | implemented |
+| Advanced → DTIM Interval | `.dtim_period` | implemented |
+| Advanced → Time interval for rekeying GTK | `.wpa_group_rekey` | implemented |
+| Advanced → Disable Inactivity Polling | `.skip_inactivity_poll` | implemented |
+| Advanced → Station inactivity limit | `.max_inactivity` | implemented |
+| Advanced → Maximum allowed Listen Interval | `.max_listen_interval` | implemented |
+| Advanced → Disassociate On Low Acknowledgement | `.disassoc_low_ack` | implemented |
+| WLAN roaming → 802.11r Fast Transition | `.ieee80211r` | implemented (per band) |
+| WLAN roaming → Mobility Domain | `.mobility_domain` | implemented (empty = derived) |
+| WLAN roaming → FT protocol | `.ft_over_ds` | implemented |
+| WLAN roaming → Generate PMK locally | `.ft_psk_generate_local` | implemented |
 | WLAN roaming → R0 Key Lifetime | — | not exposed: only with an external R0KH (EAP) |
 | WLAN roaming → R1 Key Holder | — | not exposed: derived per AP from the PSK |
 | WLAN roaming → PMK R1 Push | — | not exposed: only with an external R0KH (EAP) |
-| WLAN roaming → Reassociation Deadline | `.roaming.reassociation_deadline` | implemented |
-| WLAN roaming → 802.11k RRM | `.roaming.k` | implemented |
-| WLAN roaming → Neighbour Report | `.roaming.neighbor_report` | implemented |
-| WLAN roaming → Beacon Report | `.roaming.beacon_report` | implemented |
-| WLAN roaming → Time advertisement | `.roaming.time_advertisement` | implemented |
-| WLAN roaming → Time zone | `.roaming.time_zone` | implemented |
-| WLAN roaming → WNM Sleep Mode | `.roaming.wnm_sleep_mode` | implemented |
-| WLAN roaming → WNM Sleep Mode Fixes | `.roaming.wnm_sleep_mode_no_keys` | implemented |
-| WLAN roaming → BSS Transition | `.roaming.bss_transition` | implemented |
-| WLAN roaming → ProxyARP | `.roaming.proxy_arp` | implemented |
+| WLAN roaming → Reassociation Deadline | `.reassociation_deadline` | implemented |
+| WLAN roaming → 802.11k RRM | `.ieee80211k` | implemented |
+| WLAN roaming → Neighbour Report | `.rrm_neighbor_report` | implemented |
+| WLAN roaming → Beacon Report | `.rrm_beacon_report` | implemented |
+| WLAN roaming → Time advertisement | `.time_advertisement` (`0`/`2`) | implemented |
+| WLAN roaming → Time zone | `.time_zone` | implemented |
+| WLAN roaming → WNM Sleep Mode | `.wnm_sleep_mode` | implemented |
+| WLAN roaming → WNM Sleep Mode Fixes | `.wnm_sleep_mode_no_keys` | implemented |
+| WLAN roaming → BSS Transition | `.bss_transition` | implemented |
+| WLAN roaming → ProxyARP | `.proxy_arp` | implemented |
 | WLAN roaming → NAS ID / R0KH / R1KH | — | not exposed: EAP/802.1X only |
 | General → Mode (STA / adhoc / mesh / WDS) | — | out of project scope (AP only) |
 
@@ -155,13 +157,13 @@ A pinned channel bypasses ACS and makes both inert.
 | LuCI/usteer field | Knob | Status |
 | --- | --- | --- |
 | package + service | `usteer.enabled` | implemented |
-| network | `usteer.network` | implemented |
-| syslog / debug | `usteer.syslog`, `usteer.debug_level` | implemented |
-| BTM aggressiveness | `usteer.aggressiveness` | implemented |
-| band steering interval | `usteer.band_steering_interval` | implemented |
-| band steering min SNR / signal delta | `usteer.band_steering_min_snr`, `usteer.band_steering_signal_threshold` | implemented |
-| min connect/keep SNR, roam trigger | `usteer.min_connect_snr`, `usteer.min_snr`, `usteer.roam_trigger_snr` | implemented |
-| SSID filter | `usteer.ssid_list` | implemented |
+| network | `usteer.usteer.network` | implemented |
+| syslog / debug | `usteer.usteer.syslog`, `usteer.usteer.debug_level` | implemented |
+| BTM aggressiveness | `usteer.usteer.aggressiveness` | implemented |
+| band steering interval | `usteer.usteer.band_steering_interval` | implemented |
+| band steering min SNR / signal delta | `usteer.usteer.band_steering_min_snr`, `usteer.usteer.band_steering_signal_threshold` | implemented |
+| min connect/keep SNR, roam trigger | `usteer.usteer.min_connect_snr`, `usteer.usteer.min_snr`, `usteer.usteer.roam_trigger_snr` | implemented |
+| SSID filter | `usteer.usteer.ssid_list` | implemented |
 
 ## Other LuCI families: LuCI field → knob
 
@@ -173,22 +175,22 @@ device keeps its firmware-generated value.
 
 ### Interfaces
 
-`network.interfaces` holds the VLAN blocks and the WAN uplink,
-`network.devices` the bridge/port roles and `network.globals` the packet
-steering; `roles/network/templates/network.j2` renders the whole
-`/etc/config/network`.
+`network.interface` mirrors the `/etc/config/network` interface sections (VLAN
+blocks plus the WAN uplink); `network.devices` holds the bridge/port roles and
+`network.globals` the packet steering. `roles/network/templates/network.j2`
+renders the whole `/etc/config/network`.
 
 #### Interfaces → Interfaces
 
 | LuCI (tab → field) | Knob | Status |
 | --- | --- | --- |
-| Interfaces list (`lan`, `kid`, ..., `wan`, `wan6`) | `network.interfaces` keys (VLANs plus `wan`; `wan6` is role-managed) | implemented |
-| General Settings → Protocol | `network.interfaces.wan.proto` (`pppoe`/`dhcp`/`static`/`none`; `none` is forced in AP mode) | implemented |
+| Interfaces list (`lan`, `kid`, ..., `wan`, `wan6`) | `network.interface` keys (VLANs plus `wan`; `wan6` is role-managed) | implemented |
+| General Settings → Protocol | `network.interface.wan.proto` (`pppoe`/`dhcp`/`static`/`none`; `none` is forced in AP mode) | implemented |
 | General Settings → Device | `network.devices.ports` (`role: wan`; auto-detected when empty) | implemented |
 | General Settings → PAP/CHAP username / password | `vault_pppoe_username` / `vault_pppoe_password` | implemented (vault only) |
-| General Settings → IPv4 address / netmask / gateway | `network.interfaces.wan.ipv4` / `.netmask` / `.gateway` | implemented (`static` WAN and AP uplink) |
-| General Settings → Use custom DNS servers | `network.interfaces.wan.dns` | implemented |
-| General Settings → IPv4 address / netmask (per VLAN) | `network.interfaces.<zone>.ipv4` / `network.netmask` | implemented |
+| General Settings → IPv4 address / netmask / gateway | `network.interface.wan.ipaddr` / `.netmask` / `.gateway` | implemented (`static` WAN and AP uplink) |
+| General Settings → Use custom DNS servers | `network.interface.wan.dns` | implemented |
+| General Settings → IPv4 address / netmask (per VLAN) | `network.interface.<zone>.ipaddr` / `.netmask` | implemented |
 | General Settings → Delegate IPv6 prefixes (WAN6) | `network.ipv6.enabled` | implemented |
 | General Settings → IPv6 assignment length / hint / suffix | role-managed (`ip6assign`, `ip6hint`, `ip6ifaceid`) | role-internal |
 | Advanced Settings → Use built-in IPv6-management (WAN6) | `network.ipv6.enabled` | implemented |
@@ -200,10 +202,10 @@ steering; `roles/network/templates/network.j2` renders the whole
 
 | LuCI (tab → field) | Knob | Status |
 | --- | --- | --- |
-| Device list (`br-lan`, `br-lan.<vlan>`, WAN device) | role-managed from `network.interfaces` / `network.devices.ports` | role-internal |
+| Device list (`br-lan`, `br-lan.<vlan>`, WAN device) | role-managed from `network.interface` / `network.devices.ports` | role-internal |
 | General device options → Bridge ports | `network.devices.ports` (`trunk` / `access` roles) | implemented |
 | General device options → Enable VLAN filtering | role-managed (`vlan_filtering` is always on) | role-internal |
-| Bridge VLAN filtering → VLAN ID / Local / Ports | `network.interfaces.<zone>.id` plus `network.devices.ports` roles | implemented |
+| Bridge VLAN filtering → VLAN ID / Local / Ports | `network.interface.<zone>.device` (`br-lan.<id>`) plus `network.devices.ports` roles | implemented |
 | Bridge VLAN filtering → Reserved parking VLAN | `network.devices.blackhole_vlan` | implemented |
 | Advanced device options → MTU / MAC address / TX queue length | — | not exposed |
 
@@ -225,7 +227,7 @@ shared odhcpd section.
 
 | LuCI (tab → field) | Knob | Status |
 | --- | --- | --- |
-| Static Leases | — | future: no `config host` section is rendered |
+| Static Leases | `dhcp.host` and `dhcp.lease` | implemented |
 | Active Leases (IPv4 / IPv6) | — | read-only runtime state |
 
 #### dnsmasq
@@ -238,7 +240,7 @@ shared odhcpd section.
 | Port (UCI `port`, no LuCI field) | `dhcp.dnsmasq.port` | implemented |
 | Files → Lease file | role-managed (`/tmp/dhcp.leases.<zone>`) | role-internal |
 | PXE/TFTP → Enable TFTP server | role-managed (disabled) | role-internal |
-| Address (UCI `address`, no LuCI field) | `dhcp.dnsmasq.addresses` | implemented |
+| Address (UCI `address`, no LuCI field) | `dhcp.dnsmasq.address` | implemented |
 | Address as local (UCI `address_as_local`) | role-managed (`1`: `address` domains are authoritative and non-A/AAAA types get NODATA) | role-internal |
 | DNS forwardings / resolver options | role-managed (`noresolv`, rebind protection, cache size, EDNS) | role-internal |
 
@@ -246,21 +248,21 @@ shared odhcpd section.
 
 | LuCI (tab → field) | Knob | Status |
 | --- | --- | --- |
-| General Settings → Start / Limit / Lease time | role-managed (`100`/`150`/`12h`; `iot` uses `10`/`240`) | role-internal |
-| IPv6 Settings / IPv6 RA Settings | role-managed from `network.ipv6.enabled` and `network.interfaces.<zone>.ipv6` | role-internal |
+| General Settings → Start / Limit / Lease time | role-managed (`100`/`101`/`4000s`, matching the OPNsense Dnsmasq ranges `.100`–`.200`) | role-internal |
+| IPv6 Settings / IPv6 RA Settings | role-managed from `network.ipv6.enabled` and `network.interface.<zone>.ip6assign` | role-internal |
 
 #### odhcpd
 
 | LuCI (tab → field) | Knob | Status |
 | --- | --- | --- |
 | General → Lease file / Lease trigger / Hosts file / PIO directory / Log level | role-managed | role-internal |
-| IPv6 RA / DHCPv6 service (per interface) | role-managed from `network.ipv6.enabled` and `network.interfaces.<zone>.ipv6` | role-internal |
+| IPv6 RA / DHCPv6 service (per interface) | role-managed from `network.ipv6.enabled` and `network.interface.<zone>.ip6assign` | role-internal |
 | PXE over IPv6 | — | not exposed |
 
 ### Routing
 
 No routing knobs exist yet: the rendered `network` config has no `config route`
-or `config rule` section. In AP mode `network.interfaces.wan.gateway` writes a
+or `config rule` section. In AP mode `network.interface.wan.gateway` writes a
 gateway on the `lan` interface, not a static route.
 
 #### Routing → Static IPv4 / IPv6 Routes
@@ -296,24 +298,24 @@ mode is fully permissive.
 
 | LuCI (tab → field) | Knob | Status |
 | --- | --- | --- |
-| Zones (`wan` plus one per active VLAN) | role-managed from `network.interfaces` and `network.mode` | role-internal |
+| Zones (`wan` plus one per active VLAN) | role-managed from `network.interface` and `network.mode` | role-internal |
 | General Settings → Input / Output / Forward | role-managed (default-deny on a router, permissive on an AP) | role-internal |
 | General Settings → Masquerading / MSS clamping (wan) | role-managed | role-internal |
-| Advanced Settings → Covered networks | role-managed from `network.interfaces.<zone>.enabled` | role-internal |
+| Advanced Settings → Covered networks | role-managed from `network.interface.<zone>.enabled` | role-internal |
 | Advanced Settings → Restrict to address family / conntrack helpers | — | not exposed |
 
 #### Port Forwards
 
 | LuCI (tab → field) | Knob | Status |
 | --- | --- | --- |
-| General Settings → Name / Protocol / Source zone / External port / Internal zone / Internal IP / Internal port | `firewall.custom_redirects` | implemented |
+| General Settings → Name / Protocol / Source zone / External port / Internal zone / Internal IP / Internal port | `firewall.redirect` | implemented |
 | Advanced Settings → SNAT / reflection / helper | — | not exposed |
 
 #### Traffic Rules
 
 | LuCI (tab → field) | Knob | Status |
 | --- | --- | --- |
-| General Settings → Name / Protocol / Source zone / Source address / Destination zone / Destination address / Destination port / Action / Family / Limit / ICMP type | `firewall.custom_rules` | implemented |
+| General Settings → Name / Protocol / Source zone / Source address / Destination zone / Destination address / Destination port / Action / Family / Limit / ICMP type | `firewall.rule` | implemented |
 | Advanced Settings → Direction / Device / IP set / Set helper | — | not exposed |
 | Time Restrictions | — | not exposed |
 
@@ -329,6 +331,6 @@ mode is fully permissive.
 | --- | --- | --- |
 | IP set definitions | — | future |
 
-The wireless tree above is the reference for how a LuCI tab maps to a nested
+The raw UCI trees above are the reference for how a LuCI tab maps to a nested
 `main.yml` block; Routing and the remaining DHCP/DNS/firewall tabs are the
 future work.

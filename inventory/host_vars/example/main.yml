@@ -7,418 +7,405 @@
 # default.
 #
 # Device roles differ only in the values below:
-#   main router   network.mode: router, network.interfaces.wan.proto: pppoe, dhcp.enabled: true
-#   bypass router network.mode: router, network.interfaces.wan.proto: dhcp,  dhcp.enabled: false
-#   pure AP       network.mode: ap,     network.interfaces.wan.proto: none,  dhcp.enabled: false
+#   main router   network.mode: router, network.interface.wan.proto: pppoe, dhcp.enabled: true
+#   bypass router network.mode: router, network.interface.wan.proto: dhcp,  dhcp.enabled: false
+#   pure AP       network.mode: ap,     network.interface.wan.proto: none,  dhcp.enabled: false
 # Secrets (PPPoE credentials, Wi-Fi keys, root password) live in vault.yml.
 
 # --- Deployment scope ---------------------------------------------------------
 # Test-purpose host: `make deploy` without HOST skips it; an explicit
 # HOST=<name> still deploys it.
 is_test_host: false
-
-# --- SSH key paths (non-secret; the root password stays in vault.yml) ---------
-# Root SSH public key FILE on the control node; its contents are installed into
-# /etc/dropbear/authorized_keys (required before password auth is disabled).
-root_ssh_pubkey_file: ""
-# Control-node root SSH private key loaded into the agent (ssh-agent-load).
-root_ssh_privkey_file: ""
-
-# --- System ------------------------------------------------------------------
+users:
+  root:
+    ssh:
+      public_key: ''
+      private_key: ''
 system:
-  hostname: OpenWrt
-  timezone: Asia/Shanghai
-  timezone_code: CST-8
-  ntp_servers:
-    - ntp.aliyun.com
-    - time1.cloud.tencent.com
-  luci_mediaurlbase: /luci-static/bootstrap-dark
-  # Manage dropbear (SSH) config; false leaves the stock config untouched (a
-  # dropbear restart can drop the session you are using).
-  manage_dropbear: true
-  # Keep SSH password auth (true) or disable it once a root key is installed
-  # (false). Set true if you only have the root password.
-  password_auth: false
-
-# --- Slice toggles ------------------------------------------------------------
-# Each slice is gated on its own switch. A bypass router/AP turns off what the
-# main router already provides; turn network off while migrating hardware so a
-# full deploy cannot rewrite the running topology. The network, DHCP and
-# firewall toggles live in their own sections below.
+  system:
+    hostname: OpenWrt
+    zonename: Asia/Shanghai
+    timezone: CST-8
+  ntp:
+    server:
+      - ntp.aliyun.com
+      - time1.cloud.tencent.com
+  luci:
+    mediaurlbase: /luci-static/bootstrap-dark
+  dropbear:
+    manage: true
+    PasswordAuth: 'off'
+    RootPasswordAuth: 'off'
 packages_enabled: true
-
-# --- Firewall rules ----------------------------------------------------------
-# Zones are rendered default-deny (input/forward REJECT); every accept lives
-# here. Each entry uses: sid, name, src, dest, proto, dport, target, family,
-# enabled, icmp_type, limit, src_ip, dest_ip.
 firewall:
   enabled: true
-  custom_redirects: []
-  # Example (needs a public WAN IPv4 or a public VPS tunnel):
-  # custom_redirects:
-  #   - { sid: qbt_bt, name: QBT-BT, src: wan, src_dport: "51413", dest: dmz, dest_ip: "192.0.2.87", dest_port: "51413", proto: [tcp, udp], family: ipv4 }
-  custom_rules:
+  rule:
     - sid: wan_allow_icmp
       name: WAN-Allow-ICMP
       src: wan
-      dest: ""
-      proto: [icmp]
-      dport: ""
+      dest: ''
+      proto:
+        - icmp
+      dest_port: ''
       target: ACCEPT
       family: ipv4
-      limit: "1000/sec"
-      icmp_type: [echo-request]
+      limit: 1000/sec
+      icmp_type:
+        - echo-request
     - sid: wan_allow_icmpv6_control
       name: WAN-Allow-ICMPv6-Control
       src: wan
-      dest: ""
-      proto: [ipv6-icmp]
-      dport: ""
+      dest: ''
+      proto:
+        - ipv6-icmp
+      dest_port: ''
       target: ACCEPT
       family: ipv6
-      limit: "1000/sec"
-      icmp_type:
-        - echo-request
-        - echo-reply
-        - destination-unreachable
-        - packet-too-big
-        - time-exceeded
-        - bad-header
-        - unknown-header-type
-        - router-solicitation
-        - router-advertisement
-        - neighbour-solicitation
-        - neighbour-advertisement
+      limit: 1000/sec
     - sid: wan_allow_icmpv6_mld
       name: WAN-Allow-ICMPv6-MLD
       src: wan
-      dest: ""
-      proto: [ipv6-icmp]
-      dport: ""
+      dest: ''
+      proto:
+        - ipv6-icmp
+      dest_port: ''
       target: ACCEPT
       family: ipv6
-      src_ip: "fe80::/10"
-      icmp_type: ["130/0", "131/0", "132/0", "143/0"]
-    - { sid: wan_allow_dhcpv6_client, name: WAN-Allow-DHCPv6-Client, src: wan, dest: "", proto: [udp], dport: "546", target: ACCEPT, family: ipv6 }
-    - { sid: wan_allow_dhcp_client, name: WAN-Allow-DHCP-Client, src: wan, dest: "", proto: [udp], dport: "68", target: ACCEPT, family: ipv4 }
-    - { sid: lan_allow_icmp, name: LAN-Allow-ICMP, src: lan, dest: "", proto: [icmp], dport: "", target: ACCEPT, family: ipv4 }
+      src_ip: fe80::/10
+    - sid: wan_allow_dhcpv6_client
+      name: WAN-Allow-DHCPv6-Client
+      src: wan
+      dest: ''
+      proto:
+        - udp
+      dest_port: '546'
+      target: ACCEPT
+      family: ipv6
+    - sid: wan_allow_dhcp_client
+      name: WAN-Allow-DHCP-Client
+      src: wan
+      dest: ''
+      proto:
+        - udp
+      dest_port: '68'
+      target: ACCEPT
+      family: ipv4
+    - sid: lan_allow_icmp
+      name: LAN-Allow-ICMP
+      src: lan
+      dest: ''
+      proto:
+        - icmp
+      dest_port: ''
+      target: ACCEPT
+      family: ipv4
     - sid: lan_allow_icmpv6
       name: LAN-Allow-ICMPv6
       src: lan
-      dest: ""
-      proto: [ipv6-icmp]
-      dport: ""
+      dest: ''
+      proto:
+        - ipv6-icmp
+      dest_port: ''
       target: ACCEPT
       family: ipv6
-      icmp_type: [neighbour-solicitation, neighbour-advertisement, router-solicitation, router-advertisement, echo-request, echo-reply]
-    - { sid: lan_allow_dhcp, name: LAN-Allow-DHCP, src: lan, dest: "", proto: [udp], dport: "67", target: ACCEPT, family: ipv4 }
-    - { sid: lan_allow_dns, name: LAN-Allow-DNS, src: lan, dest: "", proto: [udp, tcp], dport: "53", target: ACCEPT }
-    - { sid: lan_allow_ssh, name: LAN-Allow-SSH, src: lan, dest: "", proto: [tcp], dport: "22", target: ACCEPT }
-    - { sid: lan_allow_luci_http, name: LAN-Allow-LuCI-HTTP, src: lan, dest: "", proto: [tcp], dport: "80", target: ACCEPT }
-    - { sid: lan_allow_luci_https, name: LAN-Allow-LuCI-HTTPS, src: lan, dest: "", proto: [tcp], dport: "443", target: ACCEPT }
-    - { sid: lan_allow_agh_ui, name: LAN-Allow-AGH-UI, src: lan, dest: "", proto: [tcp], dport: "8080", target: ACCEPT }
-    - { sid: lan_allow_xproxy_ui, name: LAN-Allow-xproxy-UI, src: lan, dest: "", proto: [tcp], dport: "9527", target: ACCEPT }
-    - { sid: lan_to_wan_all, name: LAN-to-WAN-All, src: lan, dest: wan, proto: [all], dport: "", target: ACCEPT }
-
-# --- Network ------------------------------------------------------------------
-# Mirrors LuCI: `interfaces` is Interfaces → Interfaces (one VLAN block plus the
-# WAN uplink), `devices` is Interfaces → Devices, `globals` is Interfaces →
-# Global network options and `ipv6` covers WAN6/RA. The wireless side (SSID,
-# bands, WPA mode, isolation) lives in `wireless.interfaces`.
+      icmp_type:
+        - neighbour-solicitation
+        - neighbour-advertisement
+        - router-solicitation
+        - echo-request
+        - echo-reply
+    - sid: lan_allow_dhcp
+      name: LAN-Allow-DHCP
+      src: lan
+      dest: ''
+      proto:
+        - udp
+      dest_port: '67'
+      target: ACCEPT
+      family: ipv4
+    - sid: lan_allow_dns
+      name: LAN-Allow-DNS
+      src: lan
+      dest: ''
+      proto:
+        - udp
+        - tcp
+      dest_port: '53'
+      target: ACCEPT
+    - sid: lan_allow_ssh
+      name: LAN-Allow-SSH
+      src: lan
+      dest: ''
+      proto:
+        - tcp
+      dest_port: '22'
+      target: ACCEPT
+      family: ipv4
+    - sid: lan_allow_luci_http
+      name: LAN-Allow-LuCI-HTTP
+      src: lan
+      dest: ''
+      proto:
+        - tcp
+      dest_port: '80'
+      target: ACCEPT
+      family: ipv4
+    - sid: lan_allow_luci_https
+      name: LAN-Allow-LuCI-HTTPS
+      src: lan
+      dest: ''
+      proto:
+        - tcp
+      dest_port: '443'
+      target: ACCEPT
+      family: ipv4
+    - sid: lan_allow_xproxy_ui
+      name: LAN-Allow-XProxy-DOONA-UI
+      src: lan
+      dest: prod
+      proto:
+        - tcp
+      dest_port: '9527'
+      target: ACCEPT
+      family: ipv4
+      dest_ip: 192.168.40.2
+    - sid: lan_to_wan_all
+      name: LAN-to-WAN-All
+      src: lan
+      dest: wan
+      proto:
+        - all
+      dest_port: ''
+      target: ACCEPT
+      family: ipv4
+  redirect: []
 network:
   enabled: true
-  # router (routes/NATs, terminates the WAN) | ap (pure L2 access point).
   mode: router
-  # Netmask shared by every VLAN interface.
-  netmask: 255.255.255.0
-  interfaces:
-    # A block with `id` is a VLAN interface. `enabled` gates whether the slices
-    # configure it (lan is always on); `ipv6` opts it into the global IPv6
-    # switch below.
-    lan:
-      id: 10
-      ipv4: 192.168.10.1
-      enabled: true
-      ipv6: true
-    kid:
-      id: 20
-      ipv4: 192.168.20.1
-      enabled: false
-      ipv6: true
-    guest:
-      id: 30
-      ipv4: 192.168.30.1
-      enabled: false
-      # openNDS authorises IPv4 only: a global address here would let a guest
-      # client leave the network without passing the portal.
-      ipv6: false
-    prod:
-      id: 40
-      ipv4: 192.168.40.1
-      enabled: false
-      ipv6: true
-    dev:
-      id: 50
-      ipv4: 192.168.50.1
-      enabled: false
-      ipv6: true
-    iot:
-      id: 60
-      ipv4: 192.168.60.1
-      enabled: false
-      ipv6: true
-    dmz:
-      id: 70
-      ipv4: 192.168.70.1
-      enabled: false
-      ipv6: true
-    # External-proxy transit: router .1, proxy VM .2; no DHCP/DNS on this link.
-    xproxy:
-      id: 254
-      ipv4: 192.168.254.1
-      enabled: false
-      ipv6: false
-      dhcp: false
-    # Dedicated proxy egress VLAN; opt-in with the external proxy. IPv6 and RA
-    # give the proxy VM's egress interface its global address.
-    egress:
-      id: 255
-      ipv4: 192.168.255.1
-      enabled: false
-      ipv6: true
-      dhcp: true
-      dhcpv4: disabled
-    # WAN uplink: pppoe (main router) | dhcp | static | none (AP / leaf).
-    wan:
-      proto: pppoe
-      # Static-WAN parameters (proto: static) and, in AP mode, the uplink default
-      # route and resolvers for the lan management VLAN (empty = no route, so the
-      # AP cannot reach the package mirror, NTP or Attended Sysupgrade).
-      ipv4: ""
-      netmask: 255.255.255.0
-      gateway: ""
-      dns: []
   devices:
-    # Port roles: wan (router uplink), trunk (tagged for every active VLAN),
-    # access (+ vlan, untagged) and parked. Empty = auto-detect from
-    # /etc/board.json; a declared list needs exactly one trunk, and undeclared
-    # ports are parked.
-    # A trunk may name one active VLAN as `native`: that VLAN is then untagged
-    # with the PVID on the trunk (802.1Q native VLAN) while every other active
-    # VLAN stays tagged.
-    # Router: - { port: eth1, role: wan }
-    #         - { port: eth0, role: trunk }
-    #         - { port: eth0, role: trunk, native: lan }
-    # AP:     - { port: eth1, role: trunk }
-    #         - { port: lan1, role: access, vlan: lan }
     ports: []
-    # Reserved parking VLAN; never assign it to a business VLAN or tag it on an
-    # inter-switch link. 999 is the switch-side PVID convention.
     blackhole_vlan: 999
   globals:
     steering_ram_percent: 1
-  # Global IPv6 (WAN6 prefix delegation + per-VLAN /64 + RA + kernel sysctl).
   ipv6:
     enabled: true
-    # Minimum accepted PD length.
     wan6_prefix_length: 62
-  # Fail the slice when the uplink / the IPv6 prefix does not come up (false = warn).
   checks:
     require_wan: true
     require_ipv6: true
-
-# --- DHCP/DNS -----------------------------------------------------------------
-# Mirrors LuCI's DHCP/DNS family. `dnsmasq.port` is the port dnsmasq binds while
-# AdGuard Home owns 53; it binds 53 automatically when AdGuard Home is off.
+  interface:
+    lan:
+      proto: static
+      device: br-lan.10
+      ipaddr: 192.168.10.1
+      netmask: 255.255.255.0
+      ip6assign: '64'
+      enabled: true
+    kid:
+      proto: static
+      device: br-lan.20
+      ipaddr: 192.168.20.1
+      netmask: 255.255.255.0
+      ip6assign: '64'
+      enabled: false
+    guest:
+      proto: static
+      device: br-lan.30
+      ipaddr: 192.168.30.1
+      netmask: 255.255.255.0
+      ip6assign: '0'
+      enabled: false
+    prod:
+      proto: static
+      device: br-lan.40
+      ipaddr: 192.168.40.1
+      netmask: 255.255.255.0
+      ip6assign: '64'
+      enabled: false
+    dev:
+      proto: static
+      device: br-lan.50
+      ipaddr: 192.168.50.1
+      netmask: 255.255.255.0
+      ip6assign: '64'
+      enabled: false
+    iot:
+      proto: static
+      device: br-lan.60
+      ipaddr: 192.168.60.1
+      netmask: 255.255.255.0
+      ip6assign: '64'
+      enabled: false
+    dmz:
+      proto: static
+      device: br-lan.70
+      ipaddr: 192.168.70.1
+      netmask: 255.255.255.0
+      ip6assign: '64'
+      enabled: false
+    xproxy:
+      proto: static
+      device: br-lan.254
+      ipaddr: 192.168.254.1
+      netmask: 255.255.255.0
+      ip6assign: '0'
+      enabled: false
+      dhcp: false
+    egress:
+      proto: static
+      device: br-lan.255
+      ipaddr: 192.168.255.1
+      netmask: 255.255.255.0
+      ip6assign: '64'
+      enabled: false
+      dhcp: true
+      dhcpv4: disabled
+    wan:
+      proto: pppoe
+      ipaddr: ''
+      netmask: 255.255.255.0
+      gateway: ''
+      dns: []
 dhcp:
   enabled: true
   dnsmasq:
     port: 54
     domain: internal
-    # Public upstreams dnsmasq uses while AdGuard Home is off; required when
-    # both AdGuard Home and honk are disabled, e.g. [223.5.5.5].
-    upstreams: []
-    # Internal service zones answered authoritatively by dnsmasq (apex and every
-    # subdomain; non-A types get NODATA) and forwarded by AdGuard Home, e.g.
-    # [{ domain: example.com, address: 192.0.2.10 }].
-    addresses: []
-    # Static DNS records for hosts that do not take a DHCP lease.
-    hosts: []
-    #   - { hostname: pve-1, ip: 192.0.2.10, domain: lan.internal }
-    # MAC-IP reservations; the client stays a DHCP client.
-    leases: []
-    #   - { hostname: workstation, ip: 192.0.2.100, mac: "00:11:22:33:44:55", vlan: lan }
-
-# --- Wireless -----------------------------------------------------------------
-# Mirrors LuCI: `radios.<band>` is the radio's Device Configuration (General
-# Setup / Advanced Settings) and `interfaces.<network>.<band>` is one
-# Interface Configuration (General Setup / Wireless Security / MAC-Filter /
-# Advanced Settings / WLAN roaming). The key lives in the vault at
-# vault_wifi_key.<network>.<band>; SSIDs, channels and roaming are per band.
+    server: []
+    address: []
+  host: []
+  lease: []
 wireless:
   enabled: true
-  # Regulatory domain applied to every radio.
   country: CN
-  # Device Configuration: one block per radio. `2g`/`5g`/`6g` is the band, not
-  # the SSID; an AP without a 6 GHz radio keeps `6g.enabled: false`.
-  radios:
+  wifi-device:
     2g:
-      enabled: true
-      mode: AX                 # legacy | N | AC | AX (AC is 5 GHz only)
-      channel: auto            # auto | 1..233 (pin a quieter channel when crowded)
-      acs_chan_bias: []        # ACS preference, e.g. ["36:0.8", "149:0.8"]; auto only
-      width: 20                # 20 | 40 (2g), up to 160 on 5g/6g
-      legacy_rates: false      # Allow legacy 802.11b rates (2g only)
-      txpower: 16              # dBm
-      advanced:
-        cell_density: normal   # disabled | normal | high | very_high
-        distance: auto         # auto | 0..114750 (metres, >1 km only)
-        fragmentation_threshold: "off"   # off | 256..2346
-        rts_threshold: "off"             # off | 0..2347
-        force_40mhz: false
-        beacon_interval: 100
-        rx_ldpc: true
-        tx_ldpc: true
+      disabled: false
+      htmode: HE20
+      channel: auto
+      acs_chan_bias: []
+      legacy_rates: false
+      txpower: 16
+      cell_density: 1
+      distance: auto
+      frag: 'off'
+      rts: 'off'
+      noscan: false
+      beacon_int: 100
+      rxldpc: true
+      ldpc: true
     5g:
-      enabled: true
-      mode: AX
+      disabled: false
+      htmode: HE80
       channel: auto
-      exclude_dfs: false       # ACS skips DFS channels; 5 GHz and channel: auto only
       acs_chan_bias: []
-      width: 80
+      acs_exclude_dfs: false
       txpower: 19
-      advanced:
-        cell_density: very_high
-        distance: auto
-        fragmentation_threshold: "off"
-        rts_threshold: "off"
-        force_40mhz: false
-        beacon_interval: 100
-        rx_ldpc: true
-        tx_ldpc: true
+      cell_density: 3
+      distance: auto
+      frag: 'off'
+      rts: 'off'
+      noscan: false
+      beacon_int: 100
+      rxldpc: true
+      ldpc: true
     6g:
-      enabled: false
-      mode: AX
+      disabled: true
+      htmode: HE160
       channel: auto
       acs_chan_bias: []
-      width: 160
       txpower: 20
-      advanced:
-        cell_density: very_high
-        distance: auto
-        fragmentation_threshold: "off"
-        rts_threshold: "off"
-        force_40mhz: false
-        beacon_interval: 100
-        rx_ldpc: true
-        tx_ldpc: true
-  # Interface Configuration: the key is the network interface (lan/kid/guest/
-  # iot), the sub-key is the band (one wifi-iface each). A band that is not
-  # listed publishes no SSID on that radio.
-  interfaces:
+      cell_density: 3
+      distance: auto
+      frag: 'off'
+      rts: 'off'
+      noscan: false
+      beacon_int: 100
+      rxldpc: true
+      ldpc: true
+  wifi-iface:
     lan:
       2g:
-        enabled: true
+        disabled: false
         ssid: MyWifi1
         hidden: false
         wmm: true
-        security:
-          encryption: psk2      # psk | psk2 | psk-mixed | sae | sae-mixed
-          cipher: auto          # auto | ccmp | tkip | tkip+ccmp
-          pmf: auto             # auto | disabled | optional | required (802.11w)
-          krack: false          # key reinstallation countermeasures
-          wps: false            # WPS pushbutton
-        mac_filter:
-          policy: disable       # disable | allow | deny
-          list: []
-        advanced:
-          multicast_to_unicast: false
-          isolate_clients: false
-          isolate_bridge_port: false
-          ifname: ""            # empty = driver default
-          macaddr: ""           # empty = driver default; or "random" / a MAC
-          short_preamble: true
-          dtim_period: 2
-          gtk_rekey: 600
-          disable_inactivity_poll: false
-          inactivity_limit: 300
-          max_listen_interval: 65535
-          disassoc_low_ack: true
-        roaming:
-          enabled: true         # 802.11r Fast Transition
-          mobility_domain: ""   # empty = derived from the network VLAN id
-          ft_over_ds: false
-          ft_psk_generate_local: true
-          reassociation_deadline: 20000
-          k: true               # 802.11k RRM
-          neighbor_report: true
-          beacon_report: true
-          time_advertisement: enabled   # 802.11v; disabled | enabled
-          time_zone: ""         # empty = system timezone_code
-          wnm_sleep_mode: false
-          wnm_sleep_mode_no_keys: false
-          bss_transition: true  # 802.11v BSS Transition (needed by usteer)
-          proxy_arp: false
+        encryption: psk2
+        ieee80211w: 0
+        wpa_disable_eapol_key_retries: false
+        wps_pushbutton: false
+        macfilter: ''
+        maclist: []
+        multicast_to_unicast_all: false
+        isolate: false
+        bridge_isolate: false
+        ifname: ''
+        macaddr: ''
+        short_preamble: true
+        dtim_period: 2
+        wpa_group_rekey: 600
+        skip_inactivity_poll: false
+        max_inactivity: 300
+        max_listen_interval: 65535
+        disassoc_low_ack: true
+        ieee80211r: true
+        mobility_domain: ''
+        ft_over_ds: false
+        ft_psk_generate_local: true
+        reassociation_deadline: 20000
+        ieee80211k: true
+        rrm_neighbor_report: true
+        rrm_beacon_report: true
+        time_zone: ''
+        wnm_sleep_mode: false
+        wnm_sleep_mode_no_keys: false
+        bss_transition: true
+        proxy_arp: false
+        time_advertisement: 2
       5g:
-        enabled: true
+        disabled: false
         ssid: MyWifi1
-        security:
-          encryption: sae-mixed
-          pmf: auto
-        roaming:
-          enabled: true
-          k: true
-          time_advertisement: enabled
-          bss_transition: true
+        encryption: sae-mixed
+        ieee80211w: 1
+        ieee80211r: true
+        ieee80211k: true
+        bss_transition: true
+        time_advertisement: 2
     kid:
       2g:
-        enabled: true
+        disabled: false
         ssid: MyWifi2
-        security:
-          encryption: sae-mixed
-        roaming:
-          enabled: true
-          k: true
-          bss_transition: true
+        encryption: sae-mixed
+        ieee80211r: true
+        ieee80211k: true
+        bss_transition: true
       5g:
-        enabled: true
+        disabled: false
         ssid: MyWifi2
-        security:
-          encryption: sae-mixed
-        roaming:
-          enabled: true
-          k: true
-          bss_transition: true
+        encryption: sae-mixed
+        ieee80211r: true
+        ieee80211k: true
+        bss_transition: true
     guest:
       2g:
-        enabled: true
+        disabled: false
         ssid: MyWifi3
-        security:
-          encryption: sae-mixed
-        advanced:
-          isolate_clients: true
-          isolate_bridge_port: true
+        encryption: sae-mixed
+        isolate: true
+        bridge_isolate: true
       5g:
-        enabled: true
+        disabled: false
         ssid: MyWifi3
-        security:
-          encryption: sae-mixed
-        advanced:
-          isolate_clients: true
-          isolate_bridge_port: true
+        encryption: sae-mixed
+        isolate: true
+        bridge_isolate: true
     iot:
       2g:
-        enabled: true
+        disabled: false
         ssid: MyWifi6
-        security:
-          encryption: sae-mixed
-        advanced:
-          isolate_clients: true
-          isolate_bridge_port: true
-
-# --- SQM ----------------------------------------------------------------------
-# Download/upload baselines in Mbps; the shaping rate is shaping_factor of the
-# minimum, and empty lists skip the queue setup.
+        encryption: sae-mixed
+        isolate: true
+        bridge_isolate: true
 sqm:
   enabled: false
   download_mbps: []
@@ -426,75 +413,36 @@ sqm:
   shaping_factor: 0.95
   link_type: ftth
   isp_vlan: single
-  overhead_override: ""
-
-# --- usteer (usteer.enabled) --------------------------------------------------
-# 802.11k/v client steering and band steering. Requires a full wpad
-# (wpad-mbedtls); the wireless role reports the detected hostapd features and
-# the usteer role refuses to run without 802.11k/v/BTM.
+  overhead_override: ''
 usteer:
   enabled: false
-  network: lan
-  syslog: true
-  local_mode: false
-  ipv6: false
-  debug_level: 2
-  # 0 = no active transition; 1 = passive BTM; 2..4 = increasingly aggressive.
-  aggressiveness: 1
-  # Milliseconds between band-steering decisions; 0 disables band steering.
-  band_steering_interval: 30000
-  band_steering_min_snr: -60
-  band_steering_signal_threshold: 5
-  # 0 disables the corresponding kick policy.
-  min_connect_snr: 0
-  min_snr: 0
-  roam_trigger_snr: 0
-  # Empty steers every SSID; list SSIDs to restrict steering.
-  ssid_list: []
-
-# --- Packages -----------------------------------------------------------------
+  usteer:
+    network: lan
+    syslog: true
+    local_mode: false
+    ipv6: false
+    debug_level: 2
+    aggressiveness: 1
+    band_steering_interval: 30000
+    band_steering_min_snr: -60
+    band_steering_signal_threshold: 5
+    min_connect_snr: 0
+    min_snr: 0
+    roam_trigger_snr: 0
+    ssid_list: []
 apk_mirror: https://mirrors.ustc.edu.cn/openwrt
-# Extra packages installed verbatim and never configured by this role.
 openwrt_extra_packages: []
 install_attendedsysupgrade: true
-# Check for firmware upgrades on the Status -> Overview page
-# (attendedsysupgrade.client.login_check_for_upgrades).
 attendedsysupgrade_check_for_upgrades: true
-
-# --- AdGuard Home (adguardhome_enabled) ---------------------------------------
-# The role only seeds /etc/adguardhome/adguardhome.yaml from
-# inventory/host_vars/<host>/.config/adguardhome/AdGuardHome.yaml, once (template:
-# inventory/host_vars/example/.config/adguardhome/AdGuardHome.yaml). The rest of the configuration
-# is operator-owned.
 adguardhome_enabled: false
-
-# --- honk (honk.enabled) ------------------------------------------------------
-# eBPF transparent proxy from the signed daeuniverse apk feed (OpenWrt 25.12+,
-# Linux 6.12+). The role installs the package and the geo data, then deploys
-# every top-level *.dae file from inventory/host_vars/<host>/.config/honk/
-# (template: example/.config/honk/) as managed configuration: config.dae is the
-# include manifest and a deploy overwrites the device copies. Edit the inventory
-# files, not /etc/honk. A 2*-routing.dae fragment adds operator rules (DNS is
-# optional and merges when present); 99-custom-routing.dae holds the broad
-# catch-alls and loads last.
 honk:
   enabled: false
-  # Deploy the NFQUEUE cleanup guard; only meaningful when honk runs its nft queue.
   nfqueue_enabled: false
-  # Start honk at boot (honk.config.enabled); false leaves it stopped until started.
   start_at_boot: true
-  # Where the geosite/geoip assets are downloaded from when the v2ray packages
-  # ship none (one `geosite.dat` / `geoip.dat` per directory).
   geodata_base_url: https://gh-proxy.com/https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/release
-  # VLANs that carry no client traffic and must stay out of the hook: the
-  # external-proxy transit and its egress VLAN. Hooking them sends the proxy's
-  # own packets back into the proxy.
   lan_exclude: []
-
-# --- External proxy policy routing (external_proxy.enabled) ---------------------
 external_proxy:
   enabled: false
-  # Next hop on the transit VLAN; must be the proxy gateway's transit address.
   gateway: 192.168.254.2
   transit_network: 192.168.254.0/24
   gateway6: 2001:db8:254::2
@@ -502,95 +450,73 @@ external_proxy:
   transit_address6: 2001:db8:254::1/64
   table: 100
   mark: 1
-  exclude_sources: [192.168.40.2, 192.168.254.2, 198.51.100.87]
-  exclude_sources6: [2001:db8:254::2]
-  # Source VLANs whose internet-bound traffic is marked and routed to the
-  # gateway. Only connections a client opens are marked, so a port-forwarded
-  # reply keeps using the main table. Guest stays direct (openNDS).
-  sources: [lan, kid, dev, iot, prod, dmz]
-  # IPv6 joins the proxy only when the gateway carries it; the empty list keeps
-  # the client VLANs native, which then requires dns.aaaa_disabled: true in the
-  # AdGuard Home configuration.
+  exclude_sources:
+    - 192.168.40.2
+    - 192.168.254.2
+    - 198.51.100.87
+  exclude_sources6:
+    - 2001:db8:254::2
+  sources:
+    - lan
+    - kid
+    - dev
+    - iot
+    - prod
+    - dmz
   sources6: []
-
-# --- openNDS captive portal (opennds.enabled) ---------------------------------
+mdns_repeater:
+  enabled: false
+  main:
+    interface: []
 opennds:
   enabled: false
-  interface: guest
-  gateway_name: Guest WiFi
-  gateway_fqdn: status.client
-  gateway_port: 2050
-  fas_mode: local
-  fas_secure_enabled: 2
-  fas_host: ""
-  fas_port: 2080
-  fas_path: /fas-aes.php
-  # Pre-login allowlist; empty = nothing reachable before authentication.
-  # Common FQDN entries are an identity provider or a payment page, e.g.
-  # ["accounts.google.com", "js.stripe.com"] (needs dnsmasq-full).
-  walled_garden_fqdn: []
-  # Port entries admit every host on that port; 443 pre-auth opens all HTTPS.
-  # A remote FAS already admits its own host and 443 by itself.
-  walled_garden_ports: []
-  # Minutes per client session; 1440 = 24 hours.
-  session_timeout: 1440
-  uploadrate: ""
-  downloadrate: ""
-  uploadquota: ""
-  downloadquota: ""
-  fup_upload_throttle_rate: ""
-  fup_download_throttle_rate: ""
-
-# --- Monitoring (prometheus-node-exporter-lua) --------------------------------
+  setup:
+    gatewayinterface: guest
+    gatewayname: Guest WiFi
+    gatewayfqdn: status.client
+    gatewayport: 2050
+    fas_secure_enabled: 2
+    fasport: 2080
+    faspath: /fas-aes.php
+    walledgarden_fqdn_list: []
+    walledgarden_port_list: []
+    sessiontimeout: 1440
+    uploadrate: ''
+    downloadrate: ''
+    uploadquota: ''
+    downloadquota: ''
+    fup_upload_throttle_rate: ''
+    fup_download_throttle_rate: ''
 monitoring:
   enabled: true
-  interface: "lan"
   collectors:
     - netstat
     - filesystem
     - openwrt
     - ethtool
-  # Forward logd to the central syslog receiver; empty = no forwarding.
-  syslog_target: ""
-  syslog_proto: "udp"
-
-# --- Snort3 IDS (snort3.enabled) ---------------------------------------------
-# Installs snort3 + libdaq3, converges the per-host .config/snort3/snort.lua,
-# optionally refreshes the Snort rules, validates with `snort -T`, and enables
-# the snort service. Passive IDS (afpacket); IPS/NFQUEUE is not wired.
+  prometheus-node-exporter-lua:
+    main:
+      listen_interface: lan
+  system:
+    log_ip: ''
+    log_proto: udp
 snort3:
   enabled: false
   metrics: false
-  # UCI interface name (resolved to its kernel device) or a kernel device.
   interface: lan
   update_rules: true
-  # Daily log rotation with a size cap; the IDS log lives on the data partition.
   log_rotate_days: 30
-  log_rotate_max_size: "50M"
-  # community = free community rules; vrt = VRT text rules only (SO stubs and
-  # file_type:JAR rules are dropped because this package cannot load them).
+  log_rotate_max_size: 50M
   rules_source: community
-  # Snapshot matching the installed snort3 (3.13 -> 31300).
-  rules_version: "31300"
-  # Registered/subscriber Oinkcode lives only in vault_snort3_oinkcode.
-  # self_update writes it to the sensor (0600) and installs the daily helper.
+  rules_version: '31300'
   self_update: false
-  # Ship alert_json off the RAM-backed /var/log through the shared fluent_bit
-  # role (service fluent-bit). `url` is the collector endpoint; `format:
-  # ndjson` posts JSON lines (Vector, VictoriaLogs, OpenObserve bulk APIs),
-  # `format: loki` posts a Loki push payload. Put the bearer token in
-  # vault_snort3_forward_token.
   forward:
     enabled: false
     source: /var/log/alert_json.txt
-    url: ""
+    url: ''
     format: ndjson
-    # Retry/buffer budget while the collector is down.
     max_pending_mb: 8
     timeout: 10
-
-# --- Traffic accounting (traffic.enabled) ------------------------------------
-# nlbwmon per-host accounting and vnstat per-interface totals.
 traffic:
   enabled: false
   nlbwmon:
@@ -598,4 +524,5 @@ traffic:
     database_directory: /etc/nlbwmon
   vnstat:
     enabled: true
-    interface: pppoe-wan
+    interface:
+      - pppoe-wan
