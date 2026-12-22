@@ -886,6 +886,15 @@ resolver; an FQDN-based `opennds.setup.walledgarden_fqdn_list` needs a dnsmasq b
 `nftset`/`ipset` (the `dnsmasq-full` package), so the slice refuses to run when
 that list is set and the resolver cannot feed the set.
 
+The package init script stages uncommitted changes to `network` (`wan6.proto`)
+and, while the daemon initializes, to `dhcp` (`status.client` `address` and
+`nds_*` nftset sections). The slice discards those staged changes after openNDS
+reaches its control socket so the project-owned `network` and `dhcp` configs
+stay authoritative and the next deploy remains idempotent; teardown force-stops
+the daemon when its 60-second procd term timeout would otherwise leave it
+running after the slice is disabled, removes the stale control socket, and
+discards the staged changes.
+
 ## mDNS repeater (`mdns_repeater.enabled`)
 
 Installs `mdns-repeater` and renders `/etc/config/mdns_repeater`. The slice

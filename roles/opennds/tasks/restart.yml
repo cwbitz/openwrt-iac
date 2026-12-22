@@ -1,0 +1,54 @@
+---
+- name: Read the running openNDS process
+  ansible.builtin.command:
+    argv: [pidof, opennds]
+  register: opennds_current_pid
+  changed_when: false
+  failed_when: false
+
+- name: Stop openNDS
+  ansible.builtin.command:
+    argv: [/etc/init.d/opennds, stop]
+  changed_when: false
+  failed_when: false
+
+- name: Force-stop openNDS
+  ansible.builtin.command:
+    argv: [killall, -9, opennds]
+  changed_when: false
+  failed_when: false
+  when: opennds_current_pid.rc | default(1) == 0
+
+- name: Wait for the old openNDS process to exit
+  ansible.builtin.wait_for:
+    path: "/proc/{{ (opennds_current_pid.stdout | default('') | trim).split()[0] }}"
+    state: absent
+    timeout: 10
+  when: opennds_current_pid.rc | default(1) == 0
+
+- name: Remove the stale openNDS control socket
+  ansible.builtin.file:
+    path: /tmp/ndsctl.sock
+    state: absent
+
+- name: Start openNDS
+  ansible.builtin.command:
+    argv: [/etc/init.d/opennds, start]
+  changed_when: false
+  failed_when: false
+
+- name: Wait for the openNDS control socket
+  ansible.builtin.wait_for:
+    path: /tmp/ndsctl.sock
+    state: present
+    timeout: 90
+
+- name: Discard the openNDS staged network change
+  ansible.builtin.command:
+    argv: [uci, -q, revert, network]
+  changed_when: false
+
+- name: Discard the openNDS staged DHCP change
+  ansible.builtin.command:
+    argv: [uci, -q, revert, dhcp]
+  changed_when: false

@@ -119,6 +119,66 @@
     - not (ansible_check_mode | default(false))
   tags: [opennds]
 
+- name: "Teardown: read any remaining openNDS process"
+  ansible.builtin.command:
+    argv: [pidof, opennds]
+  register: teardown_opennds_pid
+  changed_when: false
+  failed_when: false
+  when:
+    - not (opennds_enabled | default(false) | bool)
+    - not (ansible_check_mode | default(false))
+  tags: [opennds]
+
+- name: "Teardown: force-stop openNDS when it did not exit promptly"
+  ansible.builtin.command:
+    argv: [killall, -9, opennds]
+  changed_when: false
+  failed_when: false
+  when:
+    - not (opennds_enabled | default(false) | bool)
+    - not (ansible_check_mode | default(false))
+    - teardown_opennds_pid.rc | default(1) == 0
+  tags: [opennds]
+
+- name: "Teardown: confirm openNDS exited"
+  ansible.builtin.wait_for:
+    path: "/proc/{{ (teardown_opennds_pid.stdout | default('') | trim).split()[0] }}"
+    state: absent
+    timeout: 10
+  when:
+    - not (opennds_enabled | default(false) | bool)
+    - not (ansible_check_mode | default(false))
+    - teardown_opennds_pid.rc | default(1) == 0
+  tags: [opennds]
+
+- name: "Teardown: remove the stale openNDS control socket"
+  ansible.builtin.file:
+    path: /tmp/ndsctl.sock
+    state: absent
+  when:
+    - not (opennds_enabled | default(false) | bool)
+    - not (ansible_check_mode | default(false))
+  tags: [opennds]
+
+- name: "Teardown: discard openNDS staged network changes"
+  ansible.builtin.command:
+    argv: [uci, -q, revert, network]
+  changed_when: false
+  when:
+    - not (opennds_enabled | default(false) | bool)
+    - not (ansible_check_mode | default(false))
+  tags: [opennds]
+
+- name: "Teardown: discard openNDS staged DHCP changes"
+  ansible.builtin.command:
+    argv: [uci, -q, revert, dhcp]
+  changed_when: false
+  when:
+    - not (opennds_enabled | default(false) | bool)
+    - not (ansible_check_mode | default(false))
+  tags: [opennds]
+
 - name: "Teardown: converge a disabled Snort3 slice off"
   ansible.builtin.import_tasks: off.yml
   vars:
