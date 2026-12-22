@@ -157,6 +157,20 @@ against `/usr/share/xray`, and downloads both files from
 from a local file carries an identity-hash (`><`) world constraint that blocks
 ordinary `apk upgrade` until the constraint is replaced.
 
+`honk.geodata_base_url` is a required operator knob when `honk.enabled` is true
+and has no project default: `playbooks/validate_knobs.yml` fails without it,
+and warns when it is unset on a disabled slice. The name is `base_url` because
+the role appends `/geoip.dat` and `/geosite.dat` to it; it is the directory
+base of a V2Ray geodata release, not a single file URL. The current release is
+MetaCubeX's `meta-rules-dat` (`release` branch), which publishes V2Ray-format
+`geoip.dat`/`geosite.dat` plus their `.sha256sum` files; v2fly's
+`domain-list-community` + `geoip` and Loyalsoldier's `v2ray-rules-dat` publish
+the same compatible format. The slice uses MetaCubeX because it publishes both
+assets at one stable base URL, covers every `geosite:` category the repo uses
+(including `oracle`, finance, AI and streaming categories) and matches honk's
+own built-in geodata URLs. `honk_defaults` carries no default for this knob;
+set it explicitly in `inventory/host_vars/<host>/main.yml`.
+
 **Doona is part of the package.** The feed builds `honk-core` with the
 `native-ui` feature, so the pinned Doona dashboard is embedded in the binary and
 served by honk itself; no separate Doona package or service exists.

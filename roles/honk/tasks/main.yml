@@ -1,4 +1,17 @@
 ---
+- name: Require the honk geodata base URL
+  ansible.builtin.assert:
+    that:
+      - honk_geodata_base_url is string
+      - honk_geodata_base_url | trim | length > 0
+      - honk_geodata_base_url is match('^https?://[^\s]+$')
+    fail_msg: >-
+      honk.geodata_base_url is required and must be the base URL that serves
+      geoip.dat and geosite.dat (for example
+      https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/release); set
+      it explicitly in inventory/host_vars/{{ inventory_hostname }}/main.yml.
+    quiet: true
+
 - name: Reject external_proxy while router honk is enabled
   ansible.builtin.assert:
     that:
@@ -167,7 +180,6 @@
   when:
     - (honk_geodata.results | selectattr('item', 'equalto', '/usr/share/v2ray/' ~ item ~ '.dat') | selectattr('stat.exists') | list | length) == 0
     - (honk_geodata.results | selectattr('item', 'equalto', '/usr/share/xray/' ~ item ~ '.dat') | selectattr('stat.exists') | list | length) == 0
-    - honk_geodata_base_url | length > 0
 
 - name: Verify the downloaded geodata assets
   ansible.builtin.stat:
@@ -182,7 +194,7 @@
       - item.stat.size > 100000
     fail_msg: >-
       {{ item.item }}.dat is missing or too small; install the v2ray-geo*
-      packages or set honk_geodata_base_url.
+      packages or fix honk.geodata_base_url.
     quiet: true
   loop: "{{ honk_geodata_files.results }}"
   loop_control:

@@ -223,8 +223,9 @@
           - (honk | default({})).enabled | default(false) is boolean
           - (honk | default({})).nfqueue_enabled | default(false) is boolean
           - (honk | default({})).start_at_boot | default(true) is boolean
-          - (honk | default({})).geodata_base_url | default('') | string | trim == ''
-            or ((honk | default({})).geodata_base_url | string) is match('^https?://[^\s]+$')
+          - (honk | default({})).geodata_base_url | default('', true) is string
+          - ((honk | default({})).geodata_base_url | default('', true) | string | trim) == ''
+            or ((honk | default({})).geodata_base_url | string | trim) is match('^https?://[^\s]+$')
           - (honk | default({})).lan_exclude | default([]) is sequence
           - (honk | default({})).lan_exclude | default([]) is not string
           - ((honk | default({})).lan_exclude | default([])
@@ -232,6 +233,28 @@
              | length) == 0
         fail_msg: "{{ inventory_hostname }}: invalid honk mapping"
         quiet: true
+
+    - name: Require honk.geodata_base_url when honk is enabled
+      ansible.builtin.assert:
+        that:
+          - (honk | default({})).geodata_base_url | default('', true) | string | trim | length > 0
+          - (honk | default({})).geodata_base_url | string | trim is match('^https?://[^\s]+$')
+        fail_msg: >-
+          {{ inventory_hostname }}: honk is enabled but honk.geodata_base_url is
+          unset, empty or not an HTTP(S) URL. Set it explicitly to the base URL
+          that serves geosite.dat and geoip.dat (for example
+          https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/release).
+        quiet: true
+      when: honk_enabled | default(false) | bool
+
+    - name: Warn when honk.geodata_base_url is unset while honk is disabled
+      ansible.builtin.debug:
+        msg: >-
+          WARNING: {{ inventory_hostname }}: honk.geodata_base_url is unset; set
+          it explicitly before enabling honk.
+      when:
+        - not (honk_enabled | default(false) | bool)
+        - (honk | default({})).geodata_base_url | default('', true) | string | trim | length == 0
 
     - name: Validate the honk policy knobs
       ansible.builtin.assert:
