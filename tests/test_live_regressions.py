@@ -218,6 +218,17 @@ def test_live_regressions_use_openwrt_busybox_commands() -> None:
     assert "pkill" not in guard
 
 
+def test_live_regressions_cover_probe_message_and_firewall_validation() -> None:
+    probe = read("playbooks/connectivity_probe.yml")
+    assert "{{ item }}: ansible_host is" in probe
+    assert "{ item }:" not in probe
+    validate = read("playbooks/validate_knobs.yml")
+    assert "item.dest_port | default('')" in validate
+    assert "item.dport" not in validate
+    example = read("inventory/host_vars/example/main.yml")
+    assert "lan_allow_xproxy_ui" not in example
+
+
 def test_mdns_repeater_slice_is_wired() -> None:
     assert read("roles/mdns_repeater/templates/mdns_repeater.j2").splitlines()[0] == "config mdns_repeater 'main'"
     assert "mdns-repeater" in read("roles/teardown/tasks/main.yml")
