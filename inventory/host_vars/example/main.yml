@@ -159,16 +159,6 @@ firewall:
       dest_port: '443'
       target: ACCEPT
       family: ipv4
-    - sid: lan_allow_xproxy_ui
-      name: LAN-Allow-XProxy-DOONA-UI
-      src: lan
-      dest: prod
-      proto:
-        - tcp
-      dest_port: '9527'
-      target: ACCEPT
-      family: ipv4
-      dest_ip: 192.168.40.2
     - sid: lan_to_wan_all
       name: LAN-to-WAN-All
       src: lan

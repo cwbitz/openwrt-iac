@@ -711,7 +711,7 @@
           - item.proto | default([]) | difference(['tcp', 'udp', 'icmp', 'ipv6-icmp', 'igmp', 'all', 'any']) | length == 0
           - item.target in ['ACCEPT', 'REJECT', 'DROP']
           - item.family | default('') in ['', 'ipv4', 'ipv6']
-          - item.dport | default('') | string is match('^[0-9]+(-[0-9]+)?( [0-9]+(-[0-9]+)?)*$') or (item.dport | default('') | string | length == 0)
+          - item.dest_port | default('') | string is match('^[0-9]+(-[0-9]+)?( [0-9]+(-[0-9]+)?)*$') or (item.dest_port | default('') | string | length == 0)
           - item.src_ip | default('') is string
           - item.dest_ip | default('') is string
           - item.enabled | default('1') | string in ['0', '1', 'true', 'false', 'True', 'False']
