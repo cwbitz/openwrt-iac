@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.4.0](https://github.com/cwbitz/openwrt-iac/compare/v0.3.1...v0.4.0) (2026-12-22)
+
+
+### ⚠ BREAKING CHANGES
+
+* **honk:** require an explicit geodata base URL ([#6](https://github.com/cwbitz/openwrt-iac/issues/6))
+* **vault:** rename user password keys to vault_user_* ([#3](https://github.com/cwbitz/openwrt-iac/issues/3))
+
+### Features
+
+* **make:** let view print every inventory vault ([#5](https://github.com/cwbitz/openwrt-iac/issues/5)) ([f7cefad](https://github.com/cwbitz/openwrt-iac/commit/f7cefad275e65809b2ba7c6d37ce1cec30305ad1))
+
+
+### Bug Fixes
+
+* **adguardhome:** disable optimistic caching for local-zone safety ([#9](https://github.com/cwbitz/openwrt-iac/issues/9)) ([86901d7](https://github.com/cwbitz/openwrt-iac/commit/86901d7c35e0d20b0e07e9539448049c96f20f20))
+* **config:** overwrite device edits when converging single-file configs ([#7](https://github.com/cwbitz/openwrt-iac/issues/7)) ([9914345](https://github.com/cwbitz/openwrt-iac/commit/9914345fa1b5cfa91cfae990d7060a25fb31b148))
+* **dry-run:** skip package installs in check mode without an apk index ([#10](https://github.com/cwbitz/openwrt-iac/issues/10)) ([3a0f7d7](https://github.com/cwbitz/openwrt-iac/commit/3a0f7d739599a9a99ea6e61bf112fbad1eff295a))
+* **fluent-bit:** send application/json to the alert collector ([#8](https://github.com/cwbitz/openwrt-iac/issues/8)) ([4474a9c](https://github.com/cwbitz/openwrt-iac/commit/4474a9c1639348825d157b36f61c858489f7538b))
+* **honk:** require an explicit geodata base URL ([#6](https://github.com/cwbitz/openwrt-iac/issues/6)) ([19312ca](https://github.com/cwbitz/openwrt-iac/commit/19312ca0bc59f694bef0b07eee7a52d893891216))
+* **opennds:** keep staged UCI changes and service lifecycle converged ([#11](https://github.com/cwbitz/openwrt-iac/issues/11)) ([2752beb](https://github.com/cwbitz/openwrt-iac/commit/2752beb1f7ade520af42b2f73259b961956fbe99))
+* **system:** avoid pkill on stock OpenWrt and validate the root key early ([#12](https://github.com/cwbitz/openwrt-iac/issues/12)) ([da8a8da](https://github.com/cwbitz/openwrt-iac/commit/da8a8da6d313efefff77f80d31bb3923b97d5b68))
+* **validation:** make the example scaffold valid and clarify diagnostics ([#13](https://github.com/cwbitz/openwrt-iac/issues/13)) ([3b076cf](https://github.com/cwbitz/openwrt-iac/commit/3b076cfbb2dd70abed44284ede9c008791466be5))
+
+
+### Code Refactoring
+
+* **vault:** rename user password keys to vault_user_* ([#3](https://github.com/cwbitz/openwrt-iac/issues/3)) ([2fcfff6](https://github.com/cwbitz/openwrt-iac/commit/2fcfff6fc32653144820b9481dbe11b723792896))
+
 ## [0.3.1](https://github.com/cwbitz/openwrt-iac/compare/v0.3.0...v0.3.1) (2026-12-21)
 
 
