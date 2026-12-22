@@ -53,6 +53,15 @@ def test_project_owned_configs_discard_uci_deltas() -> None:
         assert f"uci, revert, {package}" in read(task_file)
 
 
+def test_network_guard_applies_only_the_selected_host() -> None:
+    playbook = read("playbooks/openwrt.yml")
+    assert "hosts: \"{{ target_host | default('openwrt') }}\"" in playbook
+    probe = read("playbooks/connectivity_probe.yml")
+    assert "{{ [target_host] if (target_host | default('', true)" in probe
+    guard = read("playbooks/network_guarded.yml")
+    assert "'network' in ansible_run_tags and 'all' not in ansible_run_tags" in guard
+
+
 def test_network_guard_creates_the_helper_directory() -> None:
     playbook = read("playbooks/network_guarded.yml")
     assert playbook.index("path: /usr/lib/openwrt-iac") < playbook.index("network-guard.sh")

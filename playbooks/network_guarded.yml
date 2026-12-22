@@ -19,10 +19,11 @@
     - name: "Guard: restrict the run to the network slice"
       ansible.builtin.assert:
         that:
-          - "'network' in ansible_run_tags or 'all' in ansible_run_tags"
+          - "'network' in ansible_run_tags and 'all' not in ansible_run_tags"
         fail_msg: >-
-          Run this playbook with `--tags network,always`; it must not apply the
-          other slices while the management path is at risk.
+          Run this playbook with `--tags network,always` (or `--tags network`);
+          it must not apply the other slices while the management path is at
+          risk.
         quiet: true
 
     - name: "Guard: keep a known-good copy of the network config"
