@@ -35,6 +35,14 @@
     mode: "0600"
   notify: Restart mdns-repeater
 
+- name: Install the mDNS interface hook
+  ansible.builtin.copy:
+    src: mdns-repeater.hotplug.sh
+    dest: /etc/hotplug.d/iface/60-mdns-repeater
+    owner: root
+    group: root
+    mode: "0755"
+
 - name: Enable and start the mDNS repeater
   community.general.openwrt_init:
     name: mdns-repeater

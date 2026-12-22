@@ -235,3 +235,15 @@ def test_mdns_repeater_slice_is_wired() -> None:
     assert "mdns_repeater_enabled" in read("playbooks/openwrt.yml")
     assert "mdns_repeater" in read("inventory/knob_schema.yml")
     assert "mdns_repeater" in read("playbooks/validate_knobs.yml")
+
+
+def test_mdns_repeater_reloads_on_interface_hotplug() -> None:
+    hook = read("roles/mdns_repeater/files/mdns-repeater.hotplug.sh")
+    assert '[ "$ACTION" = ifup ] || [ "$ACTION" = ifupdate ]' in hook
+    assert "config_load mdns_repeater" in hook
+    assert "/etc/init.d/mdns-repeater restart" in hook
+    tasks = read("roles/mdns_repeater/tasks/main.yml")
+    assert "src: mdns-repeater.hotplug.sh" in tasks
+    assert "dest: /etc/hotplug.d/iface/60-mdns-repeater" in tasks
+    teardown = read("roles/teardown/tasks/main.yml")
+    assert "path: /etc/hotplug.d/iface/60-mdns-repeater" in teardown
