@@ -92,6 +92,7 @@ compare the current UCI value before writing and commit only on a difference. An
 initial run is disruptive by design — it owns the device — and the original
 configs are backed up once to `/etc/config/<name>.orig`.
 
-`make dry-run` previews templates and the Python modules; the bootstrap `raw`
-task and the state-changing Python helpers (`wireless`, `honk`, `opennds`,
-`adguardhome`) are skipped, so the Python runtime must already be installed.
+`make dry-run` previews templates and the Python modules; package installs,
+the bootstrap `raw` task and the state-changing Python helpers (`wireless`,
+`honk`, `opennds`, `adguardhome`) are skipped, so the Python runtime must
+already be installed.
