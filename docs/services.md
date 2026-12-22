@@ -915,8 +915,10 @@ The firewall remains default-deny: add router-input rules allowing UDP 5353 to
 `224.0.0.251` from each repeated VLAN (for example `LAN-Allow-mDNS` and
 `IOT-Allow-mDNS`). `external_proxy` never marks multicast or limited-broadcast
 destinations, so mDNS is not sent to the proxy gateway when a repeated VLAN is
-policy-routed. Disabling the slice stops and disables the service through the
-`teardown` role.
+policy-routed. An ifup/ifupdate hook (`/etc/hotplug.d/iface/60-mdns-repeater`)
+restarts the daemon when a repeated bridge device comes up or changes address,
+so its multicast memberships follow a network restart. Disabling the slice stops
+and disables the service and removes the hook through the `teardown` role.
 
 ## Traffic accounting (`traffic.enabled`)
 

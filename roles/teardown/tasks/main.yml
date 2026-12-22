@@ -108,6 +108,15 @@
     - not (ansible_check_mode | default(false))
   tags: [mdns_repeater]
 
+- name: "Teardown: remove the mDNS interface hook"
+  ansible.builtin.file:
+    path: /etc/hotplug.d/iface/60-mdns-repeater
+    state: absent
+  when:
+    - not (mdns_repeater_enabled | default(false) | bool)
+    - not (ansible_check_mode | default(false))
+  tags: [mdns_repeater]
+
 - name: "Teardown: converge a disabled openNDS slice off"
   ansible.builtin.import_tasks: off.yml
   vars:
