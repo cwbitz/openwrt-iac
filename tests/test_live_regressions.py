@@ -164,6 +164,18 @@ def test_live_regressions_cover_adguardhome_cache_optimistic_off() -> None:
     assert "cache_optimistic" in read("docs/services.md")
 
 
+def test_live_regressions_cover_check_mode_package_guards() -> None:
+    for path in (
+        "roles/packages/tasks/main.yml",
+        "roles/monitoring/tasks/main.yml",
+        "roles/traffic/tasks/main.yml",
+    ):
+        assert "not (ansible_check_mode | default(false))" in read(path), path
+    packages = read("roles/packages/tasks/main.yml")
+    assert "check_mode: false" in packages
+    assert "Disable DHCP" not in packages
+
+
 def test_mdns_repeater_slice_is_wired() -> None:
     assert read("roles/mdns_repeater/templates/mdns_repeater.j2").splitlines()[0] == "config mdns_repeater 'main'"
     assert "mdns-repeater" in read("roles/teardown/tasks/main.yml")

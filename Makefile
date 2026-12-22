@@ -424,7 +424,7 @@ hostkeys: vault-init
 dry-run: vault-init rebuild-reset hostkeys validate-knobs agent-fallback ## Preview the deploy with --check --diff; HOST=<hosts>, TAGS=<tags>
 	@test -f $(INV) || { echo "ERROR: $(INV) missing — copy inventory/hosts.yml.example to inventory/hosts.yml first."; exit 1; }
 	@test -n "$(DEPLOY_HOSTS)" || { echo "ERROR: every device is is_test_host: true; pass HOST=<name> to target a test device deliberately." >&2; exit 1; }
-	@echo "WARNING: bootstrap (raw) and the state-changing Python helpers are skipped in check mode;" >&2
+	@echo "WARNING: bootstrap (raw), package installs and the state-changing Python helpers are skipped in check mode;" >&2
 	@echo "         templates and UCI modules preview normally; install the Python runtime first." >&2
 	$(SSH_AGENT_RUN) $(ANS_PLAY) -i $(INV) playbooks/openwrt.yml $(DEPLOY_ARG) $(TAGS_ARG) --check --diff
 

@@ -185,7 +185,7 @@ Home, honk, openNDS and extra packages — is owned by the slice roles. See
 | --- | --- |
 | `make install` | Install the pinned toolchain, prerequisites and collections |
 | `make deploy` | Configure the device(s); `HOST=<name>`, `TAGS=<tags>` |
-| `make dry-run` | `--check --diff` preview (templates and modules; bootstrap/Python service helpers are skipped) |
+| `make dry-run` | `--check --diff` preview (templates and modules; bootstrap/package installs/Python service helpers are skipped) |
 | `make prep` | Scaffold `host_vars/<HOST>` from `example/` and its inventory entry (`IP=`); `HOST` is implied when the inventory holds one device; creates the vault password on first use |
 | `make edit` / `make view` | Edit / view a per-host vault (`view` shows all inventory hosts when `HOST=` is omitted; `edit` implies the host when the inventory holds one device) |
 | `make hostkeys` | Trust/refresh every inventory host's SSH host key in `~/.ssh/known_hosts` |

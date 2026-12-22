@@ -18,9 +18,11 @@ not a reason to skip.
 - [ ] `make prep HOST=<device> IP=<addr>`: inventory entry, comment-free
       `host_vars`, encrypted vault; the `CHANGE_ME_HOST_IP` placeholder is refused
       until replaced.
-- [ ] `make dry-run` (check mode) previews templates and modules without touching
-      the device; with the Python runtime absent, provision it first with the
-      internal `make python-install`.
+- [ ] `make dry-run` (check mode) previews templates, UCI and service modules
+      without touching the device (package installs are skipped because the
+      installed `apk` module cannot simulate without a refreshed index); with
+      the Python runtime absent, provision it first with the internal
+      `make python-install`.
 - [ ] `make deploy` installs the Python runtime on first use and converges every
       enabled slice; a second run reports `changed=0` outside the documented
       non-idempotent steps.

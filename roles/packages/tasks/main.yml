@@ -25,7 +25,9 @@
   community.general.apk:
     name: "{{ packages_install }}"
     state: present
-  when: packages_install | length > 0
+  when:
+    - packages_install | length > 0
+    - not (ansible_check_mode | default(false))
 
 - name: Render the SQM init script
   ansible.builtin.template:
@@ -50,6 +52,7 @@
   register: packages_opennds_present
   changed_when: false
   failed_when: false
+  check_mode: false
   when: opennds_enabled | bool
 
 - name: Read the openNDS gateway interface
@@ -58,6 +61,7 @@
   register: packages_opennds_gateway
   changed_when: false
   failed_when: false
+  check_mode: false
   when:
     - opennds_enabled | bool
     - packages_opennds_present.rc | default(1) == 0
@@ -128,7 +132,9 @@
   community.general.apk:
     name: qemu-ga
     state: present
-  when: packages_vm.rc == 0
+  when:
+    - packages_vm.rc == 0
+    - not (ansible_check_mode | default(false))
 
 - name: Find the QEMU guest agent init script
   ansible.builtin.stat:

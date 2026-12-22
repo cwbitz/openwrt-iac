@@ -17,6 +17,7 @@
       - vnstat2
       - luci-app-vnstat2
     state: present
+  when: not (ansible_check_mode | default(false))
 
 - name: Ensure the nlbwmon database directory exists
   ansible.builtin.file:
@@ -46,14 +47,18 @@
     name: nlbwmon
     enabled: true
     state: "{{ 'restarted' if (nlbwmon_config is changed) else 'started' }}"
-  when: traffic_nlbwmon_enabled | bool
+  when:
+    - traffic_nlbwmon_enabled | bool
+    - not (ansible_check_mode | default(false))
 
 - name: Disable nlbwmon
   community.general.openwrt_init:
     name: nlbwmon
     enabled: false
     state: stopped
-  when: not (traffic_nlbwmon_enabled | bool)
+  when:
+    - not (traffic_nlbwmon_enabled | bool)
+    - not (ansible_check_mode | default(false))
 
 - name: Ensure the vnstat database directory exists
   ansible.builtin.file:
@@ -88,7 +93,9 @@
     name: vnstat
     enabled: true
     state: "{{ 'restarted' if (vnstat_config is changed or vnstat_uci is changed) else 'started' }}"
-  when: traffic_vnstat_enabled | bool
+  when:
+    - traffic_vnstat_enabled | bool
+    - not (ansible_check_mode | default(false))
 
 - name: Add the monitored interface to vnstat
   ansible.builtin.command:
@@ -103,4 +110,6 @@
     name: vnstat
     enabled: false
     state: stopped
-  when: not (traffic_vnstat_enabled | bool)
+  when:
+    - not (traffic_vnstat_enabled | bool)
+    - not (ansible_check_mode | default(false))
