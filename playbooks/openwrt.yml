@@ -23,7 +23,7 @@
   import_playbook: connectivity_probe.yml
 
 - name: "OpenWrt device (secrets + network + system + packages + wireless + dhcp + firewall + services)"
-  hosts: openwrt
+  hosts: "{{ target_host | default('openwrt') }}"
   gather_facts: false
   become: false
   roles:

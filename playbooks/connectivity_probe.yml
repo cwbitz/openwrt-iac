@@ -31,9 +31,10 @@
   vars:
     probe_ssh_opts: "-o StrictHostKeyChecking=accept-new -o ConnectTimeout=5"
     probe_targets: >-
-      {{ (ansible_limit | default('', true) | split(',') | map('trim')
-          | select('in', groups['openwrt'] | default([])) | list)
-         or (groups['openwrt'] | default([])) }}
+      {{ [target_host] if (target_host | default('', true) | string | trim | length > 0)
+         else ((ansible_limit | default('', true) | split(',') | map('trim')
+                | select('in', groups['openwrt'] | default([])) | list)
+               or (groups['openwrt'] | default([]))) }}
   tasks:
     - name: "Probe: stage the root passwords in private files"
       block:
