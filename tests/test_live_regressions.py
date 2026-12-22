@@ -229,6 +229,16 @@ def test_live_regressions_cover_probe_message_and_firewall_validation() -> None:
     assert "lan_allow_xproxy_ui" not in example
 
 
+def test_live_regressions_cover_firewall_validation() -> None:
+    tasks = read("roles/firewall/tasks/main.yml")
+    restart = tasks.index("Restart the firewall with the new configuration")
+    verify = tasks.index("Verify a fresh management connection after the firewall restart")
+    fail = tasks.index("Fail with an actionable message when the firewall slice left the host unreachable")
+    assert restart < verify < fail
+    assert "openwrt_firewall_connection.failed" in tasks
+    assert "openwrt_firewall_connection.unreachable" in tasks
+
+
 def test_mdns_repeater_slice_is_wired() -> None:
     assert read("roles/mdns_repeater/templates/mdns_repeater.j2").splitlines()[0] == "config mdns_repeater 'main'"
     assert "mdns-repeater" in read("roles/teardown/tasks/main.yml")

@@ -54,13 +54,28 @@
   ignore_unreachable: true
   # noqa: no-handler
 
+- name: Verify a fresh management connection after the firewall restart
+  ansible.builtin.wait_for_connection:
+    delay: 1
+    timeout: 15
+    sleep: 1
+  register: openwrt_firewall_connection
+  ignore_errors: true
+  ignore_unreachable: true
+  when:
+    - openwrt_firewall_apply | bool
+    - not (ansible_check_mode | default(false))
+
 - name: Fail with an actionable message when the firewall slice left the host unreachable
   ansible.builtin.fail:
     msg: >-
-      The firewall slice did not complete: the host became unreachable.
-      Restore access with the device console, then fix the firewall rules
-      (or set firewall_enabled: false) before re-running.
-  when: openwrt_firewall_restart.unreachable | default(false)
+      The firewall slice left the host unreachable or refused a fresh
+      management connection. Restore access with the device console, then fix
+      the firewall rules (or set firewall_enabled: false) before re-running.
+  when:
+    - (openwrt_firewall_restart.unreachable | default(false))
+      or (openwrt_firewall_connection.failed | default(false))
+      or (openwrt_firewall_connection.unreachable | default(false))
 
 - name: Fail when the firewall restart failed
   ansible.builtin.fail:
