@@ -12,6 +12,26 @@
     quiet: true
   when: not (system_password_auth | bool)
 
+- name: Check the configured root SSH public key file
+  ansible.builtin.stat:
+    path: "{{ users.root.ssh.public_key }}"
+  delegate_to: localhost
+  become: false
+  register: system_root_public_key_file
+  when: users.root.ssh.public_key | default('', true) | string | trim | length > 0
+
+- name: Fail when the configured root SSH public key file is missing
+  ansible.builtin.assert:
+    that:
+      - system_root_public_key_file.stat.exists | default(false)
+      - system_root_public_key_file.stat.isreg | default(false)
+    fail_msg: >-
+      users.root.ssh.public_key '{{ users.root.ssh.public_key }}' is not a
+      readable regular file on the control node; fix the key path before
+      changing dropbear or installing the key.
+    quiet: true
+  when: users.root.ssh.public_key | default('', true) | string | trim | length > 0
+
 - name: Check the system config file
   ansible.builtin.stat:
     path: /etc/config/system
