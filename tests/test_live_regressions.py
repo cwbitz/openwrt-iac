@@ -134,6 +134,23 @@ def test_external_proxy_does_not_mark_multicast_or_broadcast() -> None:
     assert "255.255.255.255/32" in script
 
 
+def test_live_regressions_cover_seed_config_file_convergence() -> None:
+    tasks = read("roles/helpers/tasks/seed_config.yml")
+    assert "SeedConfig | Stat the single-file destination" in tasks
+    assert "SeedConfig | Read the applied single-file marker" in tasks
+    assert "SeedConfig | Record the applied single-file fingerprint" in tasks
+    assert "seed_config_file_dest.stat.checksum" in tasks
+    assert "seed_config_file_marker[1]" in tasks
+
+
+def test_live_regressions_cover_adguardhome_normalized_marker() -> None:
+    tasks = read("roles/adguardhome/tasks/main.yml")
+    assert "SeedConfig" not in tasks
+    assert "adguardhome_applied_file" in tasks
+    assert "adguardhome.yaml.sha256" in tasks
+    assert "seed_config_fingerprint" in tasks
+
+
 def test_mdns_repeater_slice_is_wired() -> None:
     assert read("roles/mdns_repeater/templates/mdns_repeater.j2").splitlines()[0] == "config mdns_repeater 'main'"
     assert "mdns-repeater" in read("roles/teardown/tasks/main.yml")

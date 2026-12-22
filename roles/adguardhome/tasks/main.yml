@@ -66,3 +66,20 @@
     name: adguardhome
     enabled: true
     state: started
+  failed_when: false
+
+- name: Read the converged AdGuard Home configuration checksum
+  ansible.builtin.stat:
+    path: /etc/adguardhome/adguardhome.yaml
+    checksum_algorithm: sha256
+  register: adguardhome_applied_file
+  when: not (ansible_check_mode | default(false))
+
+- name: Record the AdGuard Home source and normalized configuration checksums
+  ansible.builtin.copy:
+    content: "{{ seed_config_fingerprint }}\n{{ adguardhome_applied_file.stat.checksum }}\n"
+    dest: /etc/adguardhome/adguardhome.yaml.sha256
+    mode: "0644"
+  when:
+    - not (ansible_check_mode | default(false))
+    - adguardhome_applied_file.stat.checksum | default('') | length > 0

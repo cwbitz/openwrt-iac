@@ -57,6 +57,7 @@
     seed_config_override_exists: false
     seed_config_fragments: []
     seed_config_copy_parts: []
+    seed_config_file_marker: []
 
 - name: "SeedConfig | Resolve the per-host fragments"
   tags: "{{ seed_config_tag | default('config') }}"
@@ -371,6 +372,27 @@
     checksum_algorithm: sha256
   register: seed_config_file_source
 
+- name: "SeedConfig | Stat the single-file destination"
+  tags: "{{ seed_config_tag | default('config') }}"
+  when:
+    - (seed_config_mode | default('converge')) == 'converge'
+    - (seed_config_format | default('yaml')) == 'file'
+  ansible.builtin.stat:
+    path: "{{ seed_config_dest }}"
+    checksum_algorithm: sha256
+  register: seed_config_file_dest
+
+- name: "SeedConfig | Read the applied single-file marker"
+  tags: "{{ seed_config_tag | default('config') }}"
+  when:
+    - (seed_config_mode | default('converge')) == 'converge'
+    - (seed_config_format | default('yaml')) == 'file'
+  ansible.builtin.set_fact:
+    seed_config_file_marker: >-
+      {{ (seed_config_applied.content | default('', true) | b64decode).splitlines()
+         | map('trim') | reject('equalto', '') | list }}
+    seed_config_fingerprint: "{{ seed_config_file_source.stat.checksum | default('') }}"
+
 - name: "SeedConfig | Decide the single-file change"
   tags: "{{ seed_config_tag | default('config') }}"
   when:
@@ -379,9 +401,16 @@
   ansible.builtin.set_fact:
     seed_config_changed: >-
       {{ (seed_config_file_source.stat.exists | default(false))
-         and ((seed_config_applied.content | default('') | b64decode | trim)
-              != (seed_config_file_source.stat.checksum | default(''))) }}
-    seed_config_fingerprint: "{{ seed_config_file_source.stat.checksum | default('') }}"
+         and (
+           (seed_config_file_marker | length == 0)
+           or ((seed_config_file_marker[0] | default(''))
+               != (seed_config_file_source.stat.checksum | default('')))
+           or not (seed_config_file_dest.stat.exists | default(false))
+           or ((seed_config_file_dest.stat.checksum | default(''))
+               != ((seed_config_file_marker[1]
+                    if (seed_config_file_marker | length) > 1
+                    else seed_config_file_marker[0]) | default('')))
+         ) }}
 
 - name: "SeedConfig | Stat the single-file destination directory"
   tags: "{{ seed_config_tag | default('config') }}"
@@ -479,10 +508,25 @@
   tags: "{{ seed_config_tag | default('config') }}"
   when:
     - seed_config_changed | default(false) | bool
+    - not ((seed_config_mode | default('converge')) == 'converge'
+           and (seed_config_format | default('yaml')) == 'file')
     - (seed_config_mode | default('converge')) == 'converge'
       or (seed_config_stamp | default('', true) | length > 0)
   ansible.builtin.copy:
     content: "{{ seed_config_fingerprint }}\n"
+    dest: "{{ seed_config_stamp | default(seed_config_dest ~ '.sha256') }}"
+    owner: "{{ seed_config_stamp_owner | default(omit, true) }}"
+    group: "{{ seed_config_stamp_owner | default(omit, true) }}"
+    mode: "0644"
+
+- name: "SeedConfig | Record the applied single-file fingerprint"
+  tags: "{{ seed_config_tag | default('config') }}"
+  when:
+    - seed_config_changed | default(false) | bool
+    - (seed_config_mode | default('converge')) == 'converge'
+    - (seed_config_format | default('yaml')) == 'file'
+  ansible.builtin.copy:
+    content: "{{ seed_config_fingerprint }}\n{{ seed_config_fingerprint }}\n"
     dest: "{{ seed_config_stamp | default(seed_config_dest ~ '.sha256') }}"
     owner: "{{ seed_config_stamp_owner | default(omit, true) }}"
     group: "{{ seed_config_stamp_owner | default(omit, true) }}"
