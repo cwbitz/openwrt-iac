@@ -664,6 +664,13 @@ client connected to, that reality check rejects the name and the service rules
 silently fall back to the IP route (everything non-CN then exits the fallback
 group). `domain++` routes on the sniffed SNI/Host instead.
 
+Keep `dns.cache_optimistic` off (`false`): when a local-zone upstream such as
+dnsmasq is restarting, AGH can fall back to a public resolver and cache a
+negative `NXDOMAIN` for an internal hostname. Optimistic caching then keeps
+serving that stale negative answer across retries even after dnsmasq is back,
+whereas with the default TTL expiry the next lookup returns to the local
+upstream.
+
 ### LAN resolver failover
 
 `honk-dns-failover` is a procd watcher installed with `honk.enabled`. It
