@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.4.1](https://github.com/cwbitz/openwrt-iac/compare/v0.4.0...v0.4.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **firewall:** verify a fresh management connection after restart ([#16](https://github.com/cwbitz/openwrt-iac/issues/16)) ([a340caf](https://github.com/cwbitz/openwrt-iac/commit/a340cafae7a4fdc40d57aa264a18fb7ac2a23f12))
+* **mdns_repeater:** restart the repeater on interface events ([#14](https://github.com/cwbitz/openwrt-iac/issues/14)) ([e8d18ca](https://github.com/cwbitz/openwrt-iac/commit/e8d18caadbb82de95591ae2605f054de56e385cb))
+* **network_guarded:** apply the guarded slice only to the target host ([#17](https://github.com/cwbitz/openwrt-iac/issues/17)) ([888581f](https://github.com/cwbitz/openwrt-iac/commit/888581fdc9945e8819a45379ca134bb85aa9c414))
+
 ## [0.4.0](https://github.com/cwbitz/openwrt-iac/compare/v0.3.1...v0.4.0) (2026-12-22)
 
 
