@@ -8,7 +8,7 @@ The image must only:
 3. ship LuCI (add `luci` to `openwrt_extra_packages` if it is missing).
 
 The management credential is user-provided: set the root password once via
-LuCI/console and put the same value in `vault_root_password` for Ansible's SSH
+LuCI/console and put the same value in `vault_user_root_pam_password` for Ansible's SSH
 login, or rely on the root SSH public key at `users.root.ssh.public_key` in
 `host_vars/<host>/main.yml`. Neither is baked, and the `system` slice installs
 only the public key — it never writes the root password. The first Ansible run

@@ -86,7 +86,7 @@ cp inventory/hosts.yml.example inventory/hosts.yml
 cp -r inventory/host_vars/example \
    inventory/host_vars/<host>
 
-# Fill in hosts.yml and host_vars/<host>/main.yml, then set vault_root_password
+# Fill in hosts.yml and host_vars/<host>/main.yml, then set vault_user_root_pam_password
 # and (for PPPoE) vault_pppoe_username / vault_pppoe_password:
 make edit HOST=<host>
 
@@ -151,7 +151,7 @@ rotates existing values. The vault password lives outside the repo at
 
 The connection probe tries the host's configured `users.root.ssh.private_key` first,
 then a `root` SSH-agent/default key, then the `root` password
-(`vault_root_password`); `hosts.yml` never sets a connection user. A usable key
+(`vault_user_root_pam_password`); `hosts.yml` never sets a connection user. A usable key
 path needs no agent manager; a passphrase-protected key is loaded with
 `make ssh-agent-load` (pinned **Keychain 3**, wired into `~/.bashrc` by
 `make install`), which is also the escape hatch when the key's permissions
@@ -168,7 +168,7 @@ key until `FORCE=1` is passed, so verify them before overriding.
 
 Bake into the image only a first-boot management IP/interface, the packages the
 operator chose and LuCI. The management credential is not baked: set the root
-password once via LuCI/console, then put the same value in `vault_root_password`
+password once via LuCI/console, then put the same value in `vault_user_root_pam_password`
 if Ansible should fall back to password auth. The `system` slice installs only
 the root SSH public key (`users.root.ssh.public_key`); it never writes the root
 password to the device. Everything else
