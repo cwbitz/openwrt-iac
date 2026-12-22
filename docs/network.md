@@ -198,11 +198,11 @@ answers.
 
 The role applies `network.interface.lan.ipaddr` and does **not** follow the
 management address mid-play: it never rewrites `ansible_host`, never resets the
-connection and never edits `known_hosts`. A run that moves the LAN address away
-from `ansible_host` therefore ends with the network restart step unreachable, and
-the play fails with one actionable message: set `ansible_host` to the new address
-in the gitignored `inventory/hosts.yml`, then re-run. The controller needs a route
-to the new subnet.
+connection and never edits `known_hosts`. A run that applies a LAN address
+different from `ansible_host` schedules the network restart and then fails with
+one actionable message: set `ansible_host` to the new address in the gitignored
+`inventory/hosts.yml`, then re-run. The controller needs a route to the new
+subnet.
 
 `known_hosts` is keyed by host and port, so the new address needs its own entry
 even though the device key does not change: run `make hostkeys` once the
