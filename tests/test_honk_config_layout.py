@@ -199,3 +199,12 @@ def test_role_deploys_the_managed_tree():
     assert "seed_config_exclude:" in tasks
     assert "secrets.dae" not in tasks
     assert "honk_config_reload_sources" in VARS.read_text(encoding="utf-8")
+
+
+def test_geodata_base_url_has_no_default_and_is_required():
+    services = (ROOT / "inventory/group_vars/all/services.yml").read_text(encoding="utf-8")
+    assert "  geodata_base_url:" not in services
+    validate = (ROOT / "playbooks/validate_knobs.yml").read_text(encoding="utf-8")
+    assert "Require honk.geodata_base_url when honk is enabled" in validate
+    tasks = ROLE.read_text(encoding="utf-8")
+    assert "honk.geodata_base_url is required" in tasks
