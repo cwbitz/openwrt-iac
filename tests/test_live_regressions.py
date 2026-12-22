@@ -200,6 +200,24 @@ def test_live_regressions_cover_opennds_core_slice_gating() -> None:
     assert "dhcp_enabled" in block
 
 
+def test_live_regressions_cover_root_key_preflight_before_dropbear() -> None:
+    tasks = read("roles/system/tasks/main.yml")
+    assert "Check the configured root SSH public key file" in tasks
+    assert "Fail when the configured root SSH public key file is missing" in tasks
+    assert tasks.index("Fail when the configured root SSH public key file is missing") < tasks.index(
+        "Configure dropbear"
+    )
+
+
+def test_live_regressions_use_openwrt_busybox_commands() -> None:
+    handler = read("roles/system/handlers/main.yml")
+    guard = read("playbooks/network_guarded.yml")
+    assert "killall -9 dropbear" in handler
+    assert "pkill" not in handler
+    assert "kill -9" in guard
+    assert "pkill" not in guard
+
+
 def test_mdns_repeater_slice_is_wired() -> None:
     assert read("roles/mdns_repeater/templates/mdns_repeater.j2").splitlines()[0] == "config mdns_repeater 'main'"
     assert "mdns-repeater" in read("roles/teardown/tasks/main.yml")

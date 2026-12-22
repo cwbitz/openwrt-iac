@@ -6,7 +6,13 @@
   failed_when: false
 
 - name: Restart dropbear
-  ansible.builtin.raw: >-
+  ansible.builtin.shell: >-
     setsid sh -c 'sleep 3; /etc/init.d/dropbear stop >/dev/null 2>&1;
-    pkill -9 dropbear >/dev/null 2>&1; sleep 1; /etc/init.d/dropbear start >/dev/null 2>&1' >/dev/null 2>&1 &
+    killall -9 dropbear >/dev/null 2>&1; sleep 1; /etc/init.d/dropbear start >/dev/null 2>&1'
+    >/dev/null 2>&1 &
+  args:
+    executable: /bin/sh
+  async: 10
+  poll: 0
   changed_when: false
+  # noqa: command-instead-of-shell (the restart must survive the SSH session)
