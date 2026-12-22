@@ -80,7 +80,12 @@
 
     - role: opennds
       tags: [opennds]
-      when: opennds_enabled | default(false) | bool and not (ansible_check_mode | default(false))
+      when: >-
+        opennds_enabled | default(false) | bool
+        and network_enabled | default(true) | bool
+        and firewall_enabled | default(true) | bool
+        and dhcp_enabled | default(true) | bool
+        and not (ansible_check_mode | default(false))
 
     - role: monitoring
       tags: [monitoring]

@@ -6,7 +6,4 @@
   failed_when: false
 
 - name: Restart opennds
-  ansible.builtin.command:
-    argv: [/etc/init.d/opennds, restart]
-  changed_when: false
-  failed_when: false
+  ansible.builtin.include_tasks: "{{ role_path }}/tasks/restart.yml"

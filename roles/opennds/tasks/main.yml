@@ -343,3 +343,19 @@
     enabled: true
     state: started
   failed_when: false
+
+- name: Wait for the openNDS control socket
+  ansible.builtin.wait_for:
+    path: /tmp/ndsctl.sock
+    state: present
+    timeout: 90
+
+- name: Discard the openNDS staged network change
+  ansible.builtin.command:
+    argv: [uci, -q, revert, network]
+  changed_when: false
+
+- name: Discard the openNDS staged DHCP change
+  ansible.builtin.command:
+    argv: [uci, -q, revert, dhcp]
+  changed_when: false

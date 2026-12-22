@@ -47,7 +47,9 @@ stops and disables its service(s) through the `teardown` role. A disabled **core
 (`network`, `system`, `packages`, `wireless`, `dhcp`, `firewall`) is no longer
 managed and keeps its last applied state; that is what makes
 `network.enabled: false` a safe way to preserve the running network while
-migrating.
+migrating. A service slice whose required core slice is disabled (for example
+openNDS while `network.enabled` is false) is skipped too, preserving its
+running state instead of failing the run.
 
 ## Per-device secrets
 

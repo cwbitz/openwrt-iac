@@ -176,6 +176,30 @@ def test_live_regressions_cover_check_mode_package_guards() -> None:
     assert "Disable DHCP" not in packages
 
 
+def test_live_regressions_cover_opennds_network_delta_and_teardown() -> None:
+    tasks = read("roles/opennds/tasks/main.yml")
+    handler = read("roles/opennds/handlers/main.yml")
+    restart = read("roles/opennds/tasks/restart.yml")
+    teardown = read("roles/teardown/tasks/main.yml")
+    assert "Discard the openNDS staged network change" in tasks
+    assert "Discard the openNDS staged DHCP change" in tasks
+    assert "tasks/restart.yml" in handler
+    assert "uci, -q, revert, network" in restart
+    assert "uci, -q, revert, dhcp" in restart
+    assert "killall, -9, opennds" in restart
+    assert "killall, -9, opennds" in teardown
+    assert "force-stop openNDS" in teardown
+    assert "revert, dhcp" in teardown
+
+
+def test_live_regressions_cover_opennds_core_slice_gating() -> None:
+    playbook = read("playbooks/openwrt.yml")
+    block = playbook.split("- role: opennds", 1)[1].split("- role:", 1)[0]
+    assert "network_enabled" in block
+    assert "firewall_enabled" in block
+    assert "dhcp_enabled" in block
+
+
 def test_mdns_repeater_slice_is_wired() -> None:
     assert read("roles/mdns_repeater/templates/mdns_repeater.j2").splitlines()[0] == "config mdns_repeater 'main'"
     assert "mdns-repeater" in read("roles/teardown/tasks/main.yml")
