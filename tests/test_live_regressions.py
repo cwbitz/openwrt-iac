@@ -157,6 +157,13 @@ def test_live_regressions_cover_fluentbit_content_type() -> None:
     assert "application/x-ndjson" not in template
 
 
+def test_live_regressions_cover_adguardhome_cache_optimistic_off() -> None:
+    example = read("inventory/host_vars/example/.config/adguardhome/AdGuardHome.yaml")
+    assert "cache_optimistic: false" in example
+    assert "cache_optimistic: true" not in example
+    assert "cache_optimistic" in read("docs/services.md")
+
+
 def test_mdns_repeater_slice_is_wired() -> None:
     assert read("roles/mdns_repeater/templates/mdns_repeater.j2").splitlines()[0] == "config mdns_repeater 'main'"
     assert "mdns-repeater" in read("roles/teardown/tasks/main.yml")
