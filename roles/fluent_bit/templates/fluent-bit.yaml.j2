@@ -50,7 +50,7 @@ pipeline:
       tls.ca_file: /etc/ssl/certs/ca-certificates.crt
       format: json_lines
       header:
-        - "Content-Type application/x-ndjson"
+        - "Content-Type application/json"
 {% if fluent_bit_token | default('', true) | length > 0 %}
         - "Authorization Bearer {{ fluent_bit_token }}"
 {% endif %}

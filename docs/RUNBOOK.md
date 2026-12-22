@@ -133,7 +133,8 @@ not a reason to skip.
       panel; the OSD monitor delivers to `snort_alerts`.
 - [ ] The forwarder uses the package `fluent-bit` service with the Snort3
       configuration (tail database `/etc/fluent-bit/fluent-bit-snort3.db`,
-      metrics on `127.0.0.1:2021`).
+      metrics on `127.0.0.1:2021`), sending `application/json` bodies the
+      collector accepts.
 - [ ] With SSH hardening enabled: password login is refused, keyed login works,
       and a broken key setup keeps the previous config.
 - [ ] The vault is `0600` and encrypted; `make view`/`edit` work and a

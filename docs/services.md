@@ -826,7 +826,8 @@ configuration), which is why the seeded `snort.lua` enables `perf_monitor` at a
 
 `/var/log` is tmpfs, so `snort3.forward.enabled` runs the shared `fluent_bit`
 role, which deploys Fluent Bit as the `fluent-bit` procd service. It tails
-`alert_json.txt` with the JSON parser and sends `json_lines` to `url` (Vector or
+`alert_json.txt` with the JSON parser and sends `json_lines` (as
+`application/json`, which the Fluent Bit HTTP input accepts) to `url` (Vector or
 another NDJSON endpoint) or uses Fluent Bit's `loki` output. The tail database
 lives in `/etc/fluent-bit/fluent-bit-snort3.db`; `max_pending_mb` maps to
 Fluent Bit's `Mem_Buf_Limit`, and retry is unbounded. Fluent Bit's metrics
