@@ -151,6 +151,12 @@ def test_live_regressions_cover_adguardhome_normalized_marker() -> None:
     assert "seed_config_fingerprint" in tasks
 
 
+def test_live_regressions_cover_fluentbit_content_type() -> None:
+    template = read("roles/fluent_bit/templates/fluent-bit.yaml.j2")
+    assert "Content-Type application/json" in template
+    assert "application/x-ndjson" not in template
+
+
 def test_mdns_repeater_slice_is_wired() -> None:
     assert read("roles/mdns_repeater/templates/mdns_repeater.j2").splitlines()[0] == "config mdns_repeater 'main'"
     assert "mdns-repeater" in read("roles/teardown/tasks/main.yml")
