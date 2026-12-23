@@ -30,13 +30,21 @@ Each concern is a slice with its own enable toggle and `--tags` value:
   role probes capabilities instead of requiring one).
 - **wireless** — regulatory domain, per-band txpower, multi-SSID APs with client
   isolation and optional 802.11r/k/v roaming.
+- **usteer** — optional 802.11k/v/BTM client and band steering; requires
+  `wireless.enabled` and a full wpad.
 - **dhcp** — per-zone dnsmasq, per-zone DHCP and cross-zone name resolution.
 - **firewall** — hardened defaults, per-zone policies, a forwarding matrix and
   explicit WAN/KID/GUEST/PROD/DEV/IOT rules (permissive LAN-only in AP mode).
+- **mdns_repeater** — installs `mdns-repeater` and repeats mDNS between 2–5
+  selected enabled VLANs.
+- **traffic** — local `nlbwmon` + `vnstat2` accounting with their LuCI pages;
+  each sub-slice has its own enable toggle.
+- **external_proxy** — policy-routes selected VLANs through an external proxy
+  gateway with a failover watcher, DNS fallback and optional ntfy alerts.
 - **adguardhome / honk / opennds** — opt-in services. `adguardhome` installs its
-  package and seeds a per-host configuration once
-  (`inventory/host_vars/<host>/.config/adguardhome/AdGuardHome.yaml`), leaving
-  the device file to the operator afterwards; `honk` deploys the split per-host
+  package and converges `/etc/adguardhome/adguardhome.yaml` from
+  `inventory/host_vars/<host>/.config/adguardhome/AdGuardHome.yaml` on every run
+  (device-side edits are overwritten); `honk` deploys the split per-host
   configuration from `inventory/host_vars/<host>/.config/honk/*.dae` on every
   run (managed, `config.dae` is the include manifest); `opennds` injects/commits
   its config. The hidden `.config/<application>/` layout keeps Ansible from
@@ -44,9 +52,11 @@ Each concern is a slice with its own enable toggle and `--tags` value:
   embedded Doona UI) comes from the signed daeuniverse apk feed and needs
   OpenWrt 25.12+ and Linux 6.12+.
 - **monitoring** — `prometheus-node-exporter-lua` (the collector the OpenWrt feed
-  ships; a Go node_exporter is not packaged) with its single listen address pinned
-  to the LAN interface via UCI, for the central Prometheus. The slice uses the
-  OpenWrt 25.x `apk` package manager.
+  ships; a Go node_exporter is not packaged) with its listen interface/port
+  pinned via UCI, the configured `monitoring.collectors`, optional remote syslog
+  forwarding (`monitoring.system.log_ip`/`log_proto`, port 5514) and optional
+  Snort3 engine metrics (`snort3.metrics` via `engine-metrics.py`). The slice
+  uses the OpenWrt 25.x `apk` package manager.
 - **snort3** — opt-in passive IDS slice. It installs the engine, converges a
   per-host `snort.lua`, refreshes the selected rule set, validates with
   `snort -T` and enables the service; it does not wire inline IPS/NFQUEUE.
@@ -169,10 +179,13 @@ key until `FORCE=1` is passed, so verify them before overriding.
 
 Bake into the image only a first-boot management IP/interface, the packages the
 operator chose and LuCI. The management credential is not baked: set the root
-password once via LuCI/console, then put the same value in `vault_user_root_pam_password`
-if Ansible should fall back to password auth. The `system` slice installs only
-the root SSH public key (`users.root.ssh.public_key`); it never writes the root
-password to the device. Everything else
+password once via LuCI/console, then put the same value in
+`vault_user_root_pam_password` if Ansible should fall back to password auth.
+The `system` slice installs the root SSH public key
+(`users.root.ssh.public_key`) and sets the root password from
+`vault_user_root_pam_password` only when the device has none (empty, locked or
+`*` hash in `/etc/shadow`); an existing root password is left untouched.
+Everything else
 — PPPoE, VLANs, hostname/timezone, IPv6, firewall, wireless, DHCP/DNS, AdGuard
 Home, honk, openNDS and extra packages — is owned by the slice roles. See
 [docs/firmware.md](docs/firmware.md).
@@ -188,7 +201,7 @@ Home, honk, openNDS and extra packages — is owned by the slice roles. See
 | `make dry-run` | `--check --diff` preview (templates and modules; bootstrap/package installs/Python service helpers are skipped) |
 | `make prep` | Scaffold `host_vars/<HOST>` from `example/` and its inventory entry (`IP=`); `HOST` is implied when the inventory holds one device; creates the vault password on first use |
 | `make edit` / `make view` | Edit / view a per-host vault (`view` shows all inventory hosts when `HOST=` is omitted; `edit` implies the host when the inventory holds one device) |
-| `make hostkeys` | Trust/refresh every inventory host's SSH host key in `~/.ssh/known_hosts` |
+| `make hostkeys` | Trust/refresh SSH host keys in `~/.ssh/known_hosts` for deployable inventory hosts (`is_test_host: true` skipped unless named with `HOST=`) |
 | `make print` | Print the resolved host vars (vault decrypted); `HOST=` if not single-host |
 
 Validation is the internal `make lint` (playbook syntax check + `ansible-lint`

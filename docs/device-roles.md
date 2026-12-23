@@ -36,14 +36,17 @@ Every slice is its own role and has a per-host enable toggle, applied as the
 `playbooks/openwrt.yml`. The toggles are `network.enabled`,
 `system_enabled`, `packages_enabled`, `wireless.enabled`, `dhcp.enabled`,
 `firewall.enabled` (core) and `adguardhome_enabled`, `honk.enabled`,
-`mdns_repeater.enabled`, `opennds.enabled`, `monitoring_enabled` (services). See
-[services.md](services.md). Turn `network.enabled` off while the device is being
+`mdns_repeater.enabled`, `opennds.enabled`, `monitoring_enabled`,
+`snort3.enabled`, `usteer.enabled`, `traffic.enabled`, `external_proxy.enabled`
+(services). See [services.md](services.md). Turn `network.enabled` off while the
+device is being
 migrated to other hardware or its VLAN topology is unknown, so a full deploy
 keeps the running network; the other core toggles stay independent.
 
 Disabling a slice never reverts the device. A disabled **service** slice
-(`adguardhome`, `honk`, `mdns_repeater`, `opennds`, `snort3`, `monitoring`)
-stops and disables its service(s) through the `teardown` role. A disabled **core** slice
+(`adguardhome`, `honk`, `mdns_repeater`, `opennds`, `monitoring`, `snort3`,
+`usteer`, `traffic`, `external_proxy`) stops and disables its service(s) through
+the `teardown` role. A disabled **core** slice
 (`network`, `system`, `packages`, `wireless`, `dhcp`, `firewall`) is no longer
 managed and keeps its last applied state; that is what makes
 `network.enabled: false` a safe way to preserve the running network while

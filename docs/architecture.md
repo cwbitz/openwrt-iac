@@ -14,14 +14,16 @@ openwrt`:
 | `packages` | `packages` | `packages_enabled` | AdGuard Home/extra packages, SQM shaping |
 | `wireless` | `wireless` | `wireless.enabled` | radio Device Configuration, per-band SSID/security/advanced/roaming |
 | `usteer` | `usteer` | `usteer.enabled` | 802.11k/v/BTM client and band steering; requires a full wpad |
-| `adguardhome` | `adguardhome` | `adguardhome_enabled` | seeds the per-host `.config/adguardhome/AdGuardHome.yaml` once; owns the AGH service state and the resolver switch |
+| `adguardhome` | `adguardhome` | `adguardhome_enabled` | converges `.config/adguardhome/AdGuardHome.yaml` to `/etc/adguardhome/adguardhome.yaml` on every run (device edits overwritten); owns the AGH service state and the resolver switch |
 | `dhcp` | `dhcp` | `dhcp.enabled` | per-zone dnsmasq instances; renders the resolver port when it owns `/etc/config/dhcp` |
 | `firewall` | `firewall` | `firewall.enabled` | default-deny zones + `firewall.rule` |
 | `mdns_repeater` | `mdns_repeater` | `mdns_repeater.enabled` | installs `mdns-repeater` and repeats mDNS between the selected VLANs |
 | `honk` | `honk` | `honk.enabled` | honk install + geo data; deploys the split per-host `.config/honk/*.dae` configuration (converge); runs the shared resolver switch and the DNS failover watcher |
 | `opennds` | `opennds` | `opennds.enabled` | captive portal, local/remote FAS |
-| `monitoring` | `monitoring` | `monitoring_enabled` | prometheus-node-exporter-lua |
+| `monitoring` | `monitoring` | `monitoring_enabled` | prometheus-node-exporter-lua, configured collectors, optional remote syslog and Snort3 engine metrics |
 | `snort3` | `snort3` | `snort3.enabled` | passive IDS: package, config, Snort rules, alert forwarding and metrics |
+| `external_proxy` | `external_proxy` | `external_proxy.enabled` | policy route selected VLANs through an external proxy, with failover watcher, DNS fallback and optional ntfy alerts |
+| `traffic` | `traffic` | `traffic.enabled` | local `nlbwmon` + `vnstat2` accounting and LuCI pages |
 
 `snort3` includes the shared `roles/fluent_bit` role when its
 `forward.enabled` is set; it is not a slice (no toggle of its own) and runs the
@@ -74,8 +76,11 @@ add one role entry (`role`, `tags`, `when: <name>_enabled`) to
 
 `apk_mirror` points the device feeds at a local mirror. The
 `helpers` task `apk_mirror` rewrites `/etc/apk/repositories.d/distfeeds.list`
-and is included by every slice that touches apk (`packages`, `honk`,
-`monitoring`) before it refreshes an index, upgrades, or installs. The default
+and is included by every role that installs apk packages before it refreshes
+an index, upgrades, or installs (`packages`, `honk`, `monitoring`,
+`mdns_repeater`, `traffic`, `snort3`, `usteer`, `external_proxy`, `fluent_bit`);
+`bootstrap`'s raw first-boot runtime install is the deliberate pre-Python
+exception. The default
 `https://mirrors.ustc.edu.cn/openwrt` measured fastest from the control LAN
 (lowest time-to-first-byte and ~3 MB/s on the 25.12 package index); NJU and
 Tencent were the runners-up. Set the knob per host to override it; an empty

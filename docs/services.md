@@ -271,10 +271,11 @@ When `network.mode` is `router` and `honk.enabled` is true, the slice installs
 hotplug) and seeds `/etc/honk/05-self-protection.dae`. The updater re-renders
 that fragment from the router's own global IPv4/IPv6 addresses as the ISP
 prefix delegation renews and reloads honk only when the content changes.
-`config.dae` includes the fragment before the operator routing rules, so the
-gateway's own addresses stay `direct(must)` across a prefix change. The updater
-is not installed in AP mode or while honk is disabled, and the generated file is
-excluded from the operator-config prune.
+The committed example `config.dae` includes `05-self-protection.dae` before the
+operator routing rules (`1*-routing.dae` / `2*-routing.dae` /
+`99-custom-routing.dae`); keep that include on every router-mode host so the
+gateway's own addresses stay `direct(must)` across a prefix change. The updater is not installed in AP mode or while honk is
+disabled, and the generated file is excluded from the operator-config prune.
 
 ### Routing extensions
 
@@ -757,22 +758,39 @@ Upgrades arrive through the feed (`apk upgrade honk`); the LuCI page is
 
 ### NFQUEUE cleanup
 
-`global.nfqueue_enable` (honk's own default is `true`) holds ambiguous
-forwarded LAN UDP in NFQUEUE — honk owns the `inet honk_nfqueue` table (queue
-320). The table is reclaimed when honk starts, but a stopped or crashed honk
-leaves it behind and queued LAN UDP is dropped while no listener exists. While
-`honk.enabled`, the role also installs `honk-nfqueue-guard`: a procd service
-that watches the `honk-core` process, procd's service state and the kernel's
-NFQUEUE listener list. It deletes the table once honk is gone (both signals
-down for two 5-second polls, ~10 seconds) or once a live honk has not consumed
-queue 320 for 30 seconds (a wedged process). Stopping honk therefore costs at
-most ~10 seconds of those packets, and neither a crash nor a stuck process
-leaves the table blackholing LAN UDP. The guard is harmless when
-`nfqueue_enable` is `false` (the table never exists).
+`honk.nfqueue_enabled` (default `false`) is the operator gate. When enabled, the
+role asserts `/etc/honk/global.dae` has `nfqueue_enable: true` and installs
+`honk-nfqueue-guard`; with the knob off it removes the guard. NFQUEUE holds
+ambiguous forwarded LAN UDP while honk owns the `inet honk_nfqueue` table
+(queue 320). The table is reclaimed when honk starts, but a stopped or crashed
+honk leaves it behind and queued LAN UDP is dropped while no listener exists.
+The procd guard watches the `honk-core` process, procd's service state and the
+kernel's NFQUEUE listener list: it deletes the table once honk is gone (both
+signals down for two 5-second polls, ~10 seconds) or once a live honk has not
+consumed queue 320 for 30 seconds (a wedged process). Stopping honk therefore
+costs at most ~10 seconds of those packets, and neither a crash nor a stuck
+process leaves the table blackholing LAN UDP.
 
 honk is still alpha and attaches TC/cgroup hooks to the forwarding path on its
 first start, so keep console or LuCI access available while enabling it on a
 router that carries the management path.
+
+## Monitoring (`monitoring.enabled`)
+
+Installs `prometheus-node-exporter-lua` plus one collector package per entry in
+`monitoring.collectors` (for example `netstat`, `filesystem`, `openwrt`,
+`ethtool`). The exporter's listen interface
+(`monitoring.prometheus-node-exporter-lua.main.listen_interface`, default
+`lan`) and port (9100) are rendered via UCI for the central Prometheus.
+
+- `monitoring.system.log_ip` / `log_proto` (default `""` / `udp`) forward logd
+  syslog to the central collector on port 5514 when `log_ip` is set.
+- `snort3.metrics: true` with `snort3.enabled` installs
+  `/usr/lib/openwrt-iac/engine-metrics.py` and the `engine.lua` collector to
+  publish Snort3 engine metrics through the node exporter; when unavailable the
+  helper files are removed.
+- The teardown slice stops/disables the exporter when `monitoring.enabled` is
+  false.
 
 ## Snort3 IDS (`snort3.enabled`)
 
@@ -922,9 +940,12 @@ and disables the service and removes the hook through the `teardown` role.
 
 ## Traffic accounting (`traffic.enabled`)
 
-Installs `nlbwmon` and `vnstat2` and keeps their databases on persistent
-storage:
+Installs `nlbwmon`, `luci-app-nlbwmon`, `vnstat2` and `luci-app-vnstat2` and
+keeps their databases on persistent storage:
 
+- `traffic.nlbwmon.enabled` and `traffic.vnstat.enabled` (both default `true`)
+  toggle each service independently: disabling one stops and disables only that
+  daemon and leaves the other running.
 - `traffic.nlbwmon.database_directory` defaults to `/etc/nlbwmon`; nlbwmon
   accounts per-host bytes from conntrack.
 - `traffic.vnstat.interface` is the raw `/etc/config/vnstat` interface list
