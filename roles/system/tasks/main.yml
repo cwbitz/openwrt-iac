@@ -2,13 +2,17 @@
 - name: Fail when SSH password auth is disabled without an installed key
   ansible.builtin.assert:
     that:
-      - users.root.ssh.public_key | default('', true) | string | trim | length > 0
+      - >-
+        (users.root.ssh.public_key | default('', true) | string | trim | length > 0)
+        or (users.root.ssh.private_key | default('', true) | string | trim | length > 0)
     fail_msg: >-
-      system_password_auth is false but users.root.ssh.public_key is empty: the
-      device would reject password logins after this run and no key would be
-      installed. Set users.root.ssh.public_key (and system_password_auth: true on
-      the first run until the key is verified), or set system_password_auth:
-      true to keep password login.
+      system_password_auth is false but users.root.ssh.public_key and
+      users.root.ssh.private_key are both empty: the device would reject
+      password logins after this run and no key would be installed. Set
+      users.root.ssh.public_key (and system_password_auth: true on the first
+      run until the key is verified), point users.root.ssh.private_key at an
+      already installed key, or set system_password_auth: true to keep password
+      login.
     quiet: true
   when: not (system_password_auth | bool)
 
@@ -141,6 +145,8 @@
   when:
     - not (ansible_check_mode | default(false))
     - system_root_hash.stdout | default('', true) | trim in ['', '!', '*', '!!', '!*']
+    - (users.root.ssh.public_key | default('', true) | string | trim | length) == 0
+    - (users.root.ssh.private_key | default('', true) | string | trim | length) == 0
 
 - name: Set the root password when the system has none
   ansible.builtin.command:
@@ -150,6 +156,8 @@
   when:
     - not (ansible_check_mode | default(false))
     - system_root_hash.stdout | default('', true) | trim in ['', '!', '*', '!!', '!*']
+    - (users.root.ssh.public_key | default('', true) | string | trim | length) == 0
+    - (users.root.ssh.private_key | default('', true) | string | trim | length) == 0
   changed_when: true
 
 - name: Keep the managed hostname in /etc/hosts

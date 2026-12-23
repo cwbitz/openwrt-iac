@@ -1,6 +1,2 @@
 ---
-users:
-  root:
-    ssh:
-      public_key: ""
-      private_key: ""
+users: {}
