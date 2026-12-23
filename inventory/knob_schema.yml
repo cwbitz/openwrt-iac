@@ -5,12 +5,12 @@ operator_knob_schema:
     users is not defined
     or ((users is mapping)
         and ((users.keys() | difference(['root']) | length) == 0)
-        and (users.root is mapping)
-        and ((users.root.keys() | difference(['ssh']) | length) == 0)
-        and (users.root.ssh is mapping)
-        and ((users.root.ssh.keys() | difference(['public_key', 'private_key']) | length) == 0)
-        and ((users.root.ssh.public_key | default('', true)) is string)
-        and ((users.root.ssh.private_key | default('', true)) is string))
+        and ((users.root | default({}, true)) is mapping)
+        and (((users.root | default({}, true)).keys() | difference(['ssh']) | length) == 0)
+        and ((((users.root | default({}, true)).ssh | default({}, true)) is mapping))
+        and ((((users.root | default({}, true)).ssh | default({}, true)).keys() | difference(['public_key', 'private_key']) | length) == 0)
+        and ((((users.root | default({}, true)).ssh | default({}, true)).public_key | default('', true)) is string)
+        and ((((users.root | default({}, true)).ssh | default({}, true)).private_key | default('', true)) is string))
   monitoring: "monitoring is not defined or monitoring is mapping"
   system: "system is not defined or system is mapping"
   firewall: "firewall is not defined or firewall is mapping"

@@ -16,11 +16,7 @@
 # Test-purpose host: `make deploy` without HOST skips it; an explicit
 # HOST=<name> still deploys it.
 is_test_host: false
-users:
-  root:
-    ssh:
-      public_key: ''
-      private_key: ''
+users: {}
 system:
   system:
     hostname: OpenWrt
