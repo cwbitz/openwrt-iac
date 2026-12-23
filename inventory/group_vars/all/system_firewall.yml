@@ -1,7 +1,7 @@
 ---
 # Raw UCI tree: /etc/config/system (system, ntp, luci) and /etc/config/dropbear.
 system_defaults:
-  enabled: true
+  enable: true
   system:
     hostname: OpenWrt
     zonename: Asia/Shanghai
@@ -18,7 +18,7 @@ system_defaults:
     RootPasswordAuth: "off"
 
 system_cfg: "{{ system | default({}, true) | uci_system(system_defaults) }}"
-system_enabled: "{{ system_cfg.enabled }}"
+system_enable: "{{ system_cfg.enable }}"
 hostname: "{{ system_cfg.hostname }}"
 timezone: "{{ system_cfg.timezone }}"
 timezone_code: "{{ system_cfg.timezone_code }}"
@@ -29,11 +29,11 @@ system_password_auth: "{{ system_cfg.password_auth }}"
 
 # Raw UCI firewall sections: /etc/config/firewall rule[] / redirect[].
 firewall_defaults:
-  enabled: true
+  enable: true
   rule: []
   redirect: []
 
 firewall_cfg: "{{ firewall | default({}, true) | uci_firewall(firewall_defaults) }}"
-firewall_enabled: "{{ firewall_cfg.enabled }}"
+firewall_enable: "{{ firewall_cfg.enable }}"
 firewall_custom_rules: "{{ firewall_cfg.custom_rules }}"
 firewall_custom_redirects: "{{ firewall_cfg.custom_redirects }}"

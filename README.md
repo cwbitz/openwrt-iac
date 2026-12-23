@@ -31,7 +31,7 @@ Each concern is a slice with its own enable toggle and `--tags` value:
 - **wireless** — regulatory domain, per-band txpower, multi-SSID APs with client
   isolation and optional 802.11r/k/v roaming.
 - **usteer** — optional 802.11k/v/BTM client and band steering; requires
-  `wireless.enabled` and a full wpad.
+  `wireless.enable` and a full wpad.
 - **dhcp** — per-zone dnsmasq, per-zone DHCP and cross-zone name resolution.
 - **firewall** — hardened defaults, per-zone policies, a forwarding matrix and
   explicit WAN/KID/GUEST/PROD/DEV/IOT rules (permissive LAN-only in AP mode).
@@ -129,9 +129,9 @@ settings live in each device's `inventory/host_vars/<host>/main.yml` (see
 | `network.mode` | `router` | `router` | `ap` |
 | `network.interface.wan.proto` | `pppoe` | `dhcp` (or `static`) | forced `none` |
 | `network.interface` | `192.168.x.1` | own subnets | `192.168.x.2` (same VLANs) |
-| `network.ipv6.enabled` | `true` | `false` | `false` |
-| `dhcp.enabled` | `true` | `false` | `false` |
-| `firewall.enabled` | `true` | `true` | `true` (permissive, LAN-only) |
+| `network.ipv6.enable` | `true` | `false` | `false` |
+| `dhcp.enable` | `true` | `false` | `false` |
+| `firewall.enable` | `true` | `true` | `true` (permissive, LAN-only) |
 | Router-only extras | SQM/AdGuard | as needed | all off |
 
 Every slice has an enable toggle, overridable per host (see

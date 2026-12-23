@@ -1,19 +1,19 @@
 ---
 honk_defaults:
-  enabled: false
-  nfqueue_enabled: false
+  enable: false
+  nfqueue_enable: false
   start_at_boot: true
   lan_exclude: []
 
 honk_cfg: "{{ honk_defaults | combine(honk | default({}, true), recursive=True) }}"
-honk_enabled: "{{ honk_cfg.enabled }}"
-honk_nfqueue_enabled: "{{ honk_cfg.nfqueue_enabled }}"
+honk_enable: "{{ honk_cfg.enable }}"
+honk_nfqueue_enable: "{{ honk_cfg.nfqueue_enable }}"
 honk_start_at_boot: "{{ honk_cfg.start_at_boot }}"
 honk_geodata_base_url: "{{ honk_cfg.geodata_base_url | default('', true) | string | trim | regex_replace('/+$', '') }}"
 honk_lan_exclude: "{{ honk_cfg.lan_exclude }}"
 
 opennds_defaults:
-  enabled: false
+  enable: false
   setup:
     gatewayinterface: guest
     gatewayname: Guest WiFi
@@ -21,7 +21,7 @@ opennds_defaults:
     gatewayport: 2050
     fasport: 2080
     faspath: /fas-aes.php
-    fas_secure_enabled: 2
+    fas_secure_enable: 2
     walledgarden_fqdn_list: []
     walledgarden_port_list: []
     sessiontimeout: 1440
@@ -33,13 +33,13 @@ opennds_defaults:
     fup_download_throttle_rate: ""
 
 opennds_cfg: "{{ opennds | default({}, true) | uci_opennds(opennds_defaults) }}"
-opennds_enabled: "{{ opennds_cfg.enabled }}"
+opennds_enable: "{{ opennds_cfg.enable }}"
 opennds_interface: "{{ opennds_cfg.interface }}"
 opennds_gateway_name: "{{ opennds_cfg.gateway_name }}"
 opennds_gateway_fqdn: "{{ opennds_cfg.gateway_fqdn }}"
 opennds_gateway_port: "{{ opennds_cfg.gateway_port }}"
 opennds_fas_mode: "{{ opennds_cfg.fas_mode }}"
-opennds_fas_secure_enabled: "{{ opennds_cfg.fas_secure_enabled }}"
+opennds_fas_secure_enable: "{{ opennds_cfg.fas_secure_enable }}"
 opennds_fas_host: "{{ opennds_cfg.fas_host }}"
 opennds_fas_port: "{{ opennds_cfg.fas_port }}"
 opennds_fas_path: "{{ opennds_cfg.fas_path }}"
@@ -54,12 +54,12 @@ opennds_fup_upload_throttle_rate: "{{ opennds_cfg.fup_upload_throttle_rate }}"
 opennds_fup_download_throttle_rate: "{{ opennds_cfg.fup_download_throttle_rate }}"
 
 mdns_repeater_defaults:
-  enabled: false
+  enable: false
   main:
     interface: []
 
 mdns_repeater_cfg: "{{ mdns_repeater | default({}, true) | uci_mdns_repeater(mdns_repeater_defaults) }}"
-mdns_repeater_enabled: "{{ mdns_repeater_cfg.enabled | bool }}"
+mdns_repeater_enable: "{{ mdns_repeater_cfg.enable | bool }}"
 mdns_repeater_interfaces: "{{ mdns_repeater_cfg.interfaces }}"
 mdns_repeater_bridge_interfaces: >-
   {%- set ns = namespace(items=[]) -%}
@@ -69,25 +69,25 @@ mdns_repeater_bridge_interfaces: >-
   {{ ns.items }}
 
 traffic_defaults:
-  enabled: false
+  enable: false
   nlbwmon:
-    enabled: true
+    enable: true
     database_directory: /etc/nlbwmon
   vnstat:
-    enabled: true
+    enable: true
     interface:
       - pppoe-wan
 
 traffic_cfg: "{{ traffic | default({}, true) | uci_traffic(traffic_defaults) }}"
-traffic_enabled: "{{ traffic_cfg.enabled | bool }}"
-traffic_nlbwmon_enabled: "{{ traffic_cfg.nlbwmon.enabled | bool }}"
+traffic_enable: "{{ traffic_cfg.enable | bool }}"
+traffic_nlbwmon_enable: "{{ traffic_cfg.nlbwmon.enable | bool }}"
 traffic_nlbwmon_database_directory: "{{ traffic_cfg.nlbwmon.database_directory }}"
-traffic_vnstat_enabled: "{{ traffic_cfg.vnstat.enabled | bool }}"
+traffic_vnstat_enable: "{{ traffic_cfg.vnstat.enable | bool }}"
 traffic_vnstat_interface: "{{ traffic_cfg.vnstat.interfaces | first }}"
 traffic_vnstat_database_directory: /etc/vnstat
 
 snort3_defaults:
-  enabled: false
+  enable: false
   metrics: false
   interface: lan
   update_rules: true
@@ -97,7 +97,7 @@ snort3_defaults:
   log_rotate_days: 30
   log_rotate_max_size: "50M"
   forward:
-    enabled: false
+    enable: false
     source: /var/log/alert_json.txt
     url: ""
     format: ndjson
@@ -105,7 +105,7 @@ snort3_defaults:
     timeout: 10
 
 snort3_cfg: "{{ snort3_defaults | combine(snort3 | default({}, true), recursive=True) }}"
-snort3_enabled: "{{ snort3_cfg.enabled }}"
+snort3_enable: "{{ snort3_cfg.enable }}"
 snort3_metrics: "{{ snort3_cfg.metrics }}"
 snort3_interface: "{{ snort3_cfg.interface }}"
 snort3_update_rules: "{{ snort3_cfg.update_rules }}"
@@ -119,7 +119,7 @@ snort3_rule_url: >-
 snort3_log_rotate_days: "{{ snort3_cfg.log_rotate_days }}"
 snort3_log_rotate_max_size: "{{ snort3_cfg.log_rotate_max_size }}"
 snort3_forward: "{{ snort3_cfg.forward | default({}, true) }}"
-snort3_forward_enabled: "{{ snort3_forward.enabled | default(false) | bool }}"
+snort3_forward_enable: "{{ snort3_forward.enable | default(false) | bool }}"
 snort3_forward_source: "{{ snort3_forward.source | default('/var/log/alert_json.txt') }}"
 snort3_forward_url: "{{ snort3_forward.url | default('', true) }}"
 snort3_forward_format: "{{ snort3_forward.format | default('ndjson') }}"
@@ -127,7 +127,7 @@ snort3_forward_max_pending_bytes: "{{ (snort3_forward.max_pending_mb | default(8
 snort3_forward_timeout: "{{ snort3_forward.timeout | default(10) | int }}"
 
 sqm_defaults:
-  enabled: false
+  enable: false
   download_mbps: []
   upload_mbps: []
   shaping_factor: 0.95
@@ -136,7 +136,7 @@ sqm_defaults:
   overhead_override: ""
 
 sqm_cfg: "{{ sqm_defaults | combine(sqm | default({}, true), recursive=True) }}"
-sqm_enabled: "{{ sqm_cfg.enabled }}"
+sqm_enable: "{{ sqm_cfg.enable }}"
 sqm_speedtest_download_mbps: "{{ sqm_cfg.download_mbps }}"
 sqm_speedtest_upload_mbps: "{{ sqm_cfg.upload_mbps }}"
 sqm_shaping_factor: "{{ sqm_cfg.shaping_factor }}"
@@ -145,7 +145,7 @@ sqm_isp_vlan: "{{ sqm_cfg.isp_vlan }}"
 sqm_overhead_override: "{{ sqm_cfg.overhead_override }}"
 
 usteer_defaults:
-  enabled: false
+  enable: false
   usteer:
     network: lan
     syslog: true
@@ -162,7 +162,7 @@ usteer_defaults:
     ssid_list: []
 
 usteer_cfg: "{{ usteer | default({}, true) | uci_usteer(usteer_defaults) }}"
-usteer_enabled: "{{ usteer_cfg.enabled }}"
+usteer_enable: "{{ usteer_cfg.enable }}"
 usteer_network: "{{ usteer_cfg.network }}"
 usteer_syslog: "{{ usteer_cfg.syslog }}"
 usteer_local_mode: "{{ usteer_cfg.local_mode }}"

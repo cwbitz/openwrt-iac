@@ -156,7 +156,7 @@ A pinned channel bypasses ACS and makes both inert.
 
 | LuCI/usteer field | Knob | Status |
 | --- | --- | --- |
-| package + service | `usteer.enabled` | implemented |
+| package + service | `usteer.enable` | implemented |
 | network | `usteer.usteer.network` | implemented |
 | syslog / debug | `usteer.usteer.syslog`, `usteer.usteer.debug_level` | implemented |
 | BTM aggressiveness | `usteer.usteer.aggressiveness` | implemented |
@@ -191,9 +191,9 @@ renders the whole `/etc/config/network`.
 | General Settings → IPv4 address / netmask / gateway | `network.interface.wan.ipaddr` / `.netmask` / `.gateway` | implemented (`static` WAN and AP uplink) |
 | General Settings → Use custom DNS servers | `network.interface.wan.dns` | implemented |
 | General Settings → IPv4 address / netmask (per VLAN) | `network.interface.<zone>.ipaddr` / `.netmask` | implemented |
-| General Settings → Delegate IPv6 prefixes (WAN6) | `network.ipv6.enabled` | implemented |
+| General Settings → Delegate IPv6 prefixes (WAN6) | `network.ipv6.enable` | implemented |
 | General Settings → IPv6 assignment length / hint / suffix | role-managed (`ip6assign`, `ip6hint`, `ip6ifaceid`) | role-internal |
-| Advanced Settings → Use built-in IPv6-management (WAN6) | `network.ipv6.enabled` | implemented |
+| Advanced Settings → Use built-in IPv6-management (WAN6) | `network.ipv6.enable` | implemented |
 | Advanced Settings → IPv6 prefix filter | — | not exposed; `network.ipv6.wan6_prefix_length` only enforces the received PD limit |
 | Advanced Settings → Use gateway metric / MTU / MAC address / DNS weight | — | not exposed |
 | Post-connect uplink checks (no LuCI field) | `network.checks.require_wan` / `.require_ipv6` | implemented |
@@ -219,7 +219,7 @@ renders the whole `/etc/config/network`.
 
 ### DHCP/DNS
 
-`dhcp.enabled` gates the slice; `roles/dhcp/templates/dhcp.j2` renders
+`dhcp.enable` gates the slice; `roles/dhcp/templates/dhcp.j2` renders
 `/etc/config/dhcp` whole. There is one dnsmasq instance per active VLAN and one
 shared odhcpd section.
 
@@ -249,14 +249,14 @@ shared odhcpd section.
 | LuCI (tab → field) | Knob | Status |
 | --- | --- | --- |
 | General Settings → Start / Limit / Lease time | role-managed (`100`/`101`/`4000s`, matching the OPNsense Dnsmasq ranges `.100`–`.200`) | role-internal |
-| IPv6 Settings / IPv6 RA Settings | role-managed from `network.ipv6.enabled` and `network.interface.<zone>.ip6assign` | role-internal |
+| IPv6 Settings / IPv6 RA Settings | role-managed from `network.ipv6.enable` and `network.interface.<zone>.ip6assign` | role-internal |
 
 #### odhcpd
 
 | LuCI (tab → field) | Knob | Status |
 | --- | --- | --- |
 | General → Lease file / Lease trigger / Hosts file / PIO directory / Log level | role-managed | role-internal |
-| IPv6 RA / DHCPv6 service (per interface) | role-managed from `network.ipv6.enabled` and `network.interface.<zone>.ip6assign` | role-internal |
+| IPv6 RA / DHCPv6 service (per interface) | role-managed from `network.ipv6.enable` and `network.interface.<zone>.ip6assign` | role-internal |
 | PXE over IPv6 | — | not exposed |
 
 ### Routing
@@ -282,15 +282,15 @@ gateway on the `lan` interface, not a static route.
 ### Firewall
 
 `roles/firewall/templates/firewall.j2` renders `/etc/config/firewall` whole;
-`firewall.enabled` gates the slice. Router mode is default-deny per zone, AP
+`firewall.enable` gates the slice. Router mode is default-deny per zone, AP
 mode is fully permissive.
 
 #### General Settings
 
 | LuCI (tab → field) | Knob | Status |
 | --- | --- | --- |
-| Enable firewall | `firewall.enabled` | implemented (gates the slice) |
-| Enable IPv6 | `network.ipv6.enabled` | implemented |
+| Enable firewall | `firewall.enable` | implemented (gates the slice) |
+| Enable IPv6 | `network.ipv6.enable` | implemented |
 | Input / Output / Forward | role-managed per mode | role-internal |
 | Enable SYN-flood protection / Drop invalid packets / Flow offloading / TCP hardening | role-managed per mode | role-internal |
 
@@ -301,7 +301,7 @@ mode is fully permissive.
 | Zones (`wan` plus one per active VLAN) | role-managed from `network.interface` and `network.mode` | role-internal |
 | General Settings → Input / Output / Forward | role-managed (default-deny on a router, permissive on an AP) | role-internal |
 | General Settings → Masquerading / MSS clamping (wan) | role-managed | role-internal |
-| Advanced Settings → Covered networks | role-managed from `network.interface.<zone>.enabled` | role-internal |
+| Advanced Settings → Covered networks | role-managed from `network.interface.<zone>.enable` | role-internal |
 | Advanced Settings → Restrict to address family / conntrack helpers | — | not exposed |
 
 #### Port Forwards

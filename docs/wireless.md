@@ -34,7 +34,7 @@ Each band (`2g`, `5g`, `6g`) carries raw `wifi-device` options:
 | `beacon_int` | 15..65535 | beacon interval, normally 100 |
 | `rxldpc` / `ldpc` | boolean | Rx / Tx LDPC |
 
-`wireless.country` is the shared regulatory domain and `wireless.enabled` is
+`wireless.country` is the shared regulatory domain and `wireless.enable` is
 the slice gate. A band the hardware lacks logs a warning and is skipped; it
 never takes the other bands down.
 
@@ -115,7 +115,7 @@ empty/`allow`/`deny` value. `time_zone` falls back to the system
 network VLAN id (`lan` id 10 → `000a`).
 
 The Wi-Fi key is not an operator YAML value: it lives in the vault at
-`vault_wifi_key.<network>.<band>` (8–63 characters). While `wireless.enabled` is
+`vault_wifi_key.<network>.<band>` (8–63 characters). While `wireless.enable` is
 true, the `secrets` role generates a band's key when that band's
 `wireless.wifi-device.<band>.disabled` is false on an active interface
 (`wireless.wifi-iface.<network>.<band>.disabled: false`) and its vault entry is

@@ -438,8 +438,8 @@
 
 - name: Converge the Snort3 forwarder
   ansible.builtin.include_tasks: forward.yml
-  when: snort3_forward_enabled | bool
+  when: snort3_forward_enable | bool
 
 - name: Converge a disabled Snort3 forwarder off
   ansible.builtin.include_tasks: forward_off.yml
-  when: not (snort3_forward_enabled | bool)
+  when: not (snort3_forward_enable | bool)

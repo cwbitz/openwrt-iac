@@ -24,7 +24,7 @@
       keys: "{{ vault_wifi_key | default({}, true) }}"
       timezone_code: "{{ timezone_code }}"
       vlans: "{{ openwrt_vlans_active }}"
-      enabled_vlans: "{{ openwrt_vlans_active.keys() | list }}"
+      enable_vlans: "{{ openwrt_vlans_active.keys() | list }}"
   ansible.builtin.command:
     argv: [python3, /usr/lib/openwrt-iac/wireless.py]
     stdin: "{{ wireless_helper_payload | to_json }}"

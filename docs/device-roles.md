@@ -11,9 +11,9 @@ only in the values shown. Ready template: `inventory/host_vars/example/`
 | `network.mode` | `router` | `router` | `ap` |
 | `network.interface.wan.proto` | `pppoe` | `dhcp` (or `static`) | forced `none` |
 | `network.interface` | `192.168.x.1` | own subnets | `192.168.x.2` (same VLANs) |
-| `network.ipv6.enabled` | `true` | `false` | `false` |
-| `dhcp.enabled` | `true` | `false` | `false` |
-| `firewall.enabled` | `true` | `true` | `true` (permissive, LAN-only) |
+| `network.ipv6.enable` | `true` | `false` | `false` |
+| `dhcp.enable` | `true` | `false` | `false` |
+| `firewall.enable` | `true` | `true` | `true` (permissive, LAN-only) |
 | Router-only extras | SQM/AdGuard | as needed | all off |
 
 - **Main router** — the internet edge: terminates the WAN, routes/NATs every
@@ -25,20 +25,20 @@ only in the values shown. Ready template: `inventory/host_vars/example/`
   `network.interface.wan.proto` is forced to `none` and the firewall slice
   applies a permissive LAN-only firewall. An AP MUST use DIFFERENT management IPs than the
   main router (`192.168.x.2`). See [network.md](network.md) for the port topology.
-  With `dhcp.enabled: false` the `dhcp` slice still runs on a pure AP to stop
+  With `dhcp.enable: false` the `dhcp` slice still runs on a pure AP to stop
   and disable `dnsmasq` and `odhcpd` and to disable DHCPv4, DHCPv6, RA and NDP
   on the LAN; the main router is the only DHCP/DNS server.
 
 ## Slice toggles
 
 Every slice is its own role and has a per-host enable toggle, applied as the
-`when: <slice>_enabled | default(...) | bool` of its role entry in
-`playbooks/openwrt.yml`. The toggles are `network.enabled`,
-`system_enabled`, `packages_enabled`, `wireless.enabled`, `dhcp.enabled`,
-`firewall.enabled` (core) and `adguardhome_enabled`, `honk.enabled`,
-`mdns_repeater.enabled`, `opennds.enabled`, `monitoring_enabled`,
-`snort3.enabled`, `usteer.enabled`, `traffic.enabled`, `external_proxy.enabled`
-(services). See [services.md](services.md). Turn `network.enabled` off while the
+`when: <slice>_enable | default(...) | bool` of its role entry in
+`playbooks/openwrt.yml`. The toggles are `network.enable`,
+`system_enable`, `packages_enable`, `wireless.enable`, `dhcp.enable`,
+`firewall.enable` (core) and `adguardhome_enable`, `honk.enable`,
+`mdns_repeater.enable`, `opennds.enable`, `monitoring_enable`,
+`snort3.enable`, `usteer.enable`, `traffic.enable`, `external_proxy.enable`
+(services). See [services.md](services.md). Turn `network.enable` off while the
 device is being
 migrated to other hardware or its VLAN topology is unknown, so a full deploy
 keeps the running network; the other core toggles stay independent.
@@ -49,9 +49,9 @@ Disabling a slice never reverts the device. A disabled **service** slice
 the `teardown` role. A disabled **core** slice
 (`network`, `system`, `packages`, `wireless`, `dhcp`, `firewall`) is no longer
 managed and keeps its last applied state; that is what makes
-`network.enabled: false` a safe way to preserve the running network while
+`network.enable: false` a safe way to preserve the running network while
 migrating. A service slice whose required core slice is disabled (for example
-openNDS while `network.enabled` is false) is skipped too, preserving its
+openNDS while `network.enable` is false) is skipped too, preserving its
 running state instead of failing the run.
 
 ## Per-device secrets

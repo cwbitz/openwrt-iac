@@ -1,6 +1,6 @@
 ---
 external_proxy_defaults:
-  enabled: false
+  enable: false
   gateway: "192.168.254.2"
   transit_network: "192.168.254.0/24"
   gateway6: "2001:db8:254::2"
@@ -23,17 +23,17 @@ external_proxy_defaults:
     - dmz
   sources6: []
   failover:
-    enabled: true
+    enable: true
     monitor: ""
     interval: 5
     failures: 3
     successes: 2
     dns:
-      enabled: true
+      enable: true
       proxy: ""
       fallback: "223.5.5.5:53"
     alert:
-      enabled: false
+      enable: false
       url: ""
       topic: ""
       username: ""

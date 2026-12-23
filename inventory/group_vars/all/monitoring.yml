@@ -1,6 +1,6 @@
 ---
 monitoring_defaults:
-  enabled: true
+  enable: true
   system:
     log_ip: ""
     log_proto: udp
@@ -14,7 +14,7 @@ monitoring_defaults:
     - ethtool
 
 monitoring_cfg: "{{ monitoring | default({}, true) | uci_monitoring(monitoring_defaults) }}"
-monitoring_enabled: "{{ monitoring_cfg.enabled }}"
+monitoring_enable: "{{ monitoring_cfg.enable }}"
 monitoring_listen_interface: "{{ monitoring_cfg.interface }}"
 monitoring_collectors: "{{ monitoring_cfg.collectors }}"
 monitoring_syslog_target: "{{ monitoring_cfg.syslog_target }}"

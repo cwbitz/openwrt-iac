@@ -3,7 +3,7 @@
 # wifi-iface options per network/band. The band/network keys replace the
 # device-specific radio0/wlanN section names.
 wireless_defaults:
-  enabled: true
+  enable: true
   country: CN
   wifi-device:
     2g:
@@ -96,7 +96,7 @@ wireless_iface_defaults:
 wireless_cfg: "{{ wireless | default({}, true) | uci_wireless(wireless_defaults, wireless_iface_defaults) }}"
 wireless_radio_defaults_cfg: "{{ wireless_defaults | uci_wireless_radio_defaults }}"
 wireless_band_defaults_cfg: "{{ wireless_iface_defaults | uci_wireless_iface_defaults({}) }}"
-wireless_enabled: "{{ wireless_cfg.enabled }}"
+wireless_enable: "{{ wireless_cfg.enable }}"
 wifi_country: "{{ wireless_cfg.country }}"
 wireless_radios: "{{ wireless_cfg.radios }}"
 wireless_interfaces: "{{ wireless_cfg.interfaces }}"
@@ -107,7 +107,7 @@ wireless_band_interfaces: >-
   {%- set ns = namespace(items=[]) -%}
   {%- for interface, bands in wireless_interfaces.items() -%}
   {%-   set vlan_cfg = (network_vlans | default({}, true)).get(interface, {}) -%}
-  {%-   set interface_enabled = (interface == 'lan') or (vlan_cfg.enabled | default(false)) -%}
+  {%-   set interface_enable = (interface == 'lan') or (vlan_cfg.enable | default(false)) -%}
   {%-   for band, record in bands.items() -%}
   {%-     set merged = wireless_band_defaults_cfg | combine(record | default({}, true), recursive=True) -%}
   {%-     set radio = wireless_radios[band] | default({}, true) -%}
@@ -115,9 +115,9 @@ wireless_band_interfaces: >-
                                      'ssid': merged.ssid | default(''),
                                      'encryption': (merged.security.encryption | default('')),
                                      'config': merged,
-                                     'interface_enabled': interface_enabled,
-                                     'radio_enabled': radio.enabled | default(false),
-                                     'band_enabled': merged.enabled | default(true)}] -%}
+                                     'interface_enable': interface_enable,
+                                     'radio_enable': radio.enable | default(false),
+                                     'band_enable': merged.enable | default(true)}] -%}
   {%-   endfor -%}
   {%- endfor -%}
   {{ ns.items }}

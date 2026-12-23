@@ -213,7 +213,7 @@ def parse_radios(raw, defaults_raw):
         mode = band_mode(band, record.get("mode", "ax"))
         width = band_width(band, record.get("width", "20"))
         radios[band] = {
-            "enabled": as_bool(record.get("enabled", True), f"wireless.wifi-device.{band}.disabled"),
+            "enable": as_bool(record.get("enable", True), f"wireless.wifi-device.{band}.disabled"),
             "mode": mode,
             "channel": band_channel(band, record.get("channel", "auto")),
             "exclude_dfs": as_bool(
@@ -321,7 +321,7 @@ def band_key(keys, interface, band):
     return str(entry.get(band) or "").strip()
 
 
-def parse_interfaces(raw, network_raw, defaults_raw, keys, enabled_vlans, radios, features):
+def parse_interfaces(raw, network_raw, defaults_raw, keys, enable_vlans, radios, features):
     network = json.loads(network_raw or "{}")
     defaults = json.loads(defaults_raw or "{}")
     interfaces = {}
@@ -342,9 +342,9 @@ def parse_interfaces(raw, network_raw, defaults_raw, keys, enabled_vlans, radios
             security = cfg.get("security") or {}
             pmf = band_pmf(security, encryption, where)
             active = (
-                bool(cfg.get("enabled", True))
-                and interface in enabled_vlans
-                and bool((radios.get(band) or {}).get("enabled", False))
+                bool(cfg.get("enable", True))
+                and interface in enable_vlans
+                and bool((radios.get(band) or {}).get("enable", False))
             )
             needs_key = encryption not in ("owe", "none")
             key = band_key(keys, interface, band) if active and needs_key else ""
@@ -368,7 +368,7 @@ def parse_interfaces(raw, network_raw, defaults_raw, keys, enabled_vlans, radios
             if macaddr and macaddr != "random" and not MAC_RE.match(macaddr):
                 fail(f"{where}.macaddr must be empty, 'random' or a MAC address.")
             roaming = cfg.get("roaming") or {}
-            roaming_enabled = as_bool(roaming.get("enabled", True), f"{where}.ieee80211r")
+            roaming_enable = as_bool(roaming.get("enable", True), f"{where}.ieee80211r")
             wants_11k = as_bool(roaming.get("k", False), f"{where}.ieee80211k")
             wants_11v = (
                 str(roaming.get("time_advertisement", "disabled")).strip().lower() == "enabled"
@@ -385,7 +385,7 @@ def parse_interfaces(raw, network_raw, defaults_raw, keys, enabled_vlans, radios
             if active and encryption == "owe" and not features["full"]:
                 fail(f"{where}.encryption=owe needs full wpad (wpad-mbedtls); install it first.")
             interfaces[interface][band] = {
-                "enabled": as_bool(cfg.get("enabled", True), f"{where}.disabled"),
+                "enable": as_bool(cfg.get("enable", True), f"{where}.disabled"),
                 "ssid": as_string(cfg.get("ssid", ""), f"{where}.ssid"),
                 "hidden": as_bool(cfg.get("hidden", False), f"{where}.hidden"),
                 "wmm": as_bool(cfg.get("wmm", True), f"{where}.wmm"),
@@ -439,7 +439,7 @@ def parse_interfaces(raw, network_raw, defaults_raw, keys, enabled_vlans, radios
                     ),
                 },
                 "roaming": {
-                    "enabled": roaming_enabled,
+                    "enable": roaming_enable,
                     "mobility_domain": str(roaming.get("mobility_domain", "") or "").strip().lower(),
                     "ft_over_ds": as_bool(
                         roaming.get("ft_over_ds", False), f"{where}.ft_over_ds"
@@ -505,9 +505,9 @@ def parse_interfaces(raw, network_raw, defaults_raw, keys, enabled_vlans, radios
                         "proxy_arp": False,
                     }
                 )
-            if active and entry["roaming"]["enabled"] and not features["11r"]:
+            if active and entry["roaming"]["enable"] and not features["11r"]:
                 warn(f"{where}.ieee80211r needs 802.11r support; disabling it.")
-                entry["roaming"]["enabled"] = False
+                entry["roaming"]["enable"] = False
             if active and entry["wps"] and not features["wps"]:
                 warn(f"{where}.wps_pushbutton needs WPS support; disabling it.")
                 entry["wps"] = False
@@ -515,7 +515,7 @@ def parse_interfaces(raw, network_raw, defaults_raw, keys, enabled_vlans, radios
 
 
 def set_radio(radio, band, cfg):
-    if not cfg["enabled"]:
+    if not cfg["enable"]:
         uci("set", f"wireless.{radio}.disabled=1")
         return
     uci("set", f"wireless.{radio}.disabled=0")
@@ -596,7 +596,7 @@ def create_ap(section, radio, interface, band, cfg, timezone_code):
     uci("set", f"wireless.{section}.wmm={1 if cfg['wmm'] else 0}")
     uci("set", f"wireless.{section}.hidden={1 if cfg['hidden'] else 0}")
 
-    if roaming["enabled"]:
+    if roaming["enable"]:
         uci("set", f"wireless.{section}.ieee80211r=1")
         mobility_domain = roaming["mobility_domain"] or f"{roaming['vlan_id']:04x}"
         uci("set", f"wireless.{section}.mobility_domain={mobility_domain}")
@@ -646,13 +646,13 @@ def main():
         json.dumps(payload.get("radios", {})),
         json.dumps(payload.get("radio_defaults", {})),
     )
-    enabled_vlans = payload.get("enabled_vlans", [])
+    enable_vlans = payload.get("enable_vlans", [])
     interfaces = parse_interfaces(
         json.dumps(payload.get("interfaces", {})),
         json.dumps(payload.get("vlans", {})),
         json.dumps(payload.get("band_defaults", {})),
         payload.get("keys", {}),
-        enabled_vlans,
+        enable_vlans,
         radios,
         features,
     )
@@ -674,7 +674,7 @@ def main():
     before = export_hash("wireless")
     for band in BANDS:
         sections = detected.get(band, [])
-        if radios[band]["enabled"] and not sections:
+        if radios[band]["enable"] and not sections:
             warn(f"wireless.wifi-device.{band}.disabled is false but the device has no {band} radio; skipping it.")
         for radio in sections:
             cfg = dict(radios[band])
@@ -682,7 +682,7 @@ def main():
             set_radio(radio, band, cfg)
 
     first = {
-        band: (sections[0] if radios[band]["enabled"] else "")
+        band: (sections[0] if radios[band]["enable"] else "")
         for band, sections in detected.items()
     }
 
@@ -690,13 +690,13 @@ def main():
         uci("-q", "delete", f"wireless.{section}", check=False)
 
     for interface, bands in interfaces.items():
-        if interface not in enabled_vlans:
+        if interface not in enable_vlans:
             continue
         if not interface_exists(interface):
             warn(f"network interface '{interface}' is not configured on this device; skipping its SSIDs.")
             continue
         for band, cfg in bands.items():
-            if not cfg["enabled"] or not first.get(band):
+            if not cfg["enable"] or not first.get(band):
                 continue
             create_ap(f"w{interface}_{band}", first[band], interface, band, cfg, timezone_code)
 

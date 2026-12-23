@@ -15,7 +15,7 @@
 - name: Reject external_proxy while router honk is enabled
   ansible.builtin.assert:
     that:
-      - not (external_proxy_cfg.enabled | default(false) | bool)
+      - not (external_proxy_cfg.enable | default(false) | bool)
     fail_msg: >-
       honk and external_proxy both intercept forwarded LAN traffic; disable
       external_proxy before enabling router honk.
@@ -363,7 +363,7 @@
     - { src: honk-self-protection.sh, dest: "{{ honk_self_protection_script }}" }
     - { src: honk-self-protection.init, dest: /etc/init.d/honk-self-protection }
     - { src: honk-self-protection.hotplug, dest: /etc/hotplug.d/iface/98-honk-self-protection }
-  when: honk_self_protection_enabled | bool
+  when: honk_self_protection_enable | bool
   notify: Restart honk self-protection updater
 
 - name: Create the router-mode self-protection fragment
@@ -374,14 +374,14 @@
     group: root
     mode: "0600"
     force: false
-  when: honk_self_protection_enabled | bool
+  when: honk_self_protection_enable | bool
 
 - name: Stop the router-mode self-protection updater
   community.general.openwrt_init:
     name: honk-self-protection
     enabled: false
     state: stopped
-  when: not (honk_self_protection_enabled | bool)
+  when: not (honk_self_protection_enable | bool)
   failed_when: false
 
 - name: Remove the router-mode self-protection updater
@@ -392,7 +392,7 @@
     - /etc/init.d/honk-self-protection
     - /etc/hotplug.d/iface/98-honk-self-protection
     - "{{ honk_self_protection_script }}"
-  when: not (honk_self_protection_enabled | bool)
+  when: not (honk_self_protection_enable | bool)
 
 - name: Create the honk service section
   openwrt_uci:
@@ -413,7 +413,7 @@
   ansible.builtin.command:
     argv: ["{{ honk_self_protection_script }}"]
   changed_when: false
-  when: honk_self_protection_enabled | bool
+  when: honk_self_protection_enable | bool
 
 - name: Enable and start the honk service
   community.general.openwrt_init:
@@ -426,7 +426,7 @@
     name: honk-self-protection
     enabled: true
     state: started
-  when: honk_self_protection_enabled | bool
+  when: honk_self_protection_enable | bool
 
 - name: Read the deployed honk global configuration
   ansible.builtin.slurp:
@@ -438,9 +438,9 @@
     that:
       - (((honk_global_dae.content | b64decode)
            is search('(?m)^\s*nfqueue_enable:\s*true')) | bool)
-        == (honk_nfqueue_enabled | default(false) | bool)
+        == (honk_nfqueue_enable | default(false) | bool)
     fail_msg: >-
-      honk.nfqueue_enabled and /etc/honk/global.dae disagree. Set
+      honk.nfqueue_enable and /etc/honk/global.dae disagree. Set
       `nfqueue_enable` in the per-host .config/honk/global.dae to the same value
       as the guard switch, then re-run.
     quiet: true
@@ -451,21 +451,21 @@
   register: honk_nfqueue_table
   changed_when: false
   failed_when: false
-  when: honk_nfqueue_enabled | default(false) | bool
+  when: honk_nfqueue_enable | default(false) | bool
 
 - name: Fail when the installed honk build cannot create the nfqueue table
   ansible.builtin.assert:
     that:
       - honk_nfqueue_table.rc | default(1) == 0
     fail_msg: >-
-      honk.nfqueue_enabled is true, but the installed honk build did not create
+      honk.nfqueue_enable is true, but the installed honk build did not create
       inet honk_nfqueue. Keep nfqueue_enable false until the honk build supports
       nfqueue without breaking its loopback DNS listener.
     quiet: true
-  when: honk_nfqueue_enabled | default(false) | bool
+  when: honk_nfqueue_enable | default(false) | bool
 
 - name: Install the NFQUEUE cleanup guard
-  when: honk_nfqueue_enabled | default(false) | bool
+  when: honk_nfqueue_enable | default(false) | bool
   ansible.builtin.copy:
     src: "{{ item.src }}"
     dest: "{{ item.dest }}"
@@ -478,7 +478,7 @@
   notify: Restart nfqueue guard
 
 - name: Enable the NFQUEUE cleanup guard
-  when: honk_nfqueue_enabled | default(false) | bool
+  when: honk_nfqueue_enable | default(false) | bool
   community.general.openwrt_init:
     name: honk-nfqueue-guard
     enabled: true
@@ -486,7 +486,7 @@
   failed_when: false
 
 - name: Stop and disable the NFQUEUE cleanup guard when nfqueue is off
-  when: not (honk_nfqueue_enabled | default(false) | bool)
+  when: not (honk_nfqueue_enable | default(false) | bool)
   community.general.openwrt_init:
     name: honk-nfqueue-guard
     enabled: false
@@ -494,7 +494,7 @@
   failed_when: false
 
 - name: Remove the NFQUEUE cleanup guard when nfqueue is off
-  when: not (honk_nfqueue_enabled | default(false) | bool)
+  when: not (honk_nfqueue_enable | default(false) | bool)
   ansible.builtin.file:
     path: "{{ item }}"
     state: absent
@@ -503,7 +503,7 @@
     - /etc/init.d/honk-nfqueue-guard
 
 - name: Drop a stale NFQUEUE table when nfqueue is off
-  when: not (honk_nfqueue_enabled | default(false) | bool)
+  when: not (honk_nfqueue_enable | default(false) | bool)
   ansible.builtin.command:
     argv: [nft, delete, table, inet, honk_nfqueue]
   changed_when: false

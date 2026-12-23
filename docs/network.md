@@ -33,7 +33,7 @@ transparent proxy gateway (honk, sing-box, or any gateway that forwards the
 traffic without terminating it at the router). The service marks TCP/UDP
 packets in the `prerouting` hook with `fwmark 1`, installs
 `ip rule fwmark 0x1 lookup 100`, and puts a default route in table 100 via the
-gateway's transit address. `external_proxy.enabled` and `honk.enabled` are
+gateway's transit address. `external_proxy.enable` and `honk.enable` are
 mutually exclusive on the same host: both intercept forwarded LAN traffic, and
 the knob validation plus both roles reject the combination.
 
@@ -57,7 +57,7 @@ A marked packet that becomes local after DNAT falls through to the main table
 through `throw` routes in table 100, so NAT reflection and other local
 destinations do not take the proxy default.
 
-`external_proxy.enabled: false` stops and disables the service and removes the
+`external_proxy.enable: false` stops and disables the service and removes the
 rule, the table and the nft table.
 
 ### Failover, DNS fallback and alerts
@@ -71,14 +71,14 @@ When `external_proxy` is enabled, `external_proxy.failover` installs the
   copies the WAN's current main-table default gateway into table `table`, so
   clients keep internet access through WAN (fail-open) instead of blackholing;
   when the proxy answers again it restores the route via `gateway` / `gateway6`.
-- While `failover.dns.enabled` is true, it switches the proxy DNS upstream entry
+- While `failover.dns.enable` is true, it switches the proxy DNS upstream entry
   (`failover.dns.proxy`, defaulting to `gateway:53535` in `host:port` form) to
   `failover.dns.fallback` in AdGuard Home's `dns.upstream_dns` and in each
   dnsmasq `list server`, then restarts the affected resolver. It restores the
   proxy upstream when the proxy returns. Unrelated forwarders and local zones
   stay untouched. The switch matches `host:port` for AGH and `host#port` for
   dnsmasq.
-- When `failover.alert.enabled` is true, state transitions POST a notification
+- When `failover.alert.enable` is true, state transitions POST a notification
   to `https://<alert.url>/<alert.topic>` through `curl` (the role installs
   `curl` and `ca-bundle` only for this path). `alert.username` is optional; when
   set, the password comes from `vault_external_proxy_ntfy_password` in the host
@@ -90,21 +90,21 @@ slice or failover is disabled.
 
 ```yaml
 external_proxy:
-  enabled: true
+  enable: true
   gateway: 192.168.254.2
   # ...
   failover:
-    enabled: true
+    enable: true
     monitor: ""              # empty probes the proxy gateway
     interval: 5
     failures: 3
     successes: 2
     dns:
-      enabled: true
+      enable: true
       proxy: ""              # empty derives 192.168.254.2:53535
       fallback: 223.5.5.5:53
     alert:
-      enabled: false
+      enable: false
       url: ""
       topic: ""
       username: ""
@@ -178,7 +178,7 @@ from the AP's own subnet keeps working.
 
 ## IPv6
 
-`network.ipv6.enabled` (default `true`) is a single global switch: it gates the
+`network.ipv6.enable` (default `true`) is a single global switch: it gates the
 WAN6 DHCPv6 + prefix-delegation client, the per-VLAN `ip6assign` (only for
 interfaces whose `ip6assign` is not `0`) and router advertisements, and sets
 `firewall.disable_ipv6` plus the kernel sysctls. There is no separate per-WAN6

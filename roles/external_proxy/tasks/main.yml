@@ -2,7 +2,7 @@
 - name: Validate the proxy policy knobs
   ansible.builtin.assert:
     that:
-      - external_proxy_cfg.enabled is boolean
+      - external_proxy_cfg.enable is boolean
       - external_proxy_cfg.gateway is string and external_proxy_cfg.gateway | length > 0
       - external_proxy_cfg.transit_network is string and external_proxy_cfg.transit_network | length > 0
       - external_proxy_cfg.gateway6 is string and external_proxy_cfg.gateway6 | length > 0
@@ -19,7 +19,7 @@
       - external_proxy_cfg.exclude_sources6 is sequence and external_proxy_cfg.exclude_sources6 is not string
       - external_proxy_cfg.exclude_sources6 | length > 0
       - external_proxy_cfg.failover is mapping
-      - external_proxy_cfg.failover.enabled is boolean
+      - external_proxy_cfg.failover.enable is boolean
       - external_proxy_cfg.failover.monitor is string
       - (external_proxy_cfg.failover.monitor | trim) == ''
         or ((external_proxy_cfg.failover.monitor | trim) is match('^[A-Za-z0-9_.:-]+$'))
@@ -33,14 +33,14 @@
       - (external_proxy_cfg.failover.successes | int) >= 1
       - (external_proxy_cfg.failover.successes | int) <= 100
       - external_proxy_cfg.failover.dns is mapping
-      - external_proxy_cfg.failover.dns.enabled is boolean
+      - external_proxy_cfg.failover.dns.enable is boolean
       - external_proxy_cfg.failover.dns.proxy is string
       - (external_proxy_cfg.failover.dns.proxy | trim) == ''
         or ((external_proxy_cfg.failover.dns.proxy | trim) is match('^[A-Za-z0-9_.-]+:[0-9]{1,5}$'))
       - external_proxy_cfg.failover.dns.fallback is string
       - ((external_proxy_cfg.failover.dns.fallback | trim) is match('^[A-Za-z0-9_.-]+:[0-9]{1,5}$'))
       - external_proxy_cfg.failover.alert is mapping
-      - external_proxy_cfg.failover.alert.enabled is boolean
+      - external_proxy_cfg.failover.alert.enable is boolean
       - external_proxy_cfg.failover.alert.url is string
       - (external_proxy_cfg.failover.alert.url | trim) == ''
         or ((external_proxy_cfg.failover.alert.url | trim) is match('^https?://[^[:space:]\'\"]+$'))
@@ -50,10 +50,10 @@
       - external_proxy_cfg.failover.alert.username is string
       - (external_proxy_cfg.failover.alert.username | trim) == ''
         or ((external_proxy_cfg.failover.alert.username | trim) is match('^[A-Za-z0-9_.@-]+$'))
-      - not (external_proxy_cfg.failover.alert.enabled | bool)
+      - not (external_proxy_cfg.failover.alert.enable | bool)
         or ((external_proxy_cfg.failover.alert.url | trim | length) > 0
             and (external_proxy_cfg.failover.alert.topic | trim | length) > 0)
-      - not (external_proxy_cfg.enabled | bool and honk_enabled | default(false) | bool)
+      - not (external_proxy_cfg.enable | bool and honk_enable | default(false) | bool)
     fail_msg: >-
       external_proxy is invalid: gateway/transit_network are required, table must
       be 1-252, mark must be positive, sources must name declared VLANs,
@@ -97,7 +97,7 @@
     name: external-proxy
     enabled: true
     state: started
-  when: external_proxy_cfg.enabled | bool
+  when: external_proxy_cfg.enable | bool
 
 - name: Install the proxy policy ifup hook
   ansible.builtin.copy:
@@ -106,13 +106,13 @@
     owner: root
     group: root
     mode: "0755"
-  when: external_proxy_cfg.enabled | bool
+  when: external_proxy_cfg.enable | bool
 
 - name: Apply the external proxy policy route
   ansible.builtin.command:
     argv: [/usr/sbin/external-proxy]
   changed_when: false
-  when: external_proxy_cfg.enabled | bool
+  when: external_proxy_cfg.enable | bool
 
 - name: Ensure the external proxy failover runtime directory exists
   ansible.builtin.file:
@@ -122,8 +122,8 @@
     group: root
     mode: "0755"
   when:
-    - external_proxy_cfg.enabled | bool
-    - external_proxy_cfg.failover.enabled | bool
+    - external_proxy_cfg.enable | bool
+    - external_proxy_cfg.failover.enable | bool
 
 - name: Render the external proxy failover configuration
   ansible.builtin.template:
@@ -133,8 +133,8 @@
     group: root
     mode: "0600"
   when:
-    - external_proxy_cfg.enabled | bool
-    - external_proxy_cfg.failover.enabled | bool
+    - external_proxy_cfg.enable | bool
+    - external_proxy_cfg.failover.enable | bool
   notify: Restart proxy failover
 
 - name: Install the external proxy failover watcher
@@ -150,15 +150,15 @@
   loop_control:
     label: "{{ item.dest }}"
   when:
-    - external_proxy_cfg.enabled | bool
-    - external_proxy_cfg.failover.enabled | bool
+    - external_proxy_cfg.enable | bool
+    - external_proxy_cfg.failover.enable | bool
   notify: Restart proxy failover
 
 - name: Install curl for external proxy failover alerts
   when:
-    - external_proxy_cfg.enabled | bool
-    - external_proxy_cfg.failover.enabled | bool
-    - external_proxy_cfg.failover.alert.enabled | bool
+    - external_proxy_cfg.enable | bool
+    - external_proxy_cfg.failover.enable | bool
+    - external_proxy_cfg.failover.alert.enable | bool
     - not (ansible_check_mode | default(false))
   block:
     - name: Point the apk feeds at the configured mirror for failover alerts
@@ -182,9 +182,9 @@
     group: root
     mode: "0600"
   when:
-    - external_proxy_cfg.enabled | bool
-    - external_proxy_cfg.failover.enabled | bool
-    - external_proxy_cfg.failover.alert.enabled | bool
+    - external_proxy_cfg.enable | bool
+    - external_proxy_cfg.failover.enable | bool
+    - external_proxy_cfg.failover.alert.enable | bool
     - (external_proxy_failover_alert_password | length) > 0
   no_log: true
   notify: Restart proxy failover
@@ -194,9 +194,9 @@
     path: /etc/external-proxy/failover.password
     state: absent
   when: >-
-    not (external_proxy_cfg.enabled | bool
-         and external_proxy_cfg.failover.enabled | bool
-         and external_proxy_cfg.failover.alert.enabled | bool
+    not (external_proxy_cfg.enable | bool
+         and external_proxy_cfg.failover.enable | bool
+         and external_proxy_cfg.failover.alert.enable | bool
          and (external_proxy_failover_alert_password | length) > 0)
 
 - name: Enable and start the external proxy failover watcher
@@ -205,8 +205,8 @@
     enabled: true
     state: started
   when:
-    - external_proxy_cfg.enabled | bool
-    - external_proxy_cfg.failover.enabled | bool
+    - external_proxy_cfg.enable | bool
+    - external_proxy_cfg.failover.enable | bool
 
 - name: Check the external proxy failover init script
   ansible.builtin.stat:
@@ -220,7 +220,7 @@
     enabled: false
     state: stopped
   when:
-    - not (external_proxy_cfg.enabled | bool and external_proxy_cfg.failover.enabled | bool)
+    - not (external_proxy_cfg.enable | bool and external_proxy_cfg.failover.enable | bool)
     - external_proxy_failover_init_state.stat.exists
 
 - name: Remove the external proxy failover artifacts
@@ -234,18 +234,18 @@
     - /etc/external-proxy/failover.state
     - /etc/external-proxy/failover.password
   when: >-
-    not (external_proxy_cfg.enabled | bool
-         and external_proxy_cfg.failover.enabled | bool)
+    not (external_proxy_cfg.enable | bool
+         and external_proxy_cfg.failover.enable | bool)
 
 - name: Stop and disable the proxy policy route
   community.general.openwrt_init:
     name: external-proxy
     enabled: false
     state: stopped
-  when: not (external_proxy_cfg.enabled | bool)
+  when: not (external_proxy_cfg.enable | bool)
 
 - name: Remove the proxy policy ifup hook
   ansible.builtin.file:
     path: /etc/hotplug.d/iface/50-external-proxy
     state: absent
-  when: not (external_proxy_cfg.enabled | bool)
+  when: not (external_proxy_cfg.enable | bool)

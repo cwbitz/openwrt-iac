@@ -12,13 +12,13 @@
 - name: Select the packages owned by this slice
   ansible.builtin.set_fact:
     packages_install: >-
-      {{ (['adguardhome', 'luci-app-adguardhome'] if adguardhome_enabled | bool else [])
-         + (['coreutils-sha256sum'] if opennds_enabled | bool else [])
+      {{ (['adguardhome', 'luci-app-adguardhome'] if adguardhome_enable | bool else [])
+         + (['coreutils-sha256sum'] if opennds_enable | bool else [])
          + (['lighttpd', 'lighttpd-mod-cgi', 'lighttpd-mod-access',
              'lighttpd-mod-accesslog', 'php8-cgi', 'php8-cli', 'php8-mod-openssl']
-            if (opennds_enabled | bool and opennds_fas_mode == 'local') else [])
+            if (opennds_enable | bool and opennds_fas_mode == 'local') else [])
          + (['luci-app-attendedsysupgrade'] if install_attendedsysupgrade | bool else [])
-         + (['sqm-scripts', 'luci-app-sqm'] if sqm_enabled | bool else [])
+         + (['sqm-scripts', 'luci-app-sqm'] if sqm_enable | bool else [])
          + openwrt_extra_packages }}
 
 - name: Install the package set
@@ -36,7 +36,7 @@
     owner: root
     group: root
     mode: "0755"
-  when: sqm_enabled | bool
+  when: sqm_enable | bool
   notify: Restart SQM
 
 - name: Install openNDS without running its post-install service enable
@@ -44,7 +44,7 @@
     argv: [apk, add, --scripts=no, opennds]
   register: packages_opennds_install
   changed_when: "'Installing opennds' in packages_opennds_install.stdout"
-  when: opennds_enabled | bool
+  when: opennds_enable | bool
 
 - name: Check whether openNDS is installed
   ansible.builtin.command:
@@ -53,7 +53,7 @@
   changed_when: false
   failed_when: false
   check_mode: false
-  when: opennds_enabled | bool
+  when: opennds_enable | bool
 
 - name: Read the openNDS gateway interface
   ansible.builtin.command:
@@ -63,7 +63,7 @@
   failed_when: false
   check_mode: false
   when:
-    - opennds_enabled | bool
+    - opennds_enable | bool
     - packages_opennds_present.rc | default(1) == 0
 
 - name: Stop openNDS until the guest interface is configured
@@ -73,7 +73,7 @@
     state: stopped
   failed_when: false
   when:
-    - opennds_enabled | bool
+    - opennds_enable | bool
     - packages_opennds_present.rc | default(1) == 0
     - packages_opennds_gateway.stdout | default('') | trim | length == 0
 
@@ -83,7 +83,7 @@
     enabled: false
     state: stopped
   failed_when: false
-  when: not (opennds_enabled | bool)
+  when: not (opennds_enable | bool)
 
 - name: Enable AdGuard Home when its slice is on
   community.general.openwrt_init:
@@ -91,7 +91,7 @@
     enabled: true
     state: started
   failed_when: false
-  when: adguardhome_enabled | bool
+  when: adguardhome_enable | bool
 
 - name: Configure Attended Sysupgrade
   openwrt_uci:
@@ -168,7 +168,7 @@
     packages_sqm_link_layer: "{{ 'atm' if sqm_link_type == 'adsl' else 'ethernet' }}"
     packages_sqm_mpu: "{{ 0 if sqm_link_type == 'adsl' else 84 }}"
   when:
-    - sqm_enabled | bool
+    - sqm_enable | bool
     - sqm_speedtest_download_mbps | length > 0
     - sqm_speedtest_upload_mbps | length > 0
 
@@ -180,7 +180,7 @@
   failed_when: false
   check_mode: false
   when:
-    - sqm_enabled | bool
+    - sqm_enable | bool
     - sqm_speedtest_download_mbps | length > 0
     - sqm_speedtest_upload_mbps | length > 0
 
@@ -191,7 +191,7 @@
           | regex_search('dev\s+(\S+)', '\1') | default([], true)
           | first | default('')) }}
   when:
-    - sqm_enabled | bool
+    - sqm_enable | bool
     - sqm_speedtest_download_mbps | length > 0
     - sqm_speedtest_upload_mbps | length > 0
     - (packages_default_route | default({})).stdout | default('') | length > 0
@@ -227,7 +227,7 @@
   loop_control:
     label: "{{ item.key }}"
   when:
-    - sqm_enabled | bool
+    - sqm_enable | bool
     - sqm_speedtest_download_mbps | length > 0
     - sqm_speedtest_upload_mbps | length > 0
     - (packages_default_route | default({})).stdout | default('') | length > 0
@@ -237,7 +237,7 @@
   ansible.builtin.fail:
     msg: "unable to detect the WAN interface for SQM."
   when:
-    - sqm_enabled | bool
+    - sqm_enable | bool
     - sqm_speedtest_download_mbps | length > 0
     - sqm_speedtest_upload_mbps | length > 0
     - (packages_default_route | default({})).stdout | default('') | length == 0
@@ -246,7 +246,7 @@
   ansible.builtin.debug:
     msg: "WARNING: SQM speed-test baselines are empty; skipping SQM setup."
   when:
-    - sqm_enabled | bool
+    - sqm_enable | bool
     - (sqm_speedtest_download_mbps | length == 0) or (sqm_speedtest_upload_mbps | length == 0)
 
 - name: Enable the SQM service
@@ -255,7 +255,7 @@
     enabled: true
   failed_when: false
   when:
-    - sqm_enabled | bool
+    - sqm_enable | bool
     - sqm_speedtest_download_mbps | length > 0
     - sqm_speedtest_upload_mbps | length > 0
     - (packages_default_route | default({})).stdout | default('') | length > 0

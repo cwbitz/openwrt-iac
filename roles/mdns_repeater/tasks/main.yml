@@ -2,7 +2,7 @@
 - name: Validate the mDNS repeater interfaces
   ansible.builtin.assert:
     that:
-      - mdns_repeater_cfg.enabled is boolean
+      - mdns_repeater_cfg.enable is boolean
       - mdns_repeater_cfg.interfaces is sequence
       - mdns_repeater_cfg.interfaces is not string
       - mdns_repeater_cfg.interfaces is not mapping

@@ -121,7 +121,7 @@ def test_sqm_init_reports_the_active_queues() -> None:
 
 
 def test_pure_ap_with_ipv6_warns() -> None:
-    assert "network.mode is ap and network.ipv6.enabled is true" in read(
+    assert "network.mode is ap and network.ipv6.enable is true" in read(
         "roles/network/tasks/apply.yml"
     )
 
@@ -204,9 +204,9 @@ def test_live_regressions_cover_opennds_network_delta_and_teardown() -> None:
 def test_live_regressions_cover_opennds_core_slice_gating() -> None:
     playbook = read("playbooks/openwrt.yml")
     block = playbook.split("- role: opennds", 1)[1].split("- role:", 1)[0]
-    assert "network_enabled" in block
-    assert "firewall_enabled" in block
-    assert "dhcp_enabled" in block
+    assert "network_enable" in block
+    assert "firewall_enable" in block
+    assert "dhcp_enable" in block
 
 
 def test_live_regressions_cover_root_key_preflight_before_dropbear() -> None:
@@ -251,7 +251,7 @@ def test_live_regressions_cover_firewall_validation() -> None:
 def test_mdns_repeater_slice_is_wired() -> None:
     assert read("roles/mdns_repeater/templates/mdns_repeater.j2").splitlines()[0] == "config mdns_repeater 'main'"
     assert "mdns-repeater" in read("roles/teardown/tasks/main.yml")
-    assert "mdns_repeater_enabled" in read("playbooks/openwrt.yml")
+    assert "mdns_repeater_enable" in read("playbooks/openwrt.yml")
     assert "mdns_repeater" in read("inventory/knob_schema.yml")
     assert "mdns_repeater" in read("playbooks/validate_knobs.yml")
 

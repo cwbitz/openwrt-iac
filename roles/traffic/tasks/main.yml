@@ -31,7 +31,7 @@
     owner: root
     group: root
     mode: "0755"
-  when: traffic_nlbwmon_enabled | bool
+  when: traffic_nlbwmon_enable | bool
 
 - name: Configure nlbwmon
   openwrt_uci:
@@ -44,7 +44,7 @@
   loop_control:
     label: "{{ item.key }}"
   register: nlbwmon_config
-  when: traffic_nlbwmon_enabled | bool
+  when: traffic_nlbwmon_enable | bool
   notify: Restart nlbwmon
 
 - name: Enable nlbwmon
@@ -53,7 +53,7 @@
     enabled: true
     state: "{{ 'restarted' if (nlbwmon_config is changed) else 'started' }}"
   when:
-    - traffic_nlbwmon_enabled | bool
+    - traffic_nlbwmon_enable | bool
     - not (ansible_check_mode | default(false))
 
 - name: Disable nlbwmon
@@ -62,7 +62,7 @@
     enabled: false
     state: stopped
   when:
-    - not (traffic_nlbwmon_enabled | bool)
+    - not (traffic_nlbwmon_enable | bool)
     - not (ansible_check_mode | default(false))
 
 - name: Ensure the vnstat database directory exists
@@ -72,7 +72,7 @@
     owner: root
     group: root
     mode: "0755"
-  when: traffic_vnstat_enabled | bool
+  when: traffic_vnstat_enable | bool
 
 - name: Point vnstat at the persistent database directory
   ansible.builtin.lineinfile:
@@ -80,7 +80,7 @@
     regexp: '^DatabaseDir '
     line: 'DatabaseDir "{{ traffic_vnstat_database_directory | default("/etc/vnstat") }}"'
   register: vnstat_config
-  when: traffic_vnstat_enabled | bool
+  when: traffic_vnstat_enable | bool
   notify: Restart vnstat
 
 - name: Record the monitored interface in the vnstat UCI configuration
@@ -90,7 +90,7 @@
       - "{{ traffic_vnstat_interface }}"
     list: true
   register: vnstat_uci
-  when: traffic_vnstat_enabled | bool
+  when: traffic_vnstat_enable | bool
   notify: Restart vnstat
 
 - name: Enable vnstat
@@ -99,7 +99,7 @@
     enabled: true
     state: "{{ 'restarted' if (vnstat_config is changed or vnstat_uci is changed) else 'started' }}"
   when:
-    - traffic_vnstat_enabled | bool
+    - traffic_vnstat_enable | bool
     - not (ansible_check_mode | default(false))
 
 - name: Add the monitored interface to vnstat
@@ -108,7 +108,7 @@
   register: traffic_vnstat_add
   changed_when: "'Adding interface' in traffic_vnstat_add.stdout"
   failed_when: false
-  when: traffic_vnstat_enabled | bool
+  when: traffic_vnstat_enable | bool
 
 - name: Disable vnstat
   community.general.openwrt_init:
@@ -116,5 +116,5 @@
     enabled: false
     state: stopped
   when:
-    - not (traffic_vnstat_enabled | bool)
+    - not (traffic_vnstat_enable | bool)
     - not (ansible_check_mode | default(false))

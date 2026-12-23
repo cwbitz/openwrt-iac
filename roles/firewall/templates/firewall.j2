@@ -82,8 +82,8 @@ config rule '{{ rule.sid }}'
 {% if rule.family | default('') | length > 0 %}
 	option family '{{ rule.family }}'
 {% endif %}
-{% if rule.enabled | default('') | length > 0 %}
-	option enabled '{{ rule.enabled }}'
+{% if rule.enable | default('') | length > 0 %}
+	option enabled '{{ rule.enable }}'
 {% endif %}
 {% for type in rule.icmp_type | default([]) %}
 	list icmp_type '{{ type }}'
@@ -99,7 +99,7 @@ config rule '{{ rule.sid }}'
 {% endif %}
 
 {% endfor %}
-{% if opennds_enabled | default(false) | bool %}
+{% if opennds_enable | default(false) | bool %}
 config include 'opennds'
 	option type 'script'
 	option path '/usr/lib/opennds/restart.sh'

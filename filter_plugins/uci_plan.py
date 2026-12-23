@@ -44,7 +44,7 @@ def _map_default(where: str, value: object) -> Mapping:
 
 def _uci_system(raw: object, defaults: object) -> dict:
     cfg = _merge_dicts(defaults, raw, "system")
-    _check_keys(cfg, {"enabled", "system", "ntp", "luci", "dropbear"}, "system")
+    _check_keys(cfg, {"enable", "system", "ntp", "luci", "dropbear"}, "system")
     system = _check_keys(cfg.get("system", {}), {"hostname", "zonename", "timezone"}, "system.system")
     ntp = _check_keys(cfg.get("ntp", {}), {"server"}, "system.ntp")
     luci = _check_keys(cfg.get("luci", {}), {"mediaurlbase"}, "system.luci")
@@ -55,7 +55,7 @@ def _uci_system(raw: object, defaults: object) -> dict:
     if not isinstance(servers, list):
         _fail("system.ntp.server", "must be a list")
     return {
-        "enabled": cfg.get("enabled", True),
+        "enable": cfg.get("enable", True),
         "hostname": system.get("hostname", ""),
         "timezone": system.get("zonename", ""),
         "timezone_code": system.get("timezone", ""),
@@ -91,7 +91,7 @@ def _vlan_id_from_device(device: str, where: str) -> int:
 
 def _uci_network(raw: object, defaults: object) -> dict:
     cfg = _merge_dicts(defaults, raw, "network")
-    _check_keys(cfg, {"enabled", "mode", "interface", "devices", "globals", "ipv6", "checks"}, "network")
+    _check_keys(cfg, {"enable", "mode", "interface", "devices", "globals", "ipv6", "checks"}, "network")
     raw_ifaces = _check_keys(
         cfg.get("interface", {}),
         set((cfg.get("interface") or {}).keys()),
@@ -108,7 +108,7 @@ def _uci_network(raw: object, defaults: object) -> dict:
             item,
             {
                 "device", "proto", "ipaddr", "netmask", "gateway", "dns",
-                "ip6assign", "enabled", "dhcp", "dhcpv4", "vlan",
+                "ip6assign", "enable", "dhcp", "dhcpv4", "vlan",
             },
             where,
         )
@@ -131,7 +131,7 @@ def _uci_network(raw: object, defaults: object) -> dict:
             "id": int(vlan),
             "ipv4": item.get("ipaddr", ""),
             "netmask": item.get("netmask", netmask),
-            "enabled": item.get("enabled", True),
+            "enable": item.get("enable", True),
             "ipv6": ip6assign not in {"", "0", "none", "off", "false"},
             "dhcp": item.get("dhcp", True),
             "dhcpv4": item.get("dhcpv4", "server"),
@@ -152,7 +152,7 @@ def _uci_network(raw: object, defaults: object) -> dict:
     if not isinstance(checks, Mapping):
         _fail("network.checks", "must be a mapping")
     return {
-        "enabled": cfg.get("enabled", True),
+        "enable": cfg.get("enable", True),
         "mode": cfg.get("mode", "router"),
         "netmask": netmask,
         "interfaces": ifaces,
@@ -183,7 +183,7 @@ def _parse_address_option(entries: object) -> list[dict]:
 
 def _uci_dhcp(raw: object, defaults: object) -> dict:
     cfg = _merge_dicts(defaults, raw, "dhcp")
-    _check_keys(cfg, {"enabled", "dnsmasq", "host", "lease"}, "dhcp")
+    _check_keys(cfg, {"enable", "dnsmasq", "host", "lease"}, "dhcp")
     dnsmasq = _check_keys(
         cfg.get("dnsmasq", {}),
         {"port", "domain", "server", "address"},
@@ -209,7 +209,7 @@ def _uci_dhcp(raw: object, defaults: object) -> dict:
             "vlan": entry.get("interface", ""),
         })
     return {
-        "enabled": cfg.get("enabled", True),
+        "enable": cfg.get("enable", True),
         "dnsmasq": {
             "port": dnsmasq.get("port", "54"),
             "domain": dnsmasq.get("domain", ""),
@@ -223,7 +223,7 @@ def _uci_dhcp(raw: object, defaults: object) -> dict:
 
 def _uci_firewall(raw: object, defaults: object) -> dict:
     cfg = _merge_dicts(defaults, raw, "firewall")
-    _check_keys(cfg, {"enabled", "rule", "redirect"}, "firewall")
+    _check_keys(cfg, {"enable", "rule", "redirect"}, "firewall")
     rules = []
     for index, entry in enumerate(cfg.get("rule", []) or []):
         where = f"firewall.rule[{index}]"
@@ -231,7 +231,7 @@ def _uci_firewall(raw: object, defaults: object) -> dict:
             entry,
             {
                 "sid", "name", "src", "dest", "proto", "dest_port", "target",
-                "family", "enabled", "icmp_type", "limit", "src_ip", "dest_ip",
+                "family", "enable", "icmp_type", "limit", "src_ip", "dest_ip",
             },
             where,
         )
@@ -249,8 +249,8 @@ def _uci_firewall(raw: object, defaults: object) -> dict:
             "src_ip": entry.get("src_ip", ""),
             "dest_ip": entry.get("dest_ip", ""),
         }
-        if "enabled" in entry:
-            rule["enabled"] = entry["enabled"]
+        if "enable" in entry:
+            rule["enable"] = entry["enable"]
         if str(rule["name"]).endswith("-Allow-DHCP"):
             if rule["dest"]:
                 _fail(where, f"{rule['name']}: must be a router-input rule with dest empty")
@@ -276,7 +276,7 @@ def _uci_firewall(raw: object, defaults: object) -> dict:
             "proto": entry.get("proto", []),
             "family": entry.get("family", "ipv4"),
         })
-    return {"enabled": cfg.get("enabled", True), "custom_rules": rules, "custom_redirects": redirects}
+    return {"enable": cfg.get("enable", True), "custom_rules": rules, "custom_redirects": redirects}
 
 
 _WIRELESS_DEVICE_KEYS = {
@@ -320,7 +320,7 @@ def _wireless_device_to_internal(band: str, raw: Mapping) -> dict:
     if cell not in _CELL:
         _fail(f"{where}.cell_density", "must be 0..3 or the disabled/normal/high/very_high name")
     return {
-        "enabled": not _truthy(raw.get("disabled", False)),
+        "enable": not _truthy(raw.get("disabled", False)),
         "mode": mode,
         "channel": raw.get("channel", "auto"),
         "exclude_dfs": _truthy(raw.get("acs_exclude_dfs", False)),
@@ -354,7 +354,7 @@ def _wireless_iface_to_internal(where: str, raw: Mapping, defaults: Mapping) -> 
     macfilter = str(record.get("macfilter", "") or "").strip().lower()
     policy = "disable" if macfilter in {"", "disable"} else macfilter
     return {
-        "enabled": not _truthy(record.get("disabled", False)),
+        "enable": not _truthy(record.get("disabled", False)),
         "ssid": record.get("ssid", ""),
         "hidden": _truthy(record.get("hidden", False)),
         "wmm": _truthy(record.get("wmm", True)),
@@ -384,7 +384,7 @@ def _wireless_iface_to_internal(where: str, raw: Mapping, defaults: Mapping) -> 
             "disassoc_low_ack": _truthy(record.get("disassoc_low_ack", True)),
         },
         "roaming": {
-            "enabled": _truthy(record.get("ieee80211r", False)),
+            "enable": _truthy(record.get("ieee80211r", False)),
             "mobility_domain": record.get("mobility_domain", ""),
             "ft_over_ds": _truthy(record.get("ft_over_ds", False)),
             "ft_psk_generate_local": _truthy(record.get("ft_psk_generate_local", True)),
@@ -404,7 +404,7 @@ def _wireless_iface_to_internal(where: str, raw: Mapping, defaults: Mapping) -> 
 
 def _uci_wireless(raw: object, defaults: object, iface_defaults: object) -> dict:
     cfg = _merge_dicts(defaults, raw, "wireless")
-    _check_keys(cfg, {"enabled", "country", "wifi-device", "wifi-iface"}, "wireless")
+    _check_keys(cfg, {"enable", "country", "wifi-device", "wifi-iface"}, "wireless")
     devices = cfg.get("wifi-device", {})
     if not isinstance(devices, Mapping):
         _fail("wireless.wifi-device", "must be a mapping")
@@ -426,7 +426,7 @@ def _uci_wireless(raw: object, defaults: object, iface_defaults: object) -> dict
                 f"wireless.wifi-iface.{interface}.{band}", record, iface_defaults
             )
     return {
-        "enabled": cfg.get("enabled", True),
+        "enable": cfg.get("enable", True),
         "country": cfg.get("country", "CN"),
         "radios": radios,
         "interfaces": interfaces,
@@ -445,19 +445,19 @@ def _uci_wireless_iface_defaults(iface_defaults: object, defaults: object) -> di
 
 def _uci_mdns_repeater(raw: object, defaults: object) -> dict:
     cfg = _merge_dicts(defaults, raw, "mdns_repeater")
-    _check_keys(cfg, {"enabled", "main"}, "mdns_repeater")
+    _check_keys(cfg, {"enable", "main"}, "mdns_repeater")
     main = _check_keys(cfg.get("main", {}), {"interface"}, "mdns_repeater.main")
-    return {"enabled": cfg.get("enabled", False), "interfaces": list(main.get("interface", []) or [])}
+    return {"enable": cfg.get("enable", False), "interfaces": list(main.get("interface", []) or [])}
 
 
 def _uci_monitoring(raw: object, defaults: object) -> dict:
     cfg = _merge_dicts(defaults, raw, "monitoring")
-    _check_keys(cfg, {"enabled", "system", "prometheus-node-exporter-lua", "collectors"}, "monitoring")
+    _check_keys(cfg, {"enable", "system", "prometheus-node-exporter-lua", "collectors"}, "monitoring")
     system = _check_keys(cfg.get("system", {}), {"log_ip", "log_proto"}, "monitoring.system")
     prom = _check_keys(cfg.get("prometheus-node-exporter-lua", {}), {"main"}, "monitoring.prometheus-node-exporter-lua")
     main = _check_keys(prom.get("main", {}), {"listen_interface"}, "monitoring.prometheus-node-exporter-lua.main")
     return {
-        "enabled": cfg.get("enabled", True),
+        "enable": cfg.get("enable", True),
         "interface": main.get("listen_interface", "lan"),
         "collectors": list(cfg.get("collectors", []) or []),
         "syslog_target": system.get("log_ip", ""),
@@ -467,12 +467,12 @@ def _uci_monitoring(raw: object, defaults: object) -> dict:
 
 def _uci_opennds(raw: object, defaults: object) -> dict:
     cfg = _merge_dicts(defaults, raw, "opennds")
-    _check_keys(cfg, {"enabled", "setup"}, "opennds")
+    _check_keys(cfg, {"enable", "setup"}, "opennds")
     section = _check_keys(
         cfg.get("setup", {}),
         {
             "gatewayinterface", "gatewayname", "gatewayfqdn", "gatewayport",
-            "fasport", "faspath", "fasremotefqdn", "fas_secure_enabled",
+            "fasport", "faspath", "fasremotefqdn", "fas_secure_enable",
             "walledgarden_fqdn_list", "walledgarden_port_list", "sessiontimeout",
             "uploadrate", "downloadrate", "uploadquota", "downloadquota",
             "fup_upload_throttle_rate", "fup_download_throttle_rate",
@@ -481,13 +481,13 @@ def _uci_opennds(raw: object, defaults: object) -> dict:
     )
     remote = str(section.get("fasremotefqdn", "") or "")
     return {
-        "enabled": cfg.get("enabled", False),
+        "enable": cfg.get("enable", False),
         "interface": section.get("gatewayinterface", "guest"),
         "gateway_name": section.get("gatewayname", ""),
         "gateway_fqdn": section.get("gatewayfqdn", ""),
         "gateway_port": section.get("gatewayport", 2050),
         "fas_mode": "remote" if remote else "local",
-        "fas_secure_enabled": int(section.get("fas_secure_enabled", 2)),
+        "fas_secure_enable": int(section.get("fas_secure_enable", 2)),
         "fas_host": remote,
         "fas_port": section.get("fasport", 2080),
         "fas_path": section.get("faspath", "/fas-aes.php"),
@@ -505,7 +505,7 @@ def _uci_opennds(raw: object, defaults: object) -> dict:
 
 def _uci_usteer(raw: object, defaults: object) -> dict:
     cfg = _merge_dicts(defaults, raw, "usteer")
-    _check_keys(cfg, {"enabled", "usteer"}, "usteer")
+    _check_keys(cfg, {"enable", "usteer"}, "usteer")
     section = _check_keys(
         cfg.get("usteer", {}),
         {
@@ -516,30 +516,30 @@ def _uci_usteer(raw: object, defaults: object) -> dict:
         },
         "usteer.usteer",
     )
-    return {"enabled": cfg.get("enabled", False), **dict(section)}
+    return {"enable": cfg.get("enable", False), **dict(section)}
 
 
 
 def _uci_traffic(raw: object, defaults: object) -> dict:
     cfg = _merge_dicts(defaults, raw, "traffic")
-    _check_keys(cfg, {"enabled", "nlbwmon", "vnstat"}, "traffic")
+    _check_keys(cfg, {"enable", "nlbwmon", "vnstat"}, "traffic")
     nlbwmon = _check_keys(
         cfg.get("nlbwmon", {}),
-        {"enabled", "database_directory"},
+        {"enable", "database_directory"},
         "traffic.nlbwmon",
     )
-    vnstat = _check_keys(cfg.get("vnstat", {}), {"enabled", "interface"}, "traffic.vnstat")
+    vnstat = _check_keys(cfg.get("vnstat", {}), {"enable", "interface"}, "traffic.vnstat")
     interfaces = vnstat.get("interface", [])
     if not isinstance(interfaces, list):
         _fail("traffic.vnstat.interface", "must be a list")
     return {
-        "enabled": cfg.get("enabled", False),
+        "enable": cfg.get("enable", False),
         "nlbwmon": {
-            "enabled": nlbwmon.get("enabled", True),
+            "enable": nlbwmon.get("enable", True),
             "database_directory": nlbwmon.get("database_directory", "/etc/nlbwmon"),
         },
         "vnstat": {
-            "enabled": vnstat.get("enabled", True),
+            "enable": vnstat.get("enable", True),
             "interfaces": list(interfaces),
         },
     }

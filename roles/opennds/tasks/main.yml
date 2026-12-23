@@ -2,14 +2,14 @@
 - name: Assert the captive portal prerequisites are enabled
   ansible.builtin.assert:
     that:
-      - network_enabled | default(true) | bool
-      - firewall_enabled | default(true) | bool
-      - dhcp_enabled | default(true) | bool
+      - network_enable | default(true) | bool
+      - firewall_enable | default(true) | bool
+      - dhcp_enable | default(true) | bool
     fail_msg: >-
-      openNDS needs network.enabled, firewall.enabled and dhcp.enabled: the
+      openNDS needs network.enable, firewall.enable and dhcp.enable: the
       guest VLAN interface, its firewall zone and the DHCP leases it authorises
       clients from must exist on the device. Apply those slices first, or set
-      opennds_enabled: false.
+      opennds_enable: false.
     quiet: true
 
 - name: Assert the captive-portal interface is an enabled VLAN
@@ -100,7 +100,7 @@
     fail_msg: >-
       opennds_interface '{{ opennds_interface }}' resolves to kernel device
       '{{ opennds_iface_dev }}', which does not exist on {{ inventory_hostname }}.
-      Run the network slice (and keep network.enabled: true) before enabling the
+      Run the network slice (and keep network.enable: true) before enabling the
       captive portal.
     quiet: true
 
@@ -212,7 +212,7 @@
     - { key: fasport, value: "{{ opennds_fas_port }}" }
     - { key: faspath, value: "{{ opennds_fas_path }}" }
     - { key: faskey, value: "{{ opennds_faskey }}" }
-    - { key: fas_secure_enabled, value: "{{ opennds_fas_secure_enabled }}" }
+    - { key: fas_secure_enabled, value: "{{ opennds_fas_secure_enable }}" }
   loop_control:
     label: "{{ item.key }}"
   notify: Restart opennds

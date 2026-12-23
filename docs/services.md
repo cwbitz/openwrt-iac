@@ -1,6 +1,6 @@
 # Services
 
-Opt-in services are `<service>_enabled` toggles (default off) whose slice
+Opt-in services are `<service>_enable` toggles (default off) whose slice
 installs the package and injects/commits its config.
 
 A disabled service slice is converged off: the `teardown` role stops and
@@ -13,7 +13,7 @@ the slice starts it again.
 `openwrt_extra_packages` is ONLY for packages installed via `apk` and used
 verbatim; it installs them and does **NOT** configure them. Every package
 installed by any other means or that needs automated configuration after an
-`apk` install MUST be a service with a `<service>_enabled` toggle whose matching
+`apk` install MUST be a service with a `<service>_enable` toggle whose matching
 slice installs it and, when it has managed configuration, injects/commits that
 config. Never list such a package in `openwrt_extra_packages`.
 
@@ -25,7 +25,7 @@ choice and is NOT preset here. The role probes capabilities where it uses them
 an explicit warning when it is absent). A requested WPA mode that genuinely
 cannot work (SAE without a SAE-capable wpad) still fails loudly.
 
-## SQM (`sqm.enabled`)
+## SQM (`sqm.enable`)
 
 Installs `sqm-scripts` and `luci-app-sqm` and shapes the WAN interface with
 `cake` (`piece_of_cake.qos`). The interface is the kernel device of the default
@@ -50,7 +50,7 @@ Knobs (defaults are in `inventory/group_vars/all/services.yml`):
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `sqm.enabled` | `false` | install and run SQM |
+| `sqm.enable` | `false` | install and run SQM |
 | `download_mbps` / `upload_mbps` | `[]` | measured line rates; the minimum of the list is used |
 | `shaping_factor` | `0.95` | share of the measured rate the shaper may use (0 < x <= 1) |
 | `link_type` | `ftth` | `ftth`, `vdsl2` or `adsl`; selects the per-packet overhead preset and the link layer |
@@ -80,7 +80,7 @@ is enabled; `network.globals.packet_steering` (RPS) is compatible. The
 rates; `qosify` and `dscpclassify` are alternatives when per-DSCP policy is
 required.
 
-## usteer (`usteer.enabled`)
+## usteer (`usteer.enable`)
 
 Installs `usteer` from the system feed and renders `/etc/config/usteer`. usteer
 is the client-steering daemon: it uses hostapd's 802.11k/v/BTM to move a client
@@ -91,7 +91,7 @@ Requirements:
 
 - a full `wpad-mbedtls` (or `wpad-openssl`) and `wireless.wifi-iface.*.bss_transition: true`
   on the SSID. The role asserts the wireless role's detected `features.full`;
-  `validate_knobs.yml` also requires `wireless.enabled`;
+  `validate_knobs.yml` also requires `wireless.enable`;
 - the steering network (`usteer.usteer.network`) must be a configured network,
   and every `usteer.usteer.ssid_list` entry must be one of the wireless SSIDs.
 
@@ -100,7 +100,7 @@ Raw `/etc/config/usteer` knobs under `usteer.usteer` (defaults are in
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `usteer.enabled` | `false` | install/run usteer (teardown stops it when false) |
+| `usteer.enable` | `false` | install/run usteer (teardown stops it when false) |
 | `usteer.usteer.network` | `lan` | interface used for inter-AP state exchange |
 | `usteer.usteer.syslog` / `usteer.usteer.debug_level` | `true` / `2` | logging |
 | `usteer.usteer.local_mode` / `usteer.usteer.ipv6` | `false` | no inter-AP exchange / IPv6 exchange |
@@ -116,7 +116,7 @@ Raw `/etc/config/usteer` knobs under `usteer.usteer` (defaults are in
 usteer option; usteer's `aggressiveness` decides whether it sends BTM requests.
 A client that ignores BTM simply keeps its current band.
 
-## AdGuard Home (`adguardhome_enabled`)
+## AdGuard Home (`adguardhome_enable`)
 
 Installs AdGuard Home and **converges** `/etc/adguardhome/adguardhome.yaml` from
 `inventory/host_vars/<host>/.config/adguardhome/AdGuardHome.yaml` on every run
@@ -124,17 +124,17 @@ Installs AdGuard Home and **converges** `/etc/adguardhome/adguardhome.yaml` from
 The project owns the file, so upstreams, the private PTR resolver, filters,
 rewrites and the admin account are edited in the per-host source, not in the UI. The
 seeded YAML's `schema_version` MUST be >= the schema the installed AGH ships, or
-it crash-loops on startup. Enable it together with `dhcp.enabled` (the dhcp
+it crash-loops on startup. Enable it together with `dhcp.enable` (the dhcp
 slice moves dnsmasq off `:53`).
 
-With `adguardhome_enabled: false` and `honk.enabled: false`, dnsmasq owns `:53`
+With `adguardhome_enable: false` and `honk.enable: false`, dnsmasq owns `:53`
 but has no public upstream. Set `dhcp.dnsmasq.server` (for example
 `[223.5.5.5, 119.29.29.29]`, or the external resolver's `host#port`) so LAN
 resolution keeps working; the dhcp slice fails the run when the list is empty.
 When honk is enabled it owns the upstream and the list can stay empty.
 
 
-## honk (`honk.enabled`)
+## honk (`honk.enable`)
 
 Installs honk from the signed daeuniverse apk feed
 (`https://openwrt.daeuniverse.org/`): the slice adds the feed signing key, writes
@@ -157,7 +157,7 @@ against `/usr/share/xray`, and downloads both files from
 from a local file carries an identity-hash (`><`) world constraint that blocks
 ordinary `apk upgrade` until the constraint is replaced.
 
-`honk.geodata_base_url` is a required operator knob when `honk.enabled` is true
+`honk.geodata_base_url` is a required operator knob when `honk.enable` is true
 and has no project default: `playbooks/validate_knobs.yml` fails without it,
 and warns when it is unset on a disabled slice. The name is `base_url` because
 the role appends `/geoip.dat` and `/geosite.dat` to it; it is the directory
@@ -260,13 +260,13 @@ hook on them feeds the proxy's packets back into itself; the assertion skips
 them while still failing on a client VLAN that is missing. Leave the list empty
 on a host that runs honk itself.
 
-The slice sets `honk.config.enabled` from `honk.start_at_boot` (default `true`):
+The slice sets `honk.config.enable` from `honk.start_at_boot` (default `true`):
 the rc.d link alone does not start honk at boot, because the init script gates
 `boot()` on that UCI option.
 
 ### Router-mode self-protection
 
-When `network.mode` is `router` and `honk.enabled` is true, the slice installs
+When `network.mode` is `router` and `honk.enable` is true, the slice installs
 `honk-self-protection` (a 60-second procd poll plus the `ifup`/`ifupdate`
 hotplug) and seeds `/etc/honk/05-self-protection.dae`. The updater re-renders
 that fragment from the router's own global IPv4/IPv6 addresses as the ISP
@@ -674,7 +674,7 @@ upstream.
 
 ### LAN resolver failover
 
-`honk-dns-failover` is a procd watcher installed with `honk.enabled`. It
+`honk-dns-failover` is a procd watcher installed with `honk.enable`. It
 identifies honk's DNS endpoint from the kernel's socket-to-process mapping
 (`netstat -lnup -p`): an IPv4 UDP listener whose program is `honk-core`, with
 a wildcard bind normalized to loopback. That address+port is persisted in
@@ -691,7 +691,7 @@ position in an upstream list is assumed. It manages the LAN resolver:
   endpoint, or the marker when honk is unavailable, as a general `list server`
   entry in each `config dnsmasq` section (added when the section has none,
   replaced when it matches) and sets `noresolv`; this is the path when
-  `adguardhome_enabled` is false. A section with a different general upstream is
+  `adguardhome_enable` is false. A section with a different general upstream is
   left alone.
 
 The `dhcp`, `adguardhome` and `honk` roles share the resolver task
@@ -758,7 +758,7 @@ Upgrades arrive through the feed (`apk upgrade honk`); the LuCI page is
 
 ### NFQUEUE cleanup
 
-`honk.nfqueue_enabled` (default `false`) is the operator gate. When enabled, the
+`honk.nfqueue_enable` (default `false`) is the operator gate. When enabled, the
 role asserts `/etc/honk/global.dae` has `nfqueue_enable: true` and installs
 `honk-nfqueue-guard`; with the knob off it removes the guard. NFQUEUE holds
 ambiguous forwarded LAN UDP while honk owns the `inet honk_nfqueue` table
@@ -775,7 +775,7 @@ honk is still alpha and attaches TC/cgroup hooks to the forwarding path on its
 first start, so keep console or LuCI access available while enabling it on a
 router that carries the management path.
 
-## Monitoring (`monitoring.enabled`)
+## Monitoring (`monitoring.enable`)
 
 Installs `prometheus-node-exporter-lua` plus one collector package per entry in
 `monitoring.collectors` (for example `netstat`, `filesystem`, `openwrt`,
@@ -785,14 +785,14 @@ Installs `prometheus-node-exporter-lua` plus one collector package per entry in
 
 - `monitoring.system.log_ip` / `log_proto` (default `""` / `udp`) forward logd
   syslog to the central collector on port 5514 when `log_ip` is set.
-- `snort3.metrics: true` with `snort3.enabled` installs
+- `snort3.metrics: true` with `snort3.enable` installs
   `/usr/lib/openwrt-iac/engine-metrics.py` and the `engine.lua` collector to
   publish Snort3 engine metrics through the node exporter; when unavailable the
   helper files are removed.
-- The teardown slice stops/disables the exporter when `monitoring.enabled` is
+- The teardown slice stops/disables the exporter when `monitoring.enable` is
   false.
 
-## Snort3 IDS (`snort3.enabled`)
+## Snort3 IDS (`snort3.enable`)
 
 Installs the `snort3` and `libdaq3` packages, converges
 `inventory/host_vars/<host>/.config/snort3/snort.lua` into
@@ -849,7 +849,7 @@ configuration), which is why the seeded `snort.lua` enables `perf_monitor` at a
 
 ### Shipping Snort3 alerts off the device (`snort3.forward`)
 
-`/var/log` is tmpfs, so `snort3.forward.enabled` runs the shared `fluent_bit`
+`/var/log` is tmpfs, so `snort3.forward.enable` runs the shared `fluent_bit`
 role, which deploys Fluent Bit as the `fluent-bit` procd service. It tails
 `alert_json.txt` with the JSON parser and sends `json_lines` (as
 `application/json`, which the Fluent Bit HTTP input accepts) to `url` (Vector or
@@ -877,7 +877,7 @@ Dashboards is for the alert documents.
 (dnsmasq, honk, firewall) to the same collector, which is what puts DNS and
 system events on the IDS timeline.
 
-## openNDS (`opennds.enabled`)
+## openNDS (`opennds.enable`)
 
 A guest captive portal on `opennds.setup.gatewayinterface` (must be an enabled VLAN): the
 `packages` slice installs `opennds` with `apk add --scripts=no` (plus
@@ -888,10 +888,10 @@ The package's post-install script otherwise enables and starts openNDS with the
 default `br-lan` config before the guest interface exists, which blocks HTTP for
 clients outside its DHCP leases (LuCI included); skipping the script keeps it
 stopped until the slice has set `gatewayinterface` and the firewall hook. The
-slice requires `network.enabled`, `firewall.enabled` and `dhcp.enabled`, and
+slice requires `network.enable`, `firewall.enable` and `dhcp.enable`, and
 asserts the guest kernel device exists before it starts the service. The raw
 `opennds.setup` options select a local FAS (a PHP FAS on the router,
-`fas_secure_enabled: 2`) or a remote one (`fas_secure_enabled: 3`; set
+`fas_secure_enable: 2`) or a remote one (`fas_secure_enable: 3`; set
 `opennds.setup.fasremotefqdn` and `opennds.setup.fasport: 443`).
 `vault_opennds_faskey` is auto-generated when the slice is enabled, and the
 firewall/dhcp slices skip a captive-portal zone's blanket allows (see
@@ -913,7 +913,7 @@ the daemon when its 60-second procd term timeout would otherwise leave it
 running after the slice is disabled, removes the stale control socket, and
 discards the staged changes.
 
-## mDNS repeater (`mdns_repeater.enabled`)
+## mDNS repeater (`mdns_repeater.enable`)
 
 Installs `mdns-repeater` and renders `/etc/config/mdns_repeater`. The slice
 bridges multicast DNS between 2..5 distinct enabled VLANs, so clients on one
@@ -926,7 +926,7 @@ Knobs (defaults in `inventory/group_vars/all/services.yml`):
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `mdns_repeater.enabled` | `false` | install and run mdns-repeater |
+| `mdns_repeater.enable` | `false` | install and run mdns-repeater |
 | `mdns_repeater.main.interface` | `[]` | 2..5 distinct enabled VLANs to repeat between |
 
 The firewall remains default-deny: add router-input rules allowing UDP 5353 to
@@ -938,12 +938,12 @@ restarts the daemon when a repeated bridge device comes up or changes address,
 so its multicast memberships follow a network restart. Disabling the slice stops
 and disables the service and removes the hook through the `teardown` role.
 
-## Traffic accounting (`traffic.enabled`)
+## Traffic accounting (`traffic.enable`)
 
 Installs `nlbwmon`, `luci-app-nlbwmon`, `vnstat2` and `luci-app-vnstat2` and
 keeps their databases on persistent storage:
 
-- `traffic.nlbwmon.enabled` and `traffic.vnstat.enabled` (both default `true`)
+- `traffic.nlbwmon.enable` and `traffic.vnstat.enable` (both default `true`)
   toggle each service independently: disabling one stops and disables only that
   daemon and leaves the other running.
 - `traffic.nlbwmon.database_directory` defaults to `/etc/nlbwmon`; nlbwmon

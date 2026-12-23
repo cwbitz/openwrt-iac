@@ -256,7 +256,7 @@ def test_preflight_declared_ports_reject_unknown_keys():
 
 RADIO_DEFAULTS = {
     "2g": {
-        "enabled": True,
+        "enable": True,
         "mode": "AX",
         "channel": "auto",
         "acs_chan_bias": [],
@@ -275,7 +275,7 @@ RADIO_DEFAULTS = {
         },
     },
     "5g": {
-        "enabled": True,
+        "enable": True,
         "mode": "AX",
         "channel": "auto",
         "exclude_dfs": False,
@@ -294,7 +294,7 @@ RADIO_DEFAULTS = {
         },
     },
     "6g": {
-        "enabled": False,
+        "enable": False,
         "mode": "AX",
         "channel": "auto",
         "acs_chan_bias": [],
@@ -314,7 +314,7 @@ RADIO_DEFAULTS = {
 }
 
 BAND_DEFAULTS = {
-    "enabled": True,
+    "enable": True,
     "ssid": "",
     "security": {
         "encryption": "sae-mixed",
@@ -339,7 +339,7 @@ BAND_DEFAULTS = {
         "disassoc_low_ack": True,
     },
     "roaming": {
-        "enabled": True,
+        "enable": True,
         "mobility_domain": "",
         "ft_over_ds": False,
         "ft_psk_generate_local": True,
@@ -370,19 +370,19 @@ FULL_WPAD = {
 
 def wireless_radios():
     return {
-        "2g": {"enabled": True, "mode": "ax", "channel": "auto", "width": "20",
+        "2g": {"enable": True, "mode": "ax", "channel": "auto", "width": "20",
                "htmode": "HE20", "legacy_rates": False, "txpower": "16",
                "advanced": {"cell_density": "normal", "distance": 0,
                             "fragmentation_threshold": 0, "rts_threshold": 0,
                             "force_40mhz": False, "beacon_interval": 100,
                             "rx_ldpc": True, "tx_ldpc": True}},
-        "5g": {"enabled": True, "mode": "ax", "channel": "auto", "width": "80",
+        "5g": {"enable": True, "mode": "ax", "channel": "auto", "width": "80",
                "htmode": "HE80", "legacy_rates": False, "txpower": "19",
                "advanced": {"cell_density": "very_high", "distance": 0,
                             "fragmentation_threshold": 0, "rts_threshold": 0,
                             "force_40mhz": False, "beacon_interval": 100,
                             "rx_ldpc": True, "tx_ldpc": True}},
-        "6g": {"enabled": False, "mode": "ax", "channel": "auto", "width": "160",
+        "6g": {"enable": False, "mode": "ax", "channel": "auto", "width": "160",
                "htmode": "HE160", "legacy_rates": False, "txpower": "20",
                "advanced": {"cell_density": "very_high", "distance": 0,
                             "fragmentation_threshold": 0, "rts_threshold": 0,
@@ -395,16 +395,16 @@ def test_wireless_parses_the_declared_radios():
     wireless = load("wireless", "roles/wireless/files/wireless.py")
 
     radios = wireless.parse_radios(
-        '{"2g": {"enabled": true, "txpower": 10, "channel": 11}, "6g": {"enabled": true}}',
+        '{"2g": {"enable": true, "txpower": 10, "channel": 11}, "6g": {"enable": true}}',
         json.dumps(RADIO_DEFAULTS),
     )
 
-    assert radios["2g"]["enabled"] is True
+    assert radios["2g"]["enable"] is True
     assert radios["2g"]["txpower"] == "10"
     assert radios["2g"]["channel"] == "11"
     assert radios["2g"]["htmode"] == "HE20"
     assert radios["5g"]["htmode"] == "HE80"
-    assert radios["6g"]["enabled"] is True
+    assert radios["6g"]["enable"] is True
     assert radios["6g"]["htmode"] == "HE160"
     assert radios["2g"]["advanced"]["cell_density"] == "normal"
 
@@ -488,7 +488,7 @@ def test_wireless_parses_the_interface_hierarchy():
             "2g": {
                 "ssid": "MyWifi1",
                 "security": {"encryption": "psk2"},
-                "roaming": {"enabled": False, "k": True, "bss_transition": True},
+                "roaming": {"enable": False, "k": True, "bss_transition": True},
             },
             "5g": {"ssid": "MyWifi1", "security": {"encryption": "sae-mixed"}},
         }
@@ -507,7 +507,7 @@ def test_wireless_parses_the_interface_hierarchy():
     assert interfaces["lan"]["2g"]["ssid"] == "MyWifi1"
     assert interfaces["lan"]["2g"]["encryption"] == "psk2"
     assert interfaces["lan"]["2g"]["pmf"] == "disabled"
-    assert interfaces["lan"]["2g"]["roaming"]["enabled"] is False
+    assert interfaces["lan"]["2g"]["roaming"]["enable"] is False
     assert interfaces["lan"]["2g"]["roaming"]["bss_transition"] is True
     assert interfaces["lan"]["2g"]["roaming"]["vlan_id"] == 10
     assert interfaces["lan"]["5g"]["pmf"] == "optional"

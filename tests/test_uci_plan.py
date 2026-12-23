@@ -24,7 +24,7 @@ FILTERS = MODULE.FilterModule().filters()
 
 def system_defaults():
     return {
-        "enabled": True,
+        "enable": True,
         "system": {"hostname": "OpenWrt", "zonename": "UTC", "timezone": "UTC0"},
         "ntp": {"server": ["time.example.com"]},
         "luci": {"mediaurlbase": "/luci-static/bootstrap"},
@@ -54,8 +54,8 @@ def test_network_derives_the_vlan_from_the_raw_device_and_ip6assign():
     cfg = FILTERS["uci_network"](
         {
             "interface": {
-                "lan": {"device": "br-lan.10", "proto": "static", "ipaddr": "192.0.2.1", "ip6assign": "64", "enabled": True},
-                "guest": {"device": "br-lan.30", "proto": "static", "ipaddr": "192.0.2.30", "ip6assign": "0", "enabled": False},
+                "lan": {"device": "br-lan.10", "proto": "static", "ipaddr": "192.0.2.1", "ip6assign": "64", "enable": True},
+                "guest": {"device": "br-lan.30", "proto": "static", "ipaddr": "192.0.2.30", "ip6assign": "0", "enable": False},
                 "wan": {"proto": "dhcp"},
             }
         },
@@ -127,7 +127,7 @@ def test_wireless_maps_raw_htmode_encryption_pmf_and_roaming():
     )
     assert cfg["radios"]["2g"]["mode"] == "ax"
     assert cfg["radios"]["2g"]["width"] == "40"
-    assert cfg["radios"]["5g"]["enabled"] is False
+    assert cfg["radios"]["5g"]["enable"] is False
     assert cfg["radios"]["5g"]["exclude_dfs"] is True
     lan = cfg["interfaces"]["lan"]["2g"]
     assert lan["ssid"] == "Home"
@@ -136,7 +136,7 @@ def test_wireless_maps_raw_htmode_encryption_pmf_and_roaming():
     assert lan["security"]["pmf"] == "disabled"
     assert lan["mac_filter"] == {"policy": "allow", "list": ["02:00:00:00:00:01"]}
     assert lan["advanced"]["isolate_clients"] is True
-    assert lan["roaming"]["enabled"] is True
+    assert lan["roaming"]["enable"] is True
     assert lan["roaming"]["time_advertisement"] == "enabled"
 
 
@@ -172,8 +172,8 @@ def test_firewall_and_traffic_use_raw_option_names():
     assert firewall["custom_rules"][0]["dport"] == "22"
     assert firewall["custom_redirects"][0]["dest_port"] == "443"
     traffic = FILTERS["uci_traffic"](
-        {"enabled": True, "vnstat": {"enabled": True, "interface": ["pppoe-wan"]}},
-        {"enabled": False, "nlbwmon": {"enabled": True, "database_directory": "/etc/nlbwmon"}, "vnstat": {"enabled": True, "interface": ["pppoe-wan"]}},
+        {"enable": True, "vnstat": {"enable": True, "interface": ["pppoe-wan"]}},
+        {"enable": False, "nlbwmon": {"enable": True, "database_directory": "/etc/nlbwmon"}, "vnstat": {"enable": True, "interface": ["pppoe-wan"]}},
     )
     assert traffic["vnstat"]["interfaces"] == ["pppoe-wan"]
     with pytest.raises(ValueError, match="must be a list"):
