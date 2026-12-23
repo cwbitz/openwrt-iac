@@ -118,7 +118,7 @@ flat `<package>_<key>` names. `filter_plugins/uci_plan.py` converts the raw tree
 into the semantic `*_cfg` values the roles consume and rejects unknown keys:
 
 - `system:` — `/etc/config/system` plus `/etc/config/dropbear`:
-  `system.enabled` (slice gate), `system.system` (`hostname`, `zonename`,
+  `system.enable` (slice gate), `system.system` (`hostname`, `zonename`,
   `timezone`), `system.ntp.server` (list), `system.luci.mediaurlbase` and
   `system.dropbear` (`manage` project gate, `PasswordAuth`; the role writes both
   dropbear `PasswordAuth` and `RootPasswordAuth` from that single derived value).
@@ -128,7 +128,7 @@ into the semantic `*_cfg` values the roles consume and rejects unknown keys:
   `ip6assign` and the per-zone `enabled` gate; `wan` carries `proto`, `ipaddr`,
   `netmask`, `gateway`, `dns` (`none` is forced in AP mode). `devices` holds
   `ports`/`blackhole_vlan` (`port`/`role`/`vlan`/`native`, where `native` is a
-  trunk-only VLAN name), `globals.steering_ram_percent`, `ipv6.enabled`/
+  trunk-only VLAN name), `globals.steering_ram_percent`, `ipv6.enable`/
   `wan6_prefix_length` and `checks.require_wan`/`require_ipv6`.
 - `dhcp:` — slice gate `enabled`, raw dnsmasq options (`port`, `domain`,
   `server`, `address`) and raw `host`/`lease` section lists (`name`, `ip`,
@@ -160,10 +160,10 @@ into the semantic `*_cfg` values the roles consume and rejects unknown keys:
 
 The defaults and the adapter calls live in a committed
 `inventory/group_vars/all/<category>.yml`; the flat names the roles already use
-(`system_enabled`, `firewall_custom_rules`, ...) are derived there, so a role
+(`system_enable`, `firewall_custom_rules`, ...) are derived there, so a role
 keeps its stable internals while the operator only edits the raw nested
 mapping. Every sub-knob of a service takes effect only through that service's
-`enabled: true` gate. New knobs MUST follow this layout.
+`enable: true` gate. New knobs MUST follow this layout.
 
 ## Secrets & Local Files (Mandatory)
 
@@ -193,13 +193,13 @@ mapping. Every sub-knob of a service takes effect only through that service's
   `roles/helpers` role generates missing secrets with `openssl` on the control
   node, never rotates existing values and loads them into the run. Generate a
   secret only when its consumer is active: an interface's
-  `vault_wifi_key.<interface>.<band>` only when `wireless.enabled` is true, the
+  `vault_wifi_key.<interface>.<band>` only when `wireless.enable` is true, the
   interface is active, that band is enabled in
   `wireless.wifi-iface.<interface>.<band>` (`disabled: false`) and
   `wireless.wifi-device.<band>.disabled` is false (lan is always on), and its
   vault entry is still empty,
   `vault_opennds_faskey` only when
-  `opennds.enabled`, and `vault_honk_ui_secret` only when `honk.enabled` — see
+  `opennds.enable`, and `vault_honk_ui_secret` only when `honk.enable` — see
   [docs/wireless.md](docs/wireless.md) and [docs/services.md](docs/services.md).
 - Configuration deployment goes through `roles/helpers/tasks/seed_config.yml` in
   one mode, `converge`: every managed artifact is rebuilt from the per-host

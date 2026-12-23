@@ -30,21 +30,21 @@ not a reason to skip.
       added; the internal `make python-remove` removes exactly those, leaves
       `/etc/config/*.orig` intact, and the next `make deploy` reinstalls the
       runtime.
-- [ ] Disabling a service slice (`adguardhome_enabled`, `honk.enabled`,
-      `mdns_repeater.enabled`, `opennds.enabled`, `monitoring_enabled`,
-      `snort3.enabled`, `usteer.enabled`, `traffic.enabled`,
-      `external_proxy.enabled`) stops and disables its service(s) without
+- [ ] Disabling a service slice (`adguardhome_enable`, `honk.enable`,
+      `mdns_repeater.enable`, `opennds.enable`, `monitoring_enable`,
+      `snort3.enable`, `usteer.enable`, `traffic.enable`,
+      `external_proxy.enable`) stops and disables its service(s) without
       touching the rest; re-enabling starts them again.
-- [ ] Disabling a core slice (`network.enabled`, `system_enabled`,
-      `packages_enabled`, `wireless.enabled`, `dhcp.enabled`,
-      `firewall.enabled`) stops managing it: the last applied state keeps
+- [ ] Disabling a core slice (`network.enable`, `system_enable`,
+      `packages_enable`, `wireless.enable`, `dhcp.enable`,
+      `firewall.enable`) stops managing it: the last applied state keeps
       running (the documented way to keep a network while migrating), and
       re-enabling converges it again.
 
 ### Network, DHCP/DNS and wireless
 
 - [ ] VLANs, bridge and WAN match the declared topology; the WAN protocol
-      (PPPoE/DHCP/static/none) comes up and IPv6 follows `network.ipv6.enabled`.
+      (PPPoE/DHCP/static/none) comes up and IPv6 follows `network.ipv6.enable`.
 - [ ] The LAN management address behaves as documented: a change away from
       `ansible_host` fails the run with one actionable message, then
       `ansible_host` is updated and the next run converges; `make hostkeys`
@@ -54,7 +54,7 @@ not a reason to skip.
 - [ ] Each `dhcp.dnsmasq.address` zone answers its A record and returns NODATA
       for AAAA (`dig @<lan-ip> AAAA <zone>` shows `NOERROR` with no answer), so
       IPv4-only resolvers (musl/Alpine containers) still use the A record.
-- [ ] With `external_proxy.enabled` and `failover.enabled`: make the proxy
+- [ ] With `external_proxy.enable` and `failover.enable`: make the proxy
       host unreachable and wait `interval * failures` seconds; table `100`'s
       IPv4/IPv6 default route changes to the WAN gateway from the main table,
       clients on proxied VLANs still reach the internet through WAN, the proxy
@@ -66,11 +66,11 @@ not a reason to skip.
 - [ ] Each per-band SSID/security/roaming setting matches the declaration; a
       client associates and gets an address. A legacy 2.4 GHz client (printer,
       plug) associates on its WPA2 band and stays reachable.
-- [ ] With `usteer.enabled`, the service is running, `bss_transition=1` is on
+- [ ] With `usteer.enable`, the service is running, `bss_transition=1` is on
       the SSID, and a dual-band client that starts on 2.4 GHz is steered to
       5 GHz (or ignores BTM and stays connected). A missing full `wpad-mbedtls`
       fails the run with an actionable message.
-- [ ] With `mdns_repeater.enabled`: `/etc/init.d/mdns-repeater` is running on
+- [ ] With `mdns_repeater.enable`: `/etc/init.d/mdns-repeater` is running on
       the declared `br-lan.<id>` interfaces, and a LAN client discovers an
       AirPrint/IPP printer on the `iot` VLAN while the printer's DNS record
       resolves and TCP 631/9100/515 reach its host.
@@ -83,14 +83,14 @@ not a reason to skip.
       (`apk` path).
 - [ ] Monitoring listens only on the declared interface and port; a probe from
       outside that interface fails.
-- [ ] With `honk.enabled`: the apk feed and `honk`/`luci-app-honk` install and a
+- [ ] With `honk.enable`: the apk feed and `honk`/`luci-app-honk` install and a
       second run reports `changed=0`.
 - [ ] A per-host `inventory/host_vars/<host>/.config/honk/*.dae` set is deployed
       to `/etc/honk/` (converge), a second run reports `changed=0`, and an edit
       made in Doona/LuCI is overwritten by the next deploy.
 - [ ] `global.dae` lists every active `br-lan.<id>` device on `lan_interface`,
       a client on each active VLAN reaches a proxied site through the proxy exit
-      (not the WAN address), and `honk.config.enabled` is `1` so honk runs after
+      (not the WAN address), and `honk.config.enable` is `1` so honk runs after
       a reboot.
 - [ ] A `20-iptv-routing.dae` (or `wifi-call-routing.dae`) fragment copied into
       `inventory/host_vars/<host>/.config/honk/` is deployed and loaded after
@@ -99,17 +99,17 @@ not a reason to skip.
 - [ ] A domain routed to a proxy group resolves through that group's DoH
       upstream (`dns.routing.request` mirrors `routing`); a direct/CN domain
       resolves through AliDNS.
-- [ ] With `honk.nfqueue_enabled: true` and `nfqueue_enable: true` in
+- [ ] With `honk.nfqueue_enable: true` and `nfqueue_enable: true` in
       `global.dae`: stopping honk (`/etc/init.d/honk stop`)
       removes `inet honk_nfqueue` within ~10 seconds (the `honk-nfqueue-guard`
       procd service) and LAN UDP resumes; a SIGKILLed but wedged honk is
       cleaned up within ~30 seconds; starting honk recreates the table.
-- [ ] With `honk.enabled`: stopping honk leaves LAN DNS resolving
+- [ ] With `honk.enable`: stopping honk leaves LAN DNS resolving
       (`fallback_dns` answers, then `honk-dns-failover` replaces the endpoint it
       confirmed from `netstat -p` with AliDNS within ~10 seconds) instead of
       blackholing the LAN; starting honk moves the resolver back to the endpoint
       honk actually listens on and resolution to its proxy groups.
-- [ ] With `honk.enabled` and `adguardhome_enabled: false`: AGH is stopped,
+- [ ] With `honk.enable` and `adguardhome_enable: false`: AGH is stopped,
       dnsmasq moves to 53, and the same switch happens in the `config dnsmasq`
       section's general `list server` entry; a running honk that answers
       `SERVFAIL` to the watcher's probe moves to AliDNS after three probes and
@@ -121,18 +121,18 @@ not a reason to skip.
 - [ ] Restoring the local backup of the per-host `.config/honk/` inventory files
       plus `/etc/config/honk` brings an upgraded/reset device back to the same
       service state.
-- [ ] With `snort3.enabled`: `/etc/snort/snort.lua` matches the per-host
+- [ ] With `snort3.enable`: `/etc/snort/snort.lua` matches the per-host
       `.config/snort3/snort.lua` (a device edit is overwritten on the next
       deploy), `/etc/snort/rules/snort3.rules` is non-empty and carries the
       expected `sid:` entries, `snort -T -c /etc/snort/snort.lua` is clean, the
       `snort` service is enabled and captures on the declared interface, and a
       second run with `snort3.update_rules: false` reports `changed=0`.
-- [ ] With `snort3.enabled`: `/var/log/alert_json.txt` receives one JSON record
+- [ ] With `snort3.enable`: `/var/log/alert_json.txt` receives one JSON record
       per alert (`logread` carries the same event through `alert_syslog`),
       `snort-mgr report` summarises them, and the logrotate policy rotates
       `alert_json.txt` at `snort3.log_rotate_max_size` without stopping the
       service while `perf_monitor_base.csv` rolls at `perf_monitor.max_file_size`.
-- [ ] With `snort3.forward.enabled`: `fluent-bit` runs, the collector
+- [ ] With `snort3.forward.enable`: `fluent-bit` runs, the collector
       receives alert records,
       `/etc/fluent-bit/fluent-bit-snort3.db` advances, and
       `snort3_forward_up{engine="snort3"}` is 1 with
@@ -172,7 +172,7 @@ not a reason to skip.
       errors"), which leaves the previous ruleset running and no firewall after
       a reboot.
 - [ ] The `dhcp` slice leaves a working resolver on port 53: when
-      `adguardhome_enabled` is true, dnsmasq moves to `dhcp.dnsmasq.port` and
+      `adguardhome_enable` is true, dnsmasq moves to `dhcp.dnsmasq.port` and
       AdGuard Home must own 53. Deploying `dhcp` without `adguardhome` leaves
       53 empty and breaks DNS for every VLAN; the slice now fails the run with
       that guidance instead of reporting success.

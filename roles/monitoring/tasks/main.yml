@@ -168,7 +168,7 @@
 - name: Resolve whether an engine asked for its IDS metrics
   ansible.builtin.set_fact:
     monitoring_engine_metrics: >-
-      {{ (snort3_enabled | default(false) | bool)
+      {{ (snort3_enable | default(false) | bool)
          and (snort3_metrics | default(false) | bool) }}
   tags: [monitoring]
 

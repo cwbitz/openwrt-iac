@@ -1,7 +1,7 @@
 ---
 # Raw /etc/config/dhcp dnsmasq options (server/address) and host/lease section lists.
 dhcp_defaults:
-  enabled: true
+  enable: true
   dnsmasq:
     port: 54
     domain: internal
@@ -11,7 +11,7 @@ dhcp_defaults:
   lease: []
 
 dhcp_cfg: "{{ dhcp | default({}, true) | uci_dhcp(dhcp_defaults) }}"
-dhcp_enabled: "{{ dhcp_cfg.enabled }}"
+dhcp_enable: "{{ dhcp_cfg.enable }}"
 network_dnsmasq_port: "{{ dhcp_cfg.dnsmasq.port }}"
 network_domain_suffix: "{{ dhcp_cfg.dnsmasq.domain }}"
 dhcp_zone_addresses: "{{ dhcp_cfg.dnsmasq.addresses }}"

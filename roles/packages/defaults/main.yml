@@ -1,5 +1,5 @@
 ---
-packages_enabled: true
+packages_enable: true
 install_attendedsysupgrade: true
 attendedsysupgrade_check_for_upgrades: true
 openwrt_extra_packages: []

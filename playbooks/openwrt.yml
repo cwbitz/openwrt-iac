@@ -35,69 +35,69 @@
 
     - role: network
       tags: [network]
-      when: network_enabled | default(true) | bool
+      when: network_enable | default(true) | bool
 
     - role: system
       tags: [system]
-      when: system_enabled | default(true) | bool
+      when: system_enable | default(true) | bool
 
     - role: packages
       tags: [packages]
-      when: packages_enabled | default(true) | bool
+      when: packages_enable | default(true) | bool
 
     - role: wireless
       tags: [wireless]
-      when: wireless_enabled | default(true) | bool and not (ansible_check_mode | default(false))
+      when: wireless_enable | default(true) | bool and not (ansible_check_mode | default(false))
 
     - role: usteer
       tags: [usteer]
       when: >-
-        usteer_enabled | default(false) | bool
-        and wireless_enabled | default(true) | bool
+        usteer_enable | default(false) | bool
+        and wireless_enable | default(true) | bool
         and not (ansible_check_mode | default(false))
 
     - role: adguardhome
       tags: [adguardhome]
-      when: adguardhome_enabled | default(false) | bool and not (ansible_check_mode | default(false))
+      when: adguardhome_enable | default(false) | bool and not (ansible_check_mode | default(false))
 
     - role: dhcp
       tags: [dhcp]
       when: >-
-        (dhcp_enabled | default(true) | bool)
+        (dhcp_enable | default(true) | bool)
         or (network_mode | default('router')) == 'ap'
 
     - role: firewall
       tags: [firewall]
-      when: firewall_enabled | default(true) | bool
+      when: firewall_enable | default(true) | bool
 
     - role: mdns_repeater
       tags: [mdns_repeater]
-      when: mdns_repeater_enabled | default(false) | bool and not (ansible_check_mode | default(false))
+      when: mdns_repeater_enable | default(false) | bool and not (ansible_check_mode | default(false))
 
     - role: honk
       tags: [honk]
-      when: honk_enabled | default(false) | bool and not (ansible_check_mode | default(false))
+      when: honk_enable | default(false) | bool and not (ansible_check_mode | default(false))
 
     - role: opennds
       tags: [opennds]
       when: >-
-        opennds_enabled | default(false) | bool
-        and network_enabled | default(true) | bool
-        and firewall_enabled | default(true) | bool
-        and dhcp_enabled | default(true) | bool
+        opennds_enable | default(false) | bool
+        and network_enable | default(true) | bool
+        and firewall_enable | default(true) | bool
+        and dhcp_enable | default(true) | bool
         and not (ansible_check_mode | default(false))
 
     - role: monitoring
       tags: [monitoring]
-      when: monitoring_enabled | default(true) | bool
+      when: monitoring_enable | default(true) | bool
 
     - role: traffic
       tags: [traffic]
-      when: traffic_enabled | default(false) | bool
+      when: traffic_enable | default(false) | bool
 
     - role: snort3
       tags: [snort3]
-      when: snort3_enabled | default(false) | bool and not (ansible_check_mode | default(false))
+      when: snort3_enable | default(false) | bool and not (ansible_check_mode | default(false))
 
     - role: teardown
 

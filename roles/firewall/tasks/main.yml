@@ -71,7 +71,7 @@
     msg: >-
       The firewall slice left the host unreachable or refused a fresh
       management connection. Restore access with the device console, then fix
-      the firewall rules (or set firewall_enabled: false) before re-running.
+      the firewall rules (or set firewall_enable: false) before re-running.
   when:
     - (openwrt_firewall_restart.unreachable | default(false))
       or (openwrt_firewall_connection.failed | default(false))

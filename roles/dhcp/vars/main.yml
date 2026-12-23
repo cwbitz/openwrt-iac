@@ -1,2 +1,2 @@
 ---
-dhcp_dnsmasq_port: "{{ network_dnsmasq_port if adguardhome_enabled | default(false) | bool else 53 }}"
+dhcp_dnsmasq_port: "{{ network_dnsmasq_port if adguardhome_enable | default(false) | bool else 53 }}"

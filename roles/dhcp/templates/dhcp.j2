@@ -30,7 +30,7 @@ config dnsmasq 'dnsmasq_{{ iface }}'
 	option local '/{{ iface }}.{{ network_domain_suffix }}/'
 	option address_as_local '1'
 	option noresolv '1'
-{% if not adguardhome_enabled | bool %}
+{% if not adguardhome_enable | bool %}
 {% for upstream in dhcp_dnsmasq_upstreams | default([]) %}
 	list server '{{ upstream }}'
 {% endfor %}
@@ -45,7 +45,7 @@ config dnsmasq 'dnsmasq_{{ iface }}'
 	option nonegcache '0'
 	option ednspacket_max '1232'
 	option enable_tftp '0'
-{% if iface == opennds_interface and opennds_enabled | bool %}
+{% if iface == opennds_interface and opennds_enable | bool %}
 	list address '/{{ opennds_gateway_fqdn }}/{{ vlan.ipv4 }}'
 {% endif %}
 {% for record in dhcp_zone_addresses | default([]) %}
@@ -79,12 +79,12 @@ config dhcp '{{ iface }}'
 	list dhcp_option '6,{{ vlan.ipv4 }}'
 	list dhcp_option '15,{{ iface }}.{{ network_domain_suffix }}'
 	option dhcpv6 'disabled'
-{% if iface == opennds_interface and opennds_enabled | bool %}
+{% if iface == opennds_interface and opennds_enable | bool %}
 	list dhcp_option_force '114,http://{{ opennds_gateway_fqdn }}:{{ opennds_gateway_port }}'
 {% endif %}
 	option start '100'
 	option limit '101'
-{% if network_ipv6_enabled | bool and vlan.ipv6 | default(true) | bool %}
+{% if network_ipv6_enable | bool and vlan.ipv6 | default(true) | bool %}
 	option ra 'server'
 	option ra_slaac '1'
 	option ra_dns '0'

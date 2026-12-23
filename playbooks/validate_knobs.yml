@@ -30,7 +30,7 @@
       ansible.builtin.assert:
         that:
           - network_cfg is mapping
-          - network_cfg.enabled is boolean
+          - network_cfg.enable is boolean
           - (network_cfg.mode | string) in ['router', 'ap']
           - network_cfg.netmask is string
           - network_cfg.interfaces is mapping
@@ -46,7 +46,7 @@
           - (network_cfg.globals.steering_ram_percent | int) >= 0
           - (network_cfg.globals.steering_ram_percent | int) <= 100
           - network_cfg.ipv6 is mapping
-          - network_cfg.ipv6.enabled is boolean
+          - network_cfg.ipv6.enable is boolean
           - network_cfg.ipv6.wan6_prefix_length is number
           - not (network_cfg.ipv6.wan6_prefix_length is boolean)
           - network_cfg.checks is mapping
@@ -73,7 +73,7 @@
       ansible.builtin.assert:
         that:
           - dhcp_cfg is mapping
-          - dhcp_cfg.enabled is boolean
+          - dhcp_cfg.enable is boolean
           - dhcp_cfg.dnsmasq is mapping
           - (dhcp_cfg.dnsmasq.port | string) is match('^[0-9]+(-[0-9]+)?$')
           - (dhcp_cfg.dnsmasq.port | string | regex_replace('-[0-9]+$', '') | int) >= 1
@@ -178,7 +178,7 @@
     - name: Validate the mDNS repeater knobs
       ansible.builtin.assert:
         that:
-          - mdns_repeater_cfg.enabled | default(false) is boolean
+          - mdns_repeater_cfg.enable | default(false) is boolean
           - mdns_repeater_cfg.interfaces | default([]) is sequence
           - mdns_repeater_cfg.interfaces | default([]) is not string
           - mdns_repeater_cfg.interfaces | default([]) is not mapping
@@ -186,7 +186,7 @@
             == mdns_repeater_cfg.interfaces | default([]) | length
           - mdns_repeater_cfg.interfaces | default([])
             | difference(network_cfg.interfaces.keys() | reject('equalto', 'wan') | list) | length == 0
-          - not (mdns_repeater_cfg.enabled | default(false) | bool)
+          - not (mdns_repeater_cfg.enable | default(false) | bool)
             or ((mdns_repeater_cfg.interfaces | default([]) | length >= 2)
                 and (mdns_repeater_cfg.interfaces | default([]) | length <= 5))
         fail_msg: >-
@@ -197,10 +197,10 @@
     - name: Validate the openNDS knobs
       ansible.builtin.assert:
         that:
-          - opennds_cfg.enabled | default(false) is boolean
+          - opennds_cfg.enable | default(false) is boolean
           - opennds_cfg.interface | default('guest') is string
           - opennds_cfg.fas_mode | default('local') in ['local', 'remote']
-          - opennds_cfg.fas_secure_enabled | default(2) | int in [2, 3]
+          - opennds_cfg.fas_secure_enable | default(2) | int in [2, 3]
           - opennds_cfg.fas_port | default(2080) | int >= 1
           - opennds_cfg.fas_port | default(2080) | int <= 65535
           - opennds_cfg.walled_garden_fqdn | default([]) is sequence
@@ -213,15 +213,15 @@
     - name: Validate the AdGuard Home knob
       ansible.builtin.assert:
         that:
-          - adguardhome_enabled | default(false) is boolean
-        fail_msg: "{{ inventory_hostname }}: invalid adguardhome_enabled"
+          - adguardhome_enable | default(false) is boolean
+        fail_msg: "{{ inventory_hostname }}: invalid adguardhome_enable"
         quiet: true
 
     - name: Validate the honk knobs
       ansible.builtin.assert:
         that:
-          - (honk | default({})).enabled | default(false) is boolean
-          - (honk | default({})).nfqueue_enabled | default(false) is boolean
+          - (honk | default({})).enable | default(false) is boolean
+          - (honk | default({})).nfqueue_enable | default(false) is boolean
           - (honk | default({})).start_at_boot | default(true) is boolean
           - (honk | default({})).geodata_base_url | default('', true) is string
           - ((honk | default({})).geodata_base_url | default('', true) | string | trim) == ''
@@ -245,7 +245,7 @@
           that serves geosite.dat and geoip.dat (for example
           https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/release).
         quiet: true
-      when: honk_enabled | default(false) | bool
+      when: honk_enable | default(false) | bool
 
     - name: Warn when honk.geodata_base_url is unset while honk is disabled
       ansible.builtin.debug:
@@ -253,13 +253,13 @@
           WARNING: {{ inventory_hostname }}: honk.geodata_base_url is unset; set
           it explicitly before enabling honk.
       when:
-        - not (honk_enabled | default(false) | bool)
+        - not (honk_enable | default(false) | bool)
         - (honk | default({})).geodata_base_url | default('', true) | string | trim | length == 0
 
     - name: Validate the honk policy knobs
       ansible.builtin.assert:
         that:
-          - (external_proxy | default({})).enabled | default(false) is boolean
+          - (external_proxy | default({})).enable | default(false) is boolean
           - (external_proxy | default({})).gateway | default('') is string
           - (external_proxy | default({})).transit_network | default('') is string
           - (external_proxy | default({})).table | default(100) | int in range(1, 253)
@@ -275,8 +275,8 @@
           - (external_proxy_cfg.failover is mapping)
           - >-
             ((external_proxy_cfg.failover.keys() | list
-              | difference(['enabled', 'monitor', 'interval', 'failures', 'successes', 'dns', 'alert'])) | length) == 0
-          - external_proxy_cfg.failover.enabled is boolean
+              | difference(['enable', 'monitor', 'interval', 'failures', 'successes', 'dns', 'alert'])) | length) == 0
+          - external_proxy_cfg.failover.enable is boolean
           - external_proxy_cfg.failover.monitor is string
           - (external_proxy_cfg.failover.monitor | trim) == ''
             or ((external_proxy_cfg.failover.monitor | trim) is match('^[A-Za-z0-9_.:-]+$'))
@@ -290,16 +290,16 @@
           - (external_proxy_cfg.failover.successes | int) >= 1
           - (external_proxy_cfg.failover.successes | int) <= 100
           - external_proxy_cfg.failover.dns is mapping
-          - ((external_proxy_cfg.failover.dns.keys() | list | difference(['enabled', 'proxy', 'fallback'])) | length) == 0
-          - external_proxy_cfg.failover.dns.enabled is boolean
+          - ((external_proxy_cfg.failover.dns.keys() | list | difference(['enable', 'proxy', 'fallback'])) | length) == 0
+          - external_proxy_cfg.failover.dns.enable is boolean
           - external_proxy_cfg.failover.dns.proxy is string
           - (external_proxy_cfg.failover.dns.proxy | trim) == ''
             or ((external_proxy_cfg.failover.dns.proxy | trim) is match('^[A-Za-z0-9_.-]+:[0-9]{1,5}$'))
           - external_proxy_cfg.failover.dns.fallback is string
           - (external_proxy_cfg.failover.dns.fallback | trim) is match('^[A-Za-z0-9_.-]+:[0-9]{1,5}$')
           - external_proxy_cfg.failover.alert is mapping
-          - ((external_proxy_cfg.failover.alert.keys() | list | difference(['enabled', 'url', 'topic', 'username'])) | length) == 0
-          - external_proxy_cfg.failover.alert.enabled is boolean
+          - ((external_proxy_cfg.failover.alert.keys() | list | difference(['enable', 'url', 'topic', 'username'])) | length) == 0
+          - external_proxy_cfg.failover.alert.enable is boolean
           - external_proxy_cfg.failover.alert.url is string
           - (external_proxy_cfg.failover.alert.url | trim) == ''
             or ((external_proxy_cfg.failover.alert.url | trim) is match('^https?://[^[:space:]\'\"]+$'))
@@ -309,7 +309,7 @@
           - external_proxy_cfg.failover.alert.username is string
           - (external_proxy_cfg.failover.alert.username | trim) == ''
             or ((external_proxy_cfg.failover.alert.username | trim) is match('^[A-Za-z0-9_.@-]+$'))
-          - not (external_proxy_cfg.failover.alert.enabled | bool)
+          - not (external_proxy_cfg.failover.alert.enable | bool)
             or ((external_proxy_cfg.failover.alert.url | trim | length) > 0
                 and (external_proxy_cfg.failover.alert.topic | trim | length) > 0)
         fail_msg: "{{ inventory_hostname }}: invalid external_proxy mapping"
@@ -318,8 +318,8 @@
     - name: Reject honk and external_proxy on the same host
       ansible.builtin.assert:
         that:
-          - not ((honk | default({})).enabled | default(false) | bool
-                 and (external_proxy | default({})).enabled | default(false) | bool)
+          - not ((honk | default({})).enable | default(false) | bool
+                 and (external_proxy | default({})).enable | default(false) | bool)
         fail_msg: >-
           {{ inventory_hostname }}: honk and external_proxy both intercept
           forwarded LAN traffic; enable exactly one (router honk or the bypass
@@ -329,14 +329,14 @@
     - name: Derive whether a proxied VLAN reaches the internet over native IPv6
       ansible.builtin.set_fact:
         external_proxy_ipv6_unproxied: >-
-          {{ (external_proxy_cfg.enabled | bool)
-             and not ((honk | default({})).enabled | default(false) | bool)
+          {{ (external_proxy_cfg.enable | bool)
+             and not ((honk | default({})).enable | default(false) | bool)
              and (external_proxy_cfg.sources6 | default([]) | length) == 0
-             and (network_cfg.ipv6.enabled | bool)
+             and (network_cfg.ipv6.enable | bool)
              and ((network_cfg.interfaces | dict2items
                    | selectattr('key', 'in', external_proxy_cfg.sources | default([]))
-                   | selectattr('value.enabled', 'defined')
-                   | selectattr('value.enabled')
+                   | selectattr('value.enable', 'defined')
+                   | selectattr('value.enable')
                    | selectattr('value.ipv6', 'defined')
                    | selectattr('value.ipv6')
                    | list | length) > 0) }}
@@ -348,7 +348,7 @@
                      playbook_dir ~ '/../inventory/host_vars/' ~ inventory_hostname
                      ~ '/.config/adguardhome/AdGuardHome.yaml') | from_yaml).dns | default({}, true) }}
       when:
-        - adguardhome_enabled | default(false) | bool
+        - adguardhome_enable | default(false) | bool
         - external_proxy_ipv6_unproxied | bool
 
     - name: Fail when the first resolver answers AAAA on an unproxied IPv6 path
@@ -366,17 +366,17 @@
           list the VLANs in external_proxy.sources6, or turn IPv6 off on them.
         quiet: true
       when:
-        - adguardhome_enabled | default(false) | bool
+        - adguardhome_enable | default(false) | bool
         - external_proxy_ipv6_unproxied | bool
 
     - name: Validate the traffic knobs
       ansible.builtin.assert:
         that:
           - traffic_cfg is mapping
-          - traffic_cfg.enabled | default(false) is boolean
-          - traffic_cfg.nlbwmon.enabled | default(true) is boolean
+          - traffic_cfg.enable | default(false) is boolean
+          - traffic_cfg.nlbwmon.enable | default(true) is boolean
           - traffic_cfg.nlbwmon.database_directory | default('/etc/nlbwmon') is string
-          - traffic_cfg.vnstat.enabled | default(true) is boolean
+          - traffic_cfg.vnstat.enable | default(true) is boolean
           - traffic_cfg.vnstat.interfaces is sequence
           - not (traffic_cfg.vnstat.interfaces is string)
           - traffic_cfg.vnstat.interfaces | length == 1
@@ -387,7 +387,7 @@
     - name: Validate the Snort3 knobs
       ansible.builtin.assert:
         that:
-          - (snort3 | default({})).enabled | default(false) is boolean
+          - (snort3 | default({})).enable | default(false) is boolean
           - (snort3 | default({})).metrics | default(false) is boolean
           - (snort3 | default({})).update_rules | default(true) is boolean
           - (snort3 | default({})).rules_source | default('community') in ['community', 'vrt']
@@ -395,7 +395,7 @@
           - (snort3 | default({})).self_update | default(false) is boolean
           - ((snort3 | default({})).rules_source | default('community')) != 'vrt'
             or (vault_snort3_oinkcode | default('', true) | string | trim | length > 0)
-          - ((snort3 | default({})).forward | default({})).enabled | default(false) is boolean
+          - ((snort3 | default({})).forward | default({})).enable | default(false) is boolean
           - ((snort3 | default({})).forward | default({})).format | default('ndjson') in ['ndjson', 'loki']
           - ((snort3 | default({})).forward | default({})).source | default('/var/log/alert_json.txt') is string
           - ((snort3 | default({})).forward | default({})).url | default('', true) | string | trim == ''
@@ -408,7 +408,7 @@
     - name: Validate the SQM knobs
       ansible.builtin.assert:
         that:
-          - (sqm | default({})).enabled | default(false) is boolean
+          - (sqm | default({})).enable | default(false) is boolean
           - (sqm | default({})).download_mbps | default([]) is sequence
           - (sqm | default({})).download_mbps | default([]) is not string
           - (sqm | default({})).upload_mbps | default([]) is sequence
@@ -429,7 +429,7 @@
         that:
           - item.value.id is number
           - item.value.ipv4 | default('') is string
-          - item.value.enabled | default(false) is boolean
+          - item.value.enable | default(false) is boolean
           - item.value.ipv6 | default(false) is boolean
         fail_msg: "{{ inventory_hostname }}: invalid network.interface.{{ item.key }}"
         quiet: true
@@ -441,7 +441,7 @@
       ansible.builtin.assert:
         that:
           - wireless_cfg is mapping
-          - wireless_cfg.enabled is boolean
+          - wireless_cfg.enable is boolean
           - wireless_cfg.country is string
           - wireless_cfg.radios is mapping
           - (wireless_cfg.radios.keys() | list | difference(['2g', '5g', '6g'])) | length == 0
@@ -452,7 +452,7 @@
     - name: Validate the wireless radios
       ansible.builtin.assert:
         that:
-          - item.value.enabled is boolean
+          - item.value.enable is boolean
           - (item.value.mode | default('AX') | string | lower) in ['legacy', 'n', 'ac', 'ax']
           - (item.value.width | default(20) | string) in ['20', '40', '80', '160']
           - item.key != '2g' or (item.value.width | default(20) | string) in ['20', '40']
@@ -530,7 +530,7 @@
           - item.config is mapping
           - item.config.ssid is string
           - (item.config.ssid | length) >= 1 and (item.config.ssid | length) <= 32
-          - item.config.enabled is boolean
+          - item.config.enable is boolean
           - item.config.hidden is boolean
           - item.config.wmm is boolean
           - item.config.security is mapping
@@ -566,7 +566,7 @@
           - (item.config.advanced.max_listen_interval | int) >= 0
           - item.config.advanced.disassoc_low_ack is boolean
           - item.config.roaming is mapping
-          - item.config.roaming.enabled is boolean
+          - item.config.roaming.enable is boolean
           - item.config.roaming.mobility_domain is string
           - (item.config.roaming.mobility_domain | length) == 0
             or (item.config.roaming.mobility_domain | string) is match('^[0-9a-fA-F]{4}$')
@@ -607,7 +607,7 @@
       ansible.builtin.assert:
         that:
           - usteer_cfg is mapping
-          - usteer_cfg.enabled is boolean
+          - usteer_cfg.enable is boolean
           - usteer_cfg.network is string and (usteer_cfg.network | length) > 0
           - usteer_cfg.syslog is boolean
           - usteer_cfg.local_mode is boolean
@@ -633,21 +633,21 @@
     - name: Validate the enabled usteer slice
       ansible.builtin.assert:
         that:
-          - wireless_cfg.enabled is boolean and wireless_cfg.enabled | bool
+          - wireless_cfg.enable is boolean and wireless_cfg.enable | bool
           - usteer_cfg.network in network_vlans
           - (usteer_cfg.ssid_list | difference(wireless_band_interfaces | map(attribute='ssid') | list)) | length == 0
         fail_msg: >-
-          {{ inventory_hostname }}: usteer requires wireless.enabled and a
+          {{ inventory_hostname }}: usteer requires wireless.enable and a
           network/SSID declared in wireless.wifi-iface
         quiet: true
-      when: usteer_cfg.enabled | bool
+      when: usteer_cfg.enable | bool
 
     - name: Collect the active VLAN names for the port checks
       ansible.builtin.set_fact:
         validate_active_vlans: >-
           {{ (['lan'] if 'lan' in network_vlans else [])
              + (network_vlans | dict2items | rejectattr('key', 'equalto', 'lan')
-                | selectattr('value.enabled', 'defined') | selectattr('value.enabled')
+                | selectattr('value.enable', 'defined') | selectattr('value.enable')
                 | map(attribute='key') | list) }}
 
     - name: Validate the declared network ports
@@ -732,8 +732,8 @@
       ansible.builtin.set_fact:
         validate_enabled_vlan_names: >-
           {{ (network_vlans | dict2items
-              | selectattr('value.enabled', 'defined')
-              | selectattr('value.enabled')
+              | selectattr('value.enable', 'defined')
+              | selectattr('value.enable')
               | map(attribute='key') | list) }}
 
     - name: Validate custom firewall rule IDs are unique
@@ -758,7 +758,7 @@
           - item.dest_port | default('') | string is match('^[0-9]+(-[0-9]+)?( [0-9]+(-[0-9]+)?)*$') or (item.dest_port | default('') | string | length == 0)
           - item.src_ip | default('') is string
           - item.dest_ip | default('') is string
-          - item.enabled | default('1') | string in ['0', '1', 'true', 'false', 'True', 'False']
+          - item.enable | default('1') | string in ['0', '1', 'true', 'false', 'True', 'False']
         fail_msg: "{{ inventory_hostname }}: invalid firewall_custom_rules entry {{ item.sid | default('?') }}"
         quiet: true
       loop: "{{ firewall_custom_rules | default([]) }}"

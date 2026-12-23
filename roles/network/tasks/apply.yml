@@ -2,8 +2,8 @@
 - name: Assert the LAN VLAN is always enabled
   ansible.builtin.assert:
     that:
-      - network_vlans.lan.enabled | default(true) | bool
-    fail_msg: "network.interface.lan.enabled must stay true (the LAN VLAN cannot be disabled)."
+      - network_vlans.lan.enable | default(true) | bool
+    fail_msg: "network.interface.lan.enable must stay true (the LAN VLAN cannot be disabled)."
 
 - name: Select the WAN protocol for the detected mode
   ansible.builtin.set_fact:
@@ -12,12 +12,12 @@
 - name: Warn when a pure AP has IPv6 enabled
   ansible.builtin.debug:
     msg: >-
-      WARNING: network.mode is ap and network.ipv6.enabled is true, but a pure
-      AP has no prefix source; set network.ipv6.enabled: false unless the AP
+      WARNING: network.mode is ap and network.ipv6.enable is true, but a pure
+      AP has no prefix source; set network.ipv6.enable: false unless the AP
       receives a prefix another way.
   when:
     - openwrt_preflight.mode == 'ap'
-    - network_ipv6_enabled | bool
+    - network_ipv6_enable | bool
 
 - name: Check the network config backup
   ansible.builtin.stat:
@@ -267,7 +267,7 @@
     - not (ansible_check_mode | default(false))
     - openwrt_network_apply | default(false) | bool
     - openwrt_network_wan_proto != 'none'
-    - network_ipv6_enabled | bool
+    - network_ipv6_enable | bool
 
 - name: Read the delegated IPv6 prefix
   ansible.builtin.set_fact:
@@ -279,7 +279,7 @@
     - not (ansible_check_mode | default(false))
     - openwrt_network_apply | default(false) | bool
     - openwrt_network_wan_proto != 'none'
-    - network_ipv6_enabled | bool
+    - network_ipv6_enable | bool
 
 - name: Fail when the delegated IPv6 prefix is too long for per-VLAN subnets
   ansible.builtin.fail:
@@ -290,7 +290,7 @@
     - not (ansible_check_mode | default(false))
     - openwrt_network_apply | default(false) | bool
     - openwrt_network_wan_proto != 'none'
-    - network_ipv6_enabled | bool
+    - network_ipv6_enable | bool
     - (openwrt_network_wan6.stdout | default('{}', true) | from_json).get('up', false) | bool
     - openwrt_network_prefix_mask | default(0) > (network_wan6_prefix_length | int)
     - network_require_ipv6 | bool
@@ -304,7 +304,7 @@
     - not (ansible_check_mode | default(false))
     - openwrt_network_apply | default(false) | bool
     - openwrt_network_wan_proto != 'none'
-    - network_ipv6_enabled | bool
+    - network_ipv6_enable | bool
     - (openwrt_network_wan6.stdout | default('{}', true) | from_json).get('up', false) | bool
     - openwrt_network_prefix_mask | default(0) > (network_wan6_prefix_length | int)
     - not (network_require_ipv6 | bool)
@@ -316,7 +316,7 @@
     - not (ansible_check_mode | default(false))
     - openwrt_network_apply | default(false) | bool
     - openwrt_network_wan_proto != 'none'
-    - network_ipv6_enabled | bool
+    - network_ipv6_enable | bool
     - network_require_ipv6 | bool
     - not ((openwrt_network_wan6.stdout | default('{}', true) | from_json).get('up', false) | bool)
 
@@ -329,7 +329,7 @@
     - not (ansible_check_mode | default(false))
     - openwrt_network_apply | default(false) | bool
     - openwrt_network_wan_proto != 'none'
-    - network_ipv6_enabled | bool
+    - network_ipv6_enable | bool
     - (openwrt_network_wan6.stdout | default('{}', true) | from_json).get('up', false) | bool
     - openwrt_network_prefix_mask | default(0) <= (network_wan6_prefix_length | int)
 
@@ -337,7 +337,7 @@
   ansible.builtin.file:
     path: /etc/sysctl.d/99-disable-ipv6.conf
     state: absent
-  when: network_ipv6_enabled | bool
+  when: network_ipv6_enable | bool
 
 - name: Write the IPv6-disable sysctl when IPv6 is disabled
   ansible.builtin.copy:
@@ -350,7 +350,7 @@
     group: root
     mode: "0644"
   register: openwrt_network_sysctl
-  when: not (network_ipv6_enabled | bool)
+  when: not (network_ipv6_enable | bool)
 
 - name: Apply the IPv6-disable sysctl
   ansible.builtin.command:
@@ -359,7 +359,7 @@
   failed_when: false
   when:
     - not (ansible_check_mode | default(false))
-    - not (network_ipv6_enabled | bool)
+    - not (network_ipv6_enable | bool)
     - openwrt_network_sysctl.changed
 
 - name: Keep the AP uplink default route installed

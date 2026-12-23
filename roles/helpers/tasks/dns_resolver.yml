@@ -3,7 +3,7 @@
   ansible.builtin.set_fact:
     dns_resolver_port: >-
       {{ network_dnsmasq_port | default(54)
-         if adguardhome_enabled | default(false) | bool else 53 }}
+         if adguardhome_enable | default(false) | bool else 53 }}
 
 - name: Stop AdGuard Home when it is disabled
   community.general.openwrt_init:
@@ -12,7 +12,7 @@
     state: stopped
   when:
     - network_mode | default('router') != 'ap'
-    - not (adguardhome_enabled | default(false) | bool)
+    - not (adguardhome_enable | default(false) | bool)
   failed_when: false
 
 - name: Read the DHCP configuration
@@ -35,6 +35,6 @@
   ansible.builtin.command:
     argv: [/etc/init.d/dnsmasq, restart]
   when:
-    - dhcp_enabled | default(true) | bool
+    - dhcp_enable | default(true) | bool
     - dns_resolver_port_result is changed
   changed_when: true

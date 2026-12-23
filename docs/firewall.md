@@ -78,7 +78,7 @@ firewall:
 listens on; they may differ. The matching `firewall.rule` entry must allow the
 translated `dest_port`, because the forward chain sees the packet after DNAT.
 
-When `network.ipv6.enabled` is false, IPv6 filtering is disabled entirely. When
+When `network.ipv6.enable` is false, IPv6 filtering is disabled entirely. When
 openNDS manages a captive-portal zone, that zone is authorised by openNDS
 (nftables fwmark) instead of an fw4 forwarding, so the custom list only needs the
 portal/DNS/DHCP input rules (see [services.md](services.md)).

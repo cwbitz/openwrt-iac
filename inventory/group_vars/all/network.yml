@@ -2,7 +2,7 @@
 # Raw UCI /etc/config/network hierarchy (interface.<zone> uses raw options;
 # devices/globals/ipv6/checks are project topology/check extensions).
 network_defaults:
-  enabled: true
+  enable: true
   mode: router
   interface:
     lan:
@@ -11,49 +11,49 @@ network_defaults:
       ipaddr: 192.168.10.1
       netmask: 255.255.255.0
       ip6assign: '64'
-      enabled: true
+      enable: true
     kid:
       device: br-lan.20
       proto: static
       ipaddr: 192.168.20.1
       netmask: 255.255.255.0
       ip6assign: '64'
-      enabled: false
+      enable: false
     guest:
       device: br-lan.30
       proto: static
       ipaddr: 192.168.30.1
       netmask: 255.255.255.0
       ip6assign: '64'
-      enabled: false
+      enable: false
     prod:
       device: br-lan.40
       proto: static
       ipaddr: 192.168.40.1
       netmask: 255.255.255.0
       ip6assign: '64'
-      enabled: false
+      enable: false
     dev:
       device: br-lan.50
       proto: static
       ipaddr: 192.168.50.1
       netmask: 255.255.255.0
       ip6assign: '64'
-      enabled: false
+      enable: false
     iot:
       device: br-lan.60
       proto: static
       ipaddr: 192.168.60.1
       netmask: 255.255.255.0
       ip6assign: '64'
-      enabled: false
+      enable: false
     dmz:
       device: br-lan.70
       proto: static
       ipaddr: 192.168.70.1
       netmask: 255.255.255.0
       ip6assign: '0'
-      enabled: false
+      enable: false
     wan:
       proto: pppoe
       ipaddr: ''
@@ -66,13 +66,13 @@ network_defaults:
   globals:
     steering_ram_percent: 1
   ipv6:
-    enabled: true
+    enable: true
     wan6_prefix_length: 62
   checks:
     require_wan: true
     require_ipv6: true
 network_cfg: "{{ network | default({}, true) | uci_network(network_defaults) }}"
-network_enabled: "{{ network_cfg.enabled }}"
+network_enable: "{{ network_cfg.enable }}"
 network_mode: "{{ network_cfg.mode }}"
 network_netmask: "{{ network_cfg.netmask }}"
 
@@ -83,7 +83,7 @@ network_vlans: >-
 network_ports: "{{ network_cfg.devices.ports }}"
 network_blackhole_vlan: "{{ network_cfg.devices.blackhole_vlan }}"
 network_steering_ram_percent: "{{ network_cfg.globals.steering_ram_percent }}"
-network_ipv6_enabled: "{{ network_cfg.ipv6.enabled }}"
+network_ipv6_enable: "{{ network_cfg.ipv6.enable }}"
 network_wan6_prefix_length: "{{ network_cfg.ipv6.wan6_prefix_length }}"
 network_require_wan: "{{ network_cfg.checks.require_wan }}"
 network_require_ipv6: "{{ network_cfg.checks.require_ipv6 }}"

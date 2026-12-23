@@ -2,16 +2,16 @@
 - name: Require a public resolver when AdGuard Home and honk are both off
   ansible.builtin.assert:
     that:
-      - adguardhome_enabled | bool or honk_enabled | default(false) | bool
+      - adguardhome_enable | bool or honk_enable | default(false) | bool
         or (dhcp_dnsmasq_upstreams | default([]) | length > 0)
     fail_msg: >-
-      dhcp.dnsmasq.server is empty while adguardhome_enabled and honk.enabled
+      dhcp.dnsmasq.server is empty while adguardhome_enable and honk.enable
       are both false: dnsmasq would move to :53 without a public upstream, so
       LAN name resolution would fail. Set dhcp.dnsmasq.server (for example
       [223.5.5.5, 119.29.29.29]) or enable honk or AdGuard Home.
     quiet: true
   when:
-    - dhcp_enabled | default(true) | bool
+    - dhcp_enable | default(true) | bool
     - network_mode | default('router') != 'ap'
 
 - name: Converge the LAN resolver state
@@ -23,10 +23,10 @@
   ansible.builtin.include_tasks: disable_ap_dhcp_dns.yml
   when:
     - network_mode | default('router') == 'ap'
-    - not (dhcp_enabled | default(true) | bool)
+    - not (dhcp_enable | default(true) | bool)
 
 - name: Configure DHCP and DNS
-  when: dhcp_enabled | default(true) | bool
+  when: dhcp_enable | default(true) | bool
   block:
     - name: Check the DHCP config backup
       ansible.builtin.stat:
@@ -89,7 +89,7 @@
           - openwrt_dhcp_udp_listeners.stdout is search(':53\s')
         fail_msg: >-
           Nothing listens on UDP 53 after the dhcp slice: dnsmasq is on
-          {{ dhcp_dnsmasq_port }} because adguardhome_enabled declares AdGuard
+          {{ dhcp_dnsmasq_port }} because adguardhome_enable declares AdGuard
           Home as the :53 owner, but AdGuard Home is not running. Deploy the
           adguardhome slice, or set dhcp.dnsmasq.port to 53 to keep dnsmasq
           on the standard port.

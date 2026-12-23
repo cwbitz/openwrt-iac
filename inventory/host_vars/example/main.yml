@@ -7,9 +7,9 @@
 # default.
 #
 # Device roles differ only in the values below:
-#   main router   network.mode: router, network.interface.wan.proto: pppoe, dhcp.enabled: true
-#   bypass router network.mode: router, network.interface.wan.proto: dhcp,  dhcp.enabled: false
-#   pure AP       network.mode: ap,     network.interface.wan.proto: none,  dhcp.enabled: false
+#   main router   network.mode: router, network.interface.wan.proto: pppoe, dhcp.enable: true
+#   bypass router network.mode: router, network.interface.wan.proto: dhcp,  dhcp.enable: false
+#   pure AP       network.mode: ap,     network.interface.wan.proto: none,  dhcp.enable: false
 # Secrets (PPPoE credentials, Wi-Fi keys, root password) live in vault.yml.
 
 # --- Deployment scope ---------------------------------------------------------
@@ -36,9 +36,9 @@ system:
     manage: true
     PasswordAuth: 'off'
     RootPasswordAuth: 'off'
-packages_enabled: true
+packages_enable: true
 firewall:
-  enabled: true
+  enable: true
   rule:
     - sid: wan_allow_icmp
       name: WAN-Allow-ICMP
@@ -170,7 +170,7 @@ firewall:
       family: ipv4
   redirect: []
 network:
-  enabled: true
+  enable: true
   mode: router
   devices:
     ports: []
@@ -178,7 +178,7 @@ network:
   globals:
     steering_ram_percent: 1
   ipv6:
-    enabled: true
+    enable: true
     wan6_prefix_length: 62
   checks:
     require_wan: true
@@ -190,56 +190,56 @@ network:
       ipaddr: 192.168.10.1
       netmask: 255.255.255.0
       ip6assign: '64'
-      enabled: true
+      enable: true
     kid:
       proto: static
       device: br-lan.20
       ipaddr: 192.168.20.1
       netmask: 255.255.255.0
       ip6assign: '64'
-      enabled: false
+      enable: false
     guest:
       proto: static
       device: br-lan.30
       ipaddr: 192.168.30.1
       netmask: 255.255.255.0
       ip6assign: '0'
-      enabled: false
+      enable: false
     prod:
       proto: static
       device: br-lan.40
       ipaddr: 192.168.40.1
       netmask: 255.255.255.0
       ip6assign: '64'
-      enabled: false
+      enable: false
     dev:
       proto: static
       device: br-lan.50
       ipaddr: 192.168.50.1
       netmask: 255.255.255.0
       ip6assign: '64'
-      enabled: false
+      enable: false
     iot:
       proto: static
       device: br-lan.60
       ipaddr: 192.168.60.1
       netmask: 255.255.255.0
       ip6assign: '64'
-      enabled: false
+      enable: false
     dmz:
       proto: static
       device: br-lan.70
       ipaddr: 192.168.70.1
       netmask: 255.255.255.0
       ip6assign: '64'
-      enabled: false
+      enable: false
     xproxy:
       proto: static
       device: br-lan.254
       ipaddr: 192.168.254.1
       netmask: 255.255.255.0
       ip6assign: '0'
-      enabled: false
+      enable: false
       dhcp: false
     egress:
       proto: static
@@ -247,7 +247,7 @@ network:
       ipaddr: 192.168.255.1
       netmask: 255.255.255.0
       ip6assign: '64'
-      enabled: false
+      enable: false
       dhcp: true
       dhcpv4: disabled
     wan:
@@ -257,7 +257,7 @@ network:
       gateway: ''
       dns: []
 dhcp:
-  enabled: true
+  enable: true
   dnsmasq:
     port: 54
     domain: internal
@@ -266,7 +266,7 @@ dhcp:
   host: []
   lease: []
 wireless:
-  enabled: true
+  enable: true
   country: CN
   wifi-device:
     2g:
@@ -397,7 +397,7 @@ wireless:
         isolate: true
         bridge_isolate: true
 sqm:
-  enabled: false
+  enable: false
   download_mbps: []
   upload_mbps: []
   shaping_factor: 0.95
@@ -405,7 +405,7 @@ sqm:
   isp_vlan: single
   overhead_override: ''
 usteer:
-  enabled: false
+  enable: false
   usteer:
     network: lan
     syslog: true
@@ -424,15 +424,15 @@ apk_mirror: https://mirrors.ustc.edu.cn/openwrt
 openwrt_extra_packages: []
 install_attendedsysupgrade: true
 attendedsysupgrade_check_for_upgrades: true
-adguardhome_enabled: false
+adguardhome_enable: false
 honk:
-  enabled: false
-  nfqueue_enabled: false
+  enable: false
+  nfqueue_enable: false
   start_at_boot: true
   geodata_base_url: https://gh-proxy.com/https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/release
   lan_exclude: []
 external_proxy:
-  enabled: false
+  enable: false
   gateway: 192.168.254.2
   transit_network: 192.168.254.0/24
   gateway6: 2001:db8:254::2
@@ -455,32 +455,32 @@ external_proxy:
     - dmz
   sources6: []
   failover:
-    enabled: true
+    enable: true
     monitor: ""
     interval: 5
     failures: 3
     successes: 2
     dns:
-      enabled: true
+      enable: true
       proxy: ""
       fallback: 223.5.5.5:53
     alert:
-      enabled: false
+      enable: false
       url: ""
       topic: ""
       username: ""
 mdns_repeater:
-  enabled: false
+  enable: false
   main:
     interface: []
 opennds:
-  enabled: false
+  enable: false
   setup:
     gatewayinterface: guest
     gatewayname: Guest WiFi
     gatewayfqdn: status.client
     gatewayport: 2050
-    fas_secure_enabled: 2
+    fas_secure_enable: 2
     fasport: 2080
     faspath: /fas-aes.php
     walledgarden_fqdn_list: []
@@ -493,7 +493,7 @@ opennds:
     fup_upload_throttle_rate: ''
     fup_download_throttle_rate: ''
 monitoring:
-  enabled: true
+  enable: true
   collectors:
     - netstat
     - filesystem
@@ -506,7 +506,7 @@ monitoring:
     log_ip: ''
     log_proto: udp
 snort3:
-  enabled: false
+  enable: false
   metrics: false
   interface: lan
   update_rules: true
@@ -516,18 +516,18 @@ snort3:
   rules_version: '31300'
   self_update: false
   forward:
-    enabled: false
+    enable: false
     source: /var/log/alert_json.txt
     url: ''
     format: ndjson
     max_pending_mb: 8
     timeout: 10
 traffic:
-  enabled: false
+  enable: false
   nlbwmon:
-    enabled: true
+    enable: true
     database_directory: /etc/nlbwmon
   vnstat:
-    enabled: true
+    enable: true
     interface:
       - pppoe-wan

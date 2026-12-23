@@ -9,28 +9,28 @@ openwrt`:
 | --- | --- | --- | --- |
 | `bootstrap` | `always` | — | installs the minimal Python runtime and records it for rollback |
 | `secrets` | `always` | — | provisions the per-host vault through `roles/helpers` |
-| `network` | `network` | `network.enabled` | link/switch preflight, VLAN bridge, WAN, IPv4/IPv6 |
-| `system` | `system` | `system_enabled` | hostname, timezone, NTP, dropbear, root key, LuCI theme |
-| `packages` | `packages` | `packages_enabled` | AdGuard Home/extra packages, SQM shaping |
-| `wireless` | `wireless` | `wireless.enabled` | radio Device Configuration, per-band SSID/security/advanced/roaming |
-| `usteer` | `usteer` | `usteer.enabled` | 802.11k/v/BTM client and band steering; requires a full wpad |
-| `adguardhome` | `adguardhome` | `adguardhome_enabled` | converges `.config/adguardhome/AdGuardHome.yaml` to `/etc/adguardhome/adguardhome.yaml` on every run (device edits overwritten); owns the AGH service state and the resolver switch |
-| `dhcp` | `dhcp` | `dhcp.enabled` | per-zone dnsmasq instances; renders the resolver port when it owns `/etc/config/dhcp` |
-| `firewall` | `firewall` | `firewall.enabled` | default-deny zones + `firewall.rule` |
-| `mdns_repeater` | `mdns_repeater` | `mdns_repeater.enabled` | installs `mdns-repeater` and repeats mDNS between the selected VLANs |
-| `honk` | `honk` | `honk.enabled` | honk install + geo data; deploys the split per-host `.config/honk/*.dae` configuration (converge); runs the shared resolver switch and the DNS failover watcher |
-| `opennds` | `opennds` | `opennds.enabled` | captive portal, local/remote FAS |
-| `monitoring` | `monitoring` | `monitoring_enabled` | prometheus-node-exporter-lua, configured collectors, optional remote syslog and Snort3 engine metrics |
-| `snort3` | `snort3` | `snort3.enabled` | passive IDS: package, config, Snort rules, alert forwarding and metrics |
-| `external_proxy` | `external_proxy` | `external_proxy.enabled` | policy route selected VLANs through an external proxy, with failover watcher, DNS fallback and optional ntfy alerts |
-| `traffic` | `traffic` | `traffic.enabled` | local `nlbwmon` + `vnstat2` accounting and LuCI pages |
+| `network` | `network` | `network.enable` | link/switch preflight, VLAN bridge, WAN, IPv4/IPv6 |
+| `system` | `system` | `system_enable` | hostname, timezone, NTP, dropbear, root key, LuCI theme |
+| `packages` | `packages` | `packages_enable` | AdGuard Home/extra packages, SQM shaping |
+| `wireless` | `wireless` | `wireless.enable` | radio Device Configuration, per-band SSID/security/advanced/roaming |
+| `usteer` | `usteer` | `usteer.enable` | 802.11k/v/BTM client and band steering; requires a full wpad |
+| `adguardhome` | `adguardhome` | `adguardhome_enable` | converges `.config/adguardhome/AdGuardHome.yaml` to `/etc/adguardhome/adguardhome.yaml` on every run (device edits overwritten); owns the AGH service state and the resolver switch |
+| `dhcp` | `dhcp` | `dhcp.enable` | per-zone dnsmasq instances; renders the resolver port when it owns `/etc/config/dhcp` |
+| `firewall` | `firewall` | `firewall.enable` | default-deny zones + `firewall.rule` |
+| `mdns_repeater` | `mdns_repeater` | `mdns_repeater.enable` | installs `mdns-repeater` and repeats mDNS between the selected VLANs |
+| `honk` | `honk` | `honk.enable` | honk install + geo data; deploys the split per-host `.config/honk/*.dae` configuration (converge); runs the shared resolver switch and the DNS failover watcher |
+| `opennds` | `opennds` | `opennds.enable` | captive portal, local/remote FAS |
+| `monitoring` | `monitoring` | `monitoring_enable` | prometheus-node-exporter-lua, configured collectors, optional remote syslog and Snort3 engine metrics |
+| `snort3` | `snort3` | `snort3.enable` | passive IDS: package, config, Snort rules, alert forwarding and metrics |
+| `external_proxy` | `external_proxy` | `external_proxy.enable` | policy route selected VLANs through an external proxy, with failover watcher, DNS fallback and optional ntfy alerts |
+| `traffic` | `traffic` | `traffic.enable` | local `nlbwmon` + `vnstat2` accounting and LuCI pages |
 
 `snort3` includes the shared `roles/fluent_bit` role when its
-`forward.enabled` is set; it is not a slice (no toggle of its own) and runs the
+`forward.enable` is set; it is not a slice (no toggle of its own) and runs the
 package `fluent-bit` procd service with the Snort3 instance configuration. It
 has no operator defaults: the engine role passes its instance parameters. The
 node exporter helper that publishes `snort3_*` lives in
-`roles/monitoring/files/engine-metrics.py`. `usteer` requires `wireless.enabled`
+`roles/monitoring/files/engine-metrics.py`. `usteer` requires `wireless.enable`
 and a full wpad; it runs after the wireless role so it can read the detected
 features.
 
@@ -40,7 +40,7 @@ preflight carries the tag `always` and therefore still runs when other tags are
 selected.
 
 The `dhcp`, `adguardhome` and `honk` roles share
-`roles/helpers/tasks/dns_resolver.yml`, so the `adguardhome_enabled` switch (AGH
+`roles/helpers/tasks/dns_resolver.yml`, so the `adguardhome_enable` switch (AGH
 service state and the dnsmasq 53/54 port) stays correct even when the `dhcp`
 slice is disabled.
 
@@ -69,7 +69,7 @@ live in one place. Each role follows the same layout:
 Adding a slice = create `roles/<name>/` with `defaults/main.yml` and
 `tasks/main.yml` (plus `files/`, `templates/`, `vars/` as needed), add its knobs
 to `inventory/host_vars/example/main.yml` and `inventory/knob_schema.yml`, and
-add one role entry (`role`, `tags`, `when: <name>_enabled`) to
+add one role entry (`role`, `tags`, `when: <name>_enable`) to
 `playbooks/openwrt.yml`.
 
 ## apk mirror

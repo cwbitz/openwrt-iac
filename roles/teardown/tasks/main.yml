@@ -4,7 +4,7 @@
   vars:
     teardown_services: [adguardhome]
   when:
-    - not (adguardhome_enabled | default(false) | bool)
+    - not (adguardhome_enable | default(false) | bool)
     - not (ansible_check_mode | default(false))
   tags: [adguardhome]
 
@@ -15,7 +15,7 @@
     apply:
       tags: [adguardhome]
   when:
-    - not (adguardhome_enabled | default(false) | bool)
+    - not (adguardhome_enable | default(false) | bool)
     - not (ansible_check_mode | default(false))
   tags: [adguardhome]
 
@@ -26,7 +26,7 @@
     state: stopped
   failed_when: false
   when:
-    - not (honk_enabled | default(false) | bool)
+    - not (honk_enable | default(false) | bool)
     - not (ansible_check_mode | default(false))
   tags: [honk]
 
@@ -40,7 +40,7 @@
   delay: 1
   until: teardown_honk_pid.rc | default(1) != 0
   when:
-    - not (honk_enabled | default(false) | bool)
+    - not (honk_enable | default(false) | bool)
     - not (ansible_check_mode | default(false))
   tags: [honk]
 
@@ -51,7 +51,7 @@
     state: stopped
   failed_when: false
   when:
-    - not (honk_enabled | default(false) | bool)
+    - not (honk_enable | default(false) | bool)
     - not (ansible_check_mode | default(false))
   tags: [honk]
 
@@ -61,7 +61,7 @@
   changed_when: false
   failed_when: false
   when:
-    - not (honk_enabled | default(false) | bool)
+    - not (honk_enable | default(false) | bool)
     - not (ansible_check_mode | default(false))
   tags: [honk]
 
@@ -70,7 +70,7 @@
   vars:
     teardown_services: [honk, honk-dns-failover, honk-nfqueue-guard]
   when:
-    - not (honk_enabled | default(false) | bool)
+    - not (honk_enable | default(false) | bool)
     - not (ansible_check_mode | default(false))
   tags: [honk]
 
@@ -81,7 +81,7 @@
     state: stopped
   failed_when: false
   when:
-    - not (honk_enabled | default(false) | bool)
+    - not (honk_enable | default(false) | bool)
     - not (ansible_check_mode | default(false))
   tags: [honk]
 
@@ -95,7 +95,7 @@
     - /usr/libexec/honk-self-protection
     - /etc/honk/05-self-protection.dae
   when:
-    - not (honk_enabled | default(false) | bool)
+    - not (honk_enable | default(false) | bool)
     - not (ansible_check_mode | default(false))
   tags: [honk]
 
@@ -104,7 +104,7 @@
   vars:
     teardown_services: [mdns-repeater]
   when:
-    - not (mdns_repeater_enabled | default(false) | bool)
+    - not (mdns_repeater_enable | default(false) | bool)
     - not (ansible_check_mode | default(false))
   tags: [mdns_repeater]
 
@@ -113,7 +113,7 @@
     path: /etc/hotplug.d/iface/60-mdns-repeater
     state: absent
   when:
-    - not (mdns_repeater_enabled | default(false) | bool)
+    - not (mdns_repeater_enable | default(false) | bool)
     - not (ansible_check_mode | default(false))
   tags: [mdns_repeater]
 
@@ -124,7 +124,7 @@
       {{ ['opennds']
          + (['lighttpd'] if (opennds_fas_mode | default('local')) == 'local' else []) }}
   when:
-    - not (opennds_enabled | default(false) | bool)
+    - not (opennds_enable | default(false) | bool)
     - not (ansible_check_mode | default(false))
   tags: [opennds]
 
@@ -135,7 +135,7 @@
   changed_when: false
   failed_when: false
   when:
-    - not (opennds_enabled | default(false) | bool)
+    - not (opennds_enable | default(false) | bool)
     - not (ansible_check_mode | default(false))
   tags: [opennds]
 
@@ -145,7 +145,7 @@
   changed_when: false
   failed_when: false
   when:
-    - not (opennds_enabled | default(false) | bool)
+    - not (opennds_enable | default(false) | bool)
     - not (ansible_check_mode | default(false))
     - teardown_opennds_pid.rc | default(1) == 0
   tags: [opennds]
@@ -156,7 +156,7 @@
     state: absent
     timeout: 10
   when:
-    - not (opennds_enabled | default(false) | bool)
+    - not (opennds_enable | default(false) | bool)
     - not (ansible_check_mode | default(false))
     - teardown_opennds_pid.rc | default(1) == 0
   tags: [opennds]
@@ -166,7 +166,7 @@
     path: /tmp/ndsctl.sock
     state: absent
   when:
-    - not (opennds_enabled | default(false) | bool)
+    - not (opennds_enable | default(false) | bool)
     - not (ansible_check_mode | default(false))
   tags: [opennds]
 
@@ -175,7 +175,7 @@
     argv: [uci, -q, revert, network]
   changed_when: false
   when:
-    - not (opennds_enabled | default(false) | bool)
+    - not (opennds_enable | default(false) | bool)
     - not (ansible_check_mode | default(false))
   tags: [opennds]
 
@@ -184,7 +184,7 @@
     argv: [uci, -q, revert, dhcp]
   changed_when: false
   when:
-    - not (opennds_enabled | default(false) | bool)
+    - not (opennds_enable | default(false) | bool)
     - not (ansible_check_mode | default(false))
   tags: [opennds]
 
@@ -193,7 +193,7 @@
   vars:
     teardown_services: [snort]
   when:
-    - not (snort3_enabled | default(false) | bool)
+    - not (snort3_enable | default(false) | bool)
     - not (ansible_check_mode | default(false))
   tags: [snort3]
 
@@ -202,7 +202,7 @@
   vars:
     teardown_services: [fluent-bit]
   when:
-    - not ((snort3_enabled | default(false) | bool) and (snort3_forward_enabled | default(false) | bool))
+    - not ((snort3_enable | default(false) | bool) and (snort3_forward_enable | default(false) | bool))
     - not (ansible_check_mode | default(false))
   tags: [snort3]
 
@@ -211,7 +211,7 @@
   vars:
     teardown_services: [usteer]
   when:
-    - not (usteer_enabled | default(false) | bool)
+    - not (usteer_enable | default(false) | bool)
     - not (ansible_check_mode | default(false))
   tags: [usteer]
 
@@ -220,6 +220,6 @@
   vars:
     teardown_services: [prometheus-node-exporter-lua]
   when:
-    - not (monitoring_enabled | default(true) | bool)
+    - not (monitoring_enable | default(true) | bool)
     - not (ansible_check_mode | default(false))
   tags: [monitoring]

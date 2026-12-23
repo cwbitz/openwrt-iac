@@ -14,7 +14,7 @@ operator_knob_schema:
   monitoring: "monitoring is not defined or monitoring is mapping"
   system: "system is not defined or system is mapping"
   firewall: "firewall is not defined or firewall is mapping"
-  packages_enabled: "packages_enabled is not defined or packages_enabled is boolean"
+  packages_enable: "packages_enable is not defined or packages_enable is boolean"
   wireless: "wireless is not defined or wireless is mapping"
   dhcp: "dhcp is not defined or dhcp is mapping"
   apk_mirror: >-
@@ -33,7 +33,7 @@ operator_knob_schema:
   usteer: "usteer is not defined or usteer is mapping"
   sqm: "sqm is not defined or sqm is mapping"
   network: "network is not defined or network is mapping"
-  adguardhome_enabled: "adguardhome_enabled is not defined or adguardhome_enabled is boolean"
+  adguardhome_enable: "adguardhome_enable is not defined or adguardhome_enable is boolean"
   honk: "honk is not defined or honk is mapping"
   external_proxy: "external_proxy is not defined or external_proxy is mapping"
   mdns_repeater: "mdns_repeater is not defined or mdns_repeater is mapping"
