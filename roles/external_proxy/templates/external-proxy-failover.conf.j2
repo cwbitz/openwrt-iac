@@ -1,0 +1,15 @@
+TABLE={{ external_proxy_cfg.table | int }}
+GW='{{ external_proxy_cfg.gateway }}'
+GW6='{{ external_proxy_cfg.gateway6 }}'
+MONITOR='{{ external_proxy_failover_monitor }}'
+INTERVAL={{ external_proxy_cfg.failover.interval | int }}
+FAILURES={{ external_proxy_cfg.failover.failures | int }}
+SUCCESSES={{ external_proxy_cfg.failover.successes | int }}
+DNS_ENABLED={{ 1 if external_proxy_cfg.failover.dns.enabled | bool else 0 }}
+DNS_PROXY='{{ external_proxy_failover_dns_proxy }}'
+DNS_FALLBACK='{{ external_proxy_cfg.failover.dns.fallback }}'
+ALERT_ENABLED={{ 1 if external_proxy_cfg.failover.alert.enabled | bool else 0 }}
+ALERT_URL='{{ external_proxy_cfg.failover.alert.url | regex_replace("/+$", "") }}'
+ALERT_TOPIC='{{ external_proxy_cfg.failover.alert.topic }}'
+ALERT_USER='{{ external_proxy_cfg.failover.alert.username }}'
+ALERT_PASSWORD_FILE=/etc/external-proxy/failover.password

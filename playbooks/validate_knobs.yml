@@ -268,6 +268,50 @@
           - (external_proxy | default({})).sources | default([]) is not string
           - (external_proxy | default({})).exclude_sources | default([]) is sequence
           - (external_proxy | default({})).exclude_sources | default([]) is not string
+          - (external_proxy | default({})).sources6 | default([]) is sequence
+          - (external_proxy | default({})).sources6 | default([]) is not string
+          - (external_proxy | default({})).exclude_sources6 | default([]) is sequence
+          - (external_proxy | default({})).exclude_sources6 | default([]) is not string
+          - (external_proxy_cfg.failover is mapping)
+          - >-
+            ((external_proxy_cfg.failover.keys() | list
+              | difference(['enabled', 'monitor', 'interval', 'failures', 'successes', 'dns', 'alert'])) | length) == 0
+          - external_proxy_cfg.failover.enabled is boolean
+          - external_proxy_cfg.failover.monitor is string
+          - (external_proxy_cfg.failover.monitor | trim) == ''
+            or ((external_proxy_cfg.failover.monitor | trim) is match('^[A-Za-z0-9_.:-]+$'))
+          - external_proxy_cfg.failover.interval is number and not (external_proxy_cfg.failover.interval is boolean)
+          - (external_proxy_cfg.failover.interval | int) >= 1
+          - (external_proxy_cfg.failover.interval | int) <= 3600
+          - external_proxy_cfg.failover.failures is number and not (external_proxy_cfg.failover.failures is boolean)
+          - (external_proxy_cfg.failover.failures | int) >= 1
+          - (external_proxy_cfg.failover.failures | int) <= 100
+          - external_proxy_cfg.failover.successes is number and not (external_proxy_cfg.failover.successes is boolean)
+          - (external_proxy_cfg.failover.successes | int) >= 1
+          - (external_proxy_cfg.failover.successes | int) <= 100
+          - external_proxy_cfg.failover.dns is mapping
+          - ((external_proxy_cfg.failover.dns.keys() | list | difference(['enabled', 'proxy', 'fallback'])) | length) == 0
+          - external_proxy_cfg.failover.dns.enabled is boolean
+          - external_proxy_cfg.failover.dns.proxy is string
+          - (external_proxy_cfg.failover.dns.proxy | trim) == ''
+            or ((external_proxy_cfg.failover.dns.proxy | trim) is match('^[A-Za-z0-9_.-]+:[0-9]{1,5}$'))
+          - external_proxy_cfg.failover.dns.fallback is string
+          - (external_proxy_cfg.failover.dns.fallback | trim) is match('^[A-Za-z0-9_.-]+:[0-9]{1,5}$')
+          - external_proxy_cfg.failover.alert is mapping
+          - ((external_proxy_cfg.failover.alert.keys() | list | difference(['enabled', 'url', 'topic', 'username'])) | length) == 0
+          - external_proxy_cfg.failover.alert.enabled is boolean
+          - external_proxy_cfg.failover.alert.url is string
+          - (external_proxy_cfg.failover.alert.url | trim) == ''
+            or ((external_proxy_cfg.failover.alert.url | trim) is match('^https?://[^[:space:]\'\"]+$'))
+          - external_proxy_cfg.failover.alert.topic is string
+          - (external_proxy_cfg.failover.alert.topic | trim) == ''
+            or ((external_proxy_cfg.failover.alert.topic | trim) is match('^[A-Za-z0-9_-]{1,64}$'))
+          - external_proxy_cfg.failover.alert.username is string
+          - (external_proxy_cfg.failover.alert.username | trim) == ''
+            or ((external_proxy_cfg.failover.alert.username | trim) is match('^[A-Za-z0-9_.@-]+$'))
+          - not (external_proxy_cfg.failover.alert.enabled | bool)
+            or ((external_proxy_cfg.failover.alert.url | trim | length) > 0
+                and (external_proxy_cfg.failover.alert.topic | trim | length) > 0)
         fail_msg: "{{ inventory_hostname }}: invalid external_proxy mapping"
         quiet: true
 

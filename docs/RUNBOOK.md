@@ -53,6 +53,15 @@ not a reason to skip.
 - [ ] Each `dhcp.dnsmasq.address` zone answers its A record and returns NODATA
       for AAAA (`dig @<lan-ip> AAAA <zone>` shows `NOERROR` with no answer), so
       IPv4-only resolvers (musl/Alpine containers) still use the A record.
+- [ ] With `external_proxy.enabled` and `failover.enabled`: make the proxy
+      host unreachable and wait `interval * failures` seconds; table `100`'s
+      IPv4/IPv6 default route changes to the WAN gateway from the main table,
+      clients on proxied VLANs still reach the internet through WAN, the proxy
+      DNS upstream in AdGuard Home/dnsmasq changes to `failover.dns.fallback`
+      and the affected resolver restarts. `logread` shows
+      `external-proxy-failover`; with alerting enabled a down notification
+      reaches ntfy. Restoring the proxy returns the route and DNS upstream after
+      `interval * successes` seconds without a deploy, and logs/sends recovery.
 - [ ] Each per-band SSID/security/roaming setting matches the declaration; a
       client associates and gets an address. A legacy 2.4 GHz client (printer,
       plug) associates on its WPA2 band and stays reachable.
@@ -89,7 +98,8 @@ not a reason to skip.
 - [ ] A domain routed to a proxy group resolves through that group's DoH
       upstream (`dns.routing.request` mirrors `routing`); a direct/CN domain
       resolves through AliDNS.
-- [ ] With `nfqueue_enable: true`: stopping honk (`/etc/init.d/honk stop`)
+- [ ] With `honk.nfqueue_enabled: true` and `nfqueue_enable: true` in
+      `global.dae`: stopping honk (`/etc/init.d/honk stop`)
       removes `inet honk_nfqueue` within ~10 seconds (the `honk-nfqueue-guard`
       procd service) and LAN UDP resumes; a SIGKILLed but wedged honk is
       cleaned up within ~30 seconds; starting honk recreates the table.
