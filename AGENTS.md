@@ -120,8 +120,8 @@ into the semantic `*_cfg` values the roles consume and rejects unknown keys:
 - `system:` — `/etc/config/system` plus `/etc/config/dropbear`:
   `system.enabled` (slice gate), `system.system` (`hostname`, `zonename`,
   `timezone`), `system.ntp.server` (list), `system.luci.mediaurlbase` and
-  `system.dropbear` (`manage` project gate, `PasswordAuth`,
-  `RootPasswordAuth`).
+  `system.dropbear` (`manage` project gate, `PasswordAuth`; the role writes both
+  dropbear `PasswordAuth` and `RootPasswordAuth` from that single derived value).
 - `network:` — slice gate/topology extensions (`enabled`, `mode`, `devices`,
   `globals`, `ipv6`, `checks`) plus raw `network.interface.<zone>` sections.
   A VLAN carries `device: br-lan.<id>`, `proto: static`, `ipaddr`, `netmask`,

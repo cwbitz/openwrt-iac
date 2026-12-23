@@ -31,9 +31,10 @@ not a reason to skip.
       `/etc/config/*.orig` intact, and the next `make deploy` reinstalls the
       runtime.
 - [ ] Disabling a service slice (`adguardhome_enabled`, `honk.enabled`,
-      `opennds.enabled`, `snort3.enabled`,
-      `monitoring_enabled`) stops and disables its service(s) without touching
-      the rest; re-enabling starts them again.
+      `mdns_repeater.enabled`, `opennds.enabled`, `monitoring_enabled`,
+      `snort3.enabled`, `usteer.enabled`, `traffic.enabled`,
+      `external_proxy.enabled`) stops and disables its service(s) without
+      touching the rest; re-enabling starts them again.
 - [ ] Disabling a core slice (`network.enabled`, `system_enabled`,
       `packages_enabled`, `wireless.enabled`, `dhcp.enabled`,
       `firewall.enabled`) stops managing it: the last applied state keeps
