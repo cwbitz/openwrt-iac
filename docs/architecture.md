@@ -74,8 +74,11 @@ add one role entry (`role`, `tags`, `when: <name>_enabled`) to
 
 `apk_mirror` points the device feeds at a local mirror. The
 `helpers` task `apk_mirror` rewrites `/etc/apk/repositories.d/distfeeds.list`
-and is included by every slice that touches apk (`packages`, `honk`,
-`monitoring`) before it refreshes an index, upgrades, or installs. The default
+and is included by every role that installs apk packages before it refreshes
+an index, upgrades, or installs (`packages`, `honk`, `monitoring`,
+`mdns_repeater`, `traffic`, `snort3`, `usteer`, `external_proxy`, `fluent_bit`);
+`bootstrap`'s raw first-boot runtime install is the deliberate pre-Python
+exception. The default
 `https://mirrors.ustc.edu.cn/openwrt` measured fastest from the control LAN
 (lowest time-to-first-byte and ~3 MB/s on the 25.12 package index); NJU and
 Tencent were the runners-up. Set the knob per host to override it; an empty
