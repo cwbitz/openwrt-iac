@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.6.0](https://github.com/cwbitz/openwrt-iac/compare/v0.5.0...v0.6.0) (2026-12-23)
+
+
+### ⚠ BREAKING CHANGES
+
+* **users:** make root SSH identity optional and password fallback conditional
+* **config:** 
+
+### Features
+
+* **users:** make root SSH identity optional and password fallback conditional ([e267697](https://github.com/cwbitz/openwrt-iac/commit/e2676977b7b2139a2d03c37c142e42f668152b04))
+
+
+### Code Refactoring
+
+* **config:** refactor(config)!:  ([7597f1f](https://github.com/cwbitz/openwrt-iac/commit/7597f1fb120e975658930e36de3cb6d7c69c97f1))
+
 ## [0.5.0](https://github.com/cwbitz/openwrt-iac/compare/v0.4.1...v0.5.0) (2026-12-23)
 
 
