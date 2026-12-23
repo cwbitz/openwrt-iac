@@ -34,6 +34,7 @@ def test_example_is_split_into_function_blocks():
         "experimental.dae",
         "subscription.dae",
         "00-default-routing.dae",
+        "05-self-protection.dae",
         "1*-routing.dae",
         "2*-routing.dae",
         "99-custom-routing.dae",
