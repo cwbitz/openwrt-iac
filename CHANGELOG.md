@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.0](https://github.com/cwbitz/openwrt-iac/compare/v0.4.1...v0.5.0) (2026-12-23)
+
+
+### Features
+
+* **external_proxy:** add failover watcher and deployment fixes ([#19](https://github.com/cwbitz/openwrt-iac/issues/19)) ([4e510bd](https://github.com/cwbitz/openwrt-iac/commit/4e510bde949909c5c59e638cbf18892e3eea8bea))
+* **external_proxy:** add failover watcher with DNS fallback and ntfy alerts ([#20](https://github.com/cwbitz/openwrt-iac/issues/20)) ([9087044](https://github.com/cwbitz/openwrt-iac/commit/9087044c50ee2c58111acd7307104c98133709dc))
+
 ## [0.4.1](https://github.com/cwbitz/openwrt-iac/compare/v0.4.0...v0.4.1) (2026-12-22)
 
 
