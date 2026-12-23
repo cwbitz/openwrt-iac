@@ -60,6 +60,61 @@ destinations do not take the proxy default.
 `external_proxy.enabled: false` stops and disables the service and removes the
 rule, the table and the nft table.
 
+### Failover, DNS fallback and alerts
+
+When `external_proxy` is enabled, `external_proxy.failover` installs the
+`external-proxy-failover` procd watcher. It probes the proxy gateway (or
+`failover.monitor` when set) every `interval` seconds and changes state after
+`failures` consecutive failed probes or `successes` consecutive successful ones:
+
+- It rewrites the policy table's IPv4 and IPv6 default route. On failure it
+  copies the WAN's current main-table default gateway into table `table`, so
+  clients keep internet access through WAN (fail-open) instead of blackholing;
+  when the proxy answers again it restores the route via `gateway` / `gateway6`.
+- While `failover.dns.enabled` is true, it switches the proxy DNS upstream entry
+  (`failover.dns.proxy`, defaulting to `gateway:53535` in `host:port` form) to
+  `failover.dns.fallback` in AdGuard Home's `dns.upstream_dns` and in each
+  dnsmasq `list server`, then restarts the affected resolver. It restores the
+  proxy upstream when the proxy returns. Unrelated forwarders and local zones
+  stay untouched. The switch matches `host:port` for AGH and `host#port` for
+  dnsmasq.
+- When `failover.alert.enabled` is true, state transitions POST a notification
+  to `https://<alert.url>/<alert.topic>` through `curl` (the role installs
+  `curl` and `ca-bundle` only for this path). `alert.username` is optional; when
+  set, the password comes from `vault_external_proxy_ntfy_password` in the host
+  vault. Logs also go to `logread` with tag `external-proxy-failover`.
+
+`failover.monitor`, `gateway`, the DNS endpoints and the alert URL/topic are
+validated before a run. The watcher and its configuration are removed when the
+slice or failover is disabled.
+
+```yaml
+external_proxy:
+  enabled: true
+  gateway: 192.168.254.2
+  # ...
+  failover:
+    enabled: true
+    monitor: ""              # empty probes the proxy gateway
+    interval: 5
+    failures: 3
+    successes: 2
+    dns:
+      enabled: true
+      proxy: ""              # empty derives 192.168.254.2:53535
+      fallback: 223.5.5.5:53
+    alert:
+      enabled: false
+      url: ""
+      topic: ""
+      username: ""
+```
+
+This is the OpenWrt counterpart of OPNsense's gateway group, Unbound
+`forward-first` and Monit ntfy alert. Ansible only configures it; probing,
+route/DNS switching and notifications run continuously on the device without
+another deployment.
+
 IPv6 enters the proxy only through `external_proxy.sources6`, and the LAN
 resolver has to match that choice. One of two layouts, never a mix:
 
@@ -186,8 +241,9 @@ network:
       - { port: lan2, role: access, vlan: kid }
 ```
 
-Packet steering is sized from `network.globals.steering_ram_percent`;
-`dhcp.dnsmasq.port` and `dhcp.dnsmasq.domain` feed the DHCP/DNS slice. Internal
+Packet steering mode is fixed at `2`; `network.globals.steering_ram_percent`
+sizes the `steering_flows` table. `dhcp.dnsmasq.port` and
+`dhcp.dnsmasq.domain` feed the DHCP/DNS slice. Internal
 service zones are operator knobs, not resolver rewrites:
 `dhcp.dnsmasq.address` renders one raw `list address '/<domain>/<address>'` per
 entry into every dnsmasq instance, which covers the apex and every subdomain,

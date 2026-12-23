@@ -1,0 +1,10 @@
+---
+external_proxy_failover_monitor: >-
+  {{ external_proxy_cfg.failover.monitor
+     if (external_proxy_cfg.failover.monitor | default('', true) | string | trim | length) > 0
+     else external_proxy_cfg.gateway }}
+external_proxy_failover_dns_proxy: >-
+  {{ external_proxy_cfg.failover.dns.proxy
+     if (external_proxy_cfg.failover.dns.proxy | default('', true) | string | trim | length) > 0
+     else (external_proxy_cfg.gateway ~ ':53535') }}
+external_proxy_failover_alert_password: "{{ vault_external_proxy_ntfy_password | default('', true) | string }}"

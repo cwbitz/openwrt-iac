@@ -22,5 +22,20 @@ external_proxy_defaults:
     - prod
     - dmz
   sources6: []
+  failover:
+    enabled: true
+    monitor: ""
+    interval: 5
+    failures: 3
+    successes: 2
+    dns:
+      enabled: true
+      proxy: ""
+      fallback: "223.5.5.5:53"
+    alert:
+      enabled: false
+      url: ""
+      topic: ""
+      username: ""
 
 external_proxy_cfg: "{{ external_proxy_defaults | combine(external_proxy | default({}, true), recursive=True) }}"

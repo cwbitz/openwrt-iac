@@ -4,3 +4,9 @@
     name: external-proxy
     state: restarted
   when: external_proxy_cfg.enabled | bool
+
+- name: Restart proxy failover
+  community.general.openwrt_init:
+    name: external-proxy-failover
+    state: restarted
+  when: external_proxy_cfg.enabled | bool and external_proxy_cfg.failover.enabled | bool
