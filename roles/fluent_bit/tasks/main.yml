@@ -24,6 +24,11 @@
          | default(443 if (fluent_bit_url | urlsplit('scheme')) == 'https' else 80, true) }}
     fluent_bit_url_tls: "{{ (fluent_bit_url | urlsplit('scheme')) == 'https' }}"
 
+- name: Point the apk feeds at the configured mirror
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: apk_mirror
+
 - name: Install Fluent Bit
   community.general.apk:
     name: fluent-bit

@@ -9,6 +9,11 @@
       are required.
     quiet: true
 
+- name: Point the apk feeds at the configured mirror
+  ansible.builtin.include_role:
+    name: helpers
+    tasks_from: apk_mirror
+
 - name: Install the traffic accounting packages
   community.general.apk:
     name:
