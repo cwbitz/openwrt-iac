@@ -223,3 +223,12 @@
     - not (monitoring_enable | default(true) | bool)
     - not (ansible_check_mode | default(false))
   tags: [monitoring]
+
+- name: "Teardown: converge a disabled traffic slice off"
+  ansible.builtin.import_tasks: off.yml
+  vars:
+    teardown_services: [nlbwmon, vnstat]
+  when:
+    - not (traffic_enable | default(false) | bool)
+    - not (ansible_check_mode | default(false))
+  tags: [traffic]
