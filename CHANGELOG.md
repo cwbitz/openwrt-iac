@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.6.1](https://github.com/cwbitz/openwrt-iac/compare/v0.6.0...v0.6.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **config:** preserve raw UCI field names for firewall and opennds ([#28](https://github.com/cwbitz/openwrt-iac/issues/28)) ([76f8575](https://github.com/cwbitz/openwrt-iac/commit/76f857572660d89011ec2aa962624fc86a6d32eb))
+* **external_proxy:** handle a disabled slice in router mode ([#27](https://github.com/cwbitz/openwrt-iac/issues/27)) ([e3d2c11](https://github.com/cwbitz/openwrt-iac/commit/e3d2c11ec04e08ac2bc10b4eed169f7d17e1f1ec))
+* **traffic:** stop disabled services and support dry-run without vnstat.conf ([#26](https://github.com/cwbitz/openwrt-iac/issues/26)) ([4dd8ed1](https://github.com/cwbitz/openwrt-iac/commit/4dd8ed1608f8277cfa9141bba9d928560a86e54d))
+
 ## [0.6.0](https://github.com/cwbitz/openwrt-iac/compare/v0.5.0...v0.6.0) (2026-12-23)
 
 
