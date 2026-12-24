@@ -231,7 +231,7 @@ def _uci_firewall(raw: object, defaults: object) -> dict:
             entry,
             {
                 "sid", "name", "src", "dest", "proto", "dest_port", "target",
-                "family", "enable", "icmp_type", "limit", "src_ip", "dest_ip",
+                "family", "enabled", "icmp_type", "limit", "src_ip", "dest_ip",
             },
             where,
         )
@@ -249,8 +249,8 @@ def _uci_firewall(raw: object, defaults: object) -> dict:
             "src_ip": entry.get("src_ip", ""),
             "dest_ip": entry.get("dest_ip", ""),
         }
-        if "enable" in entry:
-            rule["enable"] = entry["enable"]
+        if "enabled" in entry:
+            rule["enable"] = entry["enabled"]
         if str(rule["name"]).endswith("-Allow-DHCP"):
             if rule["dest"]:
                 _fail(where, f"{rule['name']}: must be a router-input rule with dest empty")
@@ -472,7 +472,7 @@ def _uci_opennds(raw: object, defaults: object) -> dict:
         cfg.get("setup", {}),
         {
             "gatewayinterface", "gatewayname", "gatewayfqdn", "gatewayport",
-            "fasport", "faspath", "fasremotefqdn", "fas_secure_enable",
+            "fasport", "faspath", "fasremotefqdn", "fas_secure_enabled",
             "walledgarden_fqdn_list", "walledgarden_port_list", "sessiontimeout",
             "uploadrate", "downloadrate", "uploadquota", "downloadquota",
             "fup_upload_throttle_rate", "fup_download_throttle_rate",
@@ -487,7 +487,7 @@ def _uci_opennds(raw: object, defaults: object) -> dict:
         "gateway_fqdn": section.get("gatewayfqdn", ""),
         "gateway_port": section.get("gatewayport", 2050),
         "fas_mode": "remote" if remote else "local",
-        "fas_secure_enable": int(section.get("fas_secure_enable", 2)),
+        "fas_secure_enable": int(section.get("fas_secure_enabled", 2)),
         "fas_host": remote,
         "fas_port": section.get("fasport", 2080),
         "fas_path": section.get("faspath", "/fas-aes.php"),

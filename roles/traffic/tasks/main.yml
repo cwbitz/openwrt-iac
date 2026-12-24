@@ -74,13 +74,22 @@
     mode: "0755"
   when: traffic_vnstat_enable | bool
 
+- name: Check the vnstat configuration file
+  ansible.builtin.stat:
+    path: /etc/vnstat.conf
+  register: traffic_vnstat_conf
+  check_mode: false
+  when: traffic_vnstat_enable | bool
+
 - name: Point vnstat at the persistent database directory
   ansible.builtin.lineinfile:
     path: /etc/vnstat.conf
     regexp: '^DatabaseDir '
     line: 'DatabaseDir "{{ traffic_vnstat_database_directory | default("/etc/vnstat") }}"'
   register: vnstat_config
-  when: traffic_vnstat_enable | bool
+  when:
+    - traffic_vnstat_enable | bool
+    - not (ansible_check_mode | default(false)) or traffic_vnstat_conf.stat.exists
   notify: Restart vnstat
 
 - name: Record the monitored interface in the vnstat UCI configuration

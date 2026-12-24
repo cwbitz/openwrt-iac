@@ -260,7 +260,7 @@ hook on them feeds the proxy's packets back into itself; the assertion skips
 them while still failing on a client VLAN that is missing. Leave the list empty
 on a host that runs honk itself.
 
-The slice sets `honk.config.enable` from `honk.start_at_boot` (default `true`):
+The slice sets `honk.config.enabled` from `honk.start_at_boot` (default `true`):
 the rc.d link alone does not start honk at boot, because the init script gates
 `boot()` on that UCI option.
 
@@ -891,7 +891,7 @@ stopped until the slice has set `gatewayinterface` and the firewall hook. The
 slice requires `network.enable`, `firewall.enable` and `dhcp.enable`, and
 asserts the guest kernel device exists before it starts the service. The raw
 `opennds.setup` options select a local FAS (a PHP FAS on the router,
-`fas_secure_enable: 2`) or a remote one (`fas_secure_enable: 3`; set
+`fas_secure_enabled: 2`) or a remote one (`fas_secure_enabled: 3`; set
 `opennds.setup.fasremotefqdn` and `opennds.setup.fasport: 443`).
 `vault_opennds_faskey` is auto-generated when the slice is enabled, and the
 firewall/dhcp slices skip a captive-portal zone's blanket allows (see

@@ -152,6 +152,7 @@ def test_firewall_and_traffic_use_raw_option_names():
                     "proto": ["tcp"],
                     "dest_port": "22",
                     "target": "ACCEPT",
+                    "enabled": "0",
                 }
             ],
             "redirect": [
@@ -170,6 +171,7 @@ def test_firewall_and_traffic_use_raw_option_names():
         {"rule": [], "redirect": []},
     )
     assert firewall["custom_rules"][0]["dport"] == "22"
+    assert firewall["custom_rules"][0]["enable"] == "0"
     assert firewall["custom_redirects"][0]["dest_port"] == "443"
     traffic = FILTERS["uci_traffic"](
         {"enable": True, "vnstat": {"enable": True, "interface": ["pppoe-wan"]}},
@@ -202,3 +204,29 @@ def test_dhcp_allow_rules_must_not_narrow_destination():
         FILTERS["uci_firewall"]({"rule": [rule | {"dest": "wan"}]}, defaults)
     with pytest.raises(ValueError, match="must not set dest_ip"):
         FILTERS["uci_firewall"]({"rule": [rule | {"dest_ip": "192.0.2.1"}]}, defaults)
+
+
+def test_opennds_uses_raw_fas_secure_enabled_name():
+    defaults = {
+        "enable": False,
+        "setup": {
+            "gatewayinterface": "guest",
+            "fas_secure_enabled": 2,
+            "fasport": 2080,
+            "faspath": "/fas-aes.php",
+            "fasremotefqdn": "",
+            "walledgarden_fqdn_list": [],
+            "walledgarden_port_list": [],
+            "sessiontimeout": 1440,
+            "uploadrate": "",
+            "downloadrate": "",
+            "uploadquota": "",
+            "downloadquota": "",
+            "fup_upload_throttle_rate": "",
+            "fup_download_throttle_rate": "",
+        },
+    }
+    cfg = FILTERS["uci_opennds"]({"enable": True, "setup": {"fas_secure_enabled": 3}}, defaults)
+    assert cfg["fas_secure_enable"] == 3
+    with pytest.raises(ValueError, match="unknown keys: fas_secure_enable"):
+        FILTERS["uci_opennds"]({"enable": True, "setup": {"fas_secure_enable": 3}}, defaults)

@@ -62,6 +62,7 @@
     quiet: true
 
 - name: Derive the proxy policy source interfaces
+  when: external_proxy_cfg.enable | bool
   ansible.builtin.set_fact:
     external_proxy_interfaces: >-
       {{ external_proxy_cfg.sources
@@ -75,6 +76,7 @@
       br-lan.{{ network_vlans['xproxy'].id }}
 
 - name: Render the proxy policy script
+  when: external_proxy_cfg.enable | bool
   ansible.builtin.template:
     src: external-proxy.sh.j2
     dest: /usr/sbin/external-proxy
@@ -84,6 +86,7 @@
   notify: Restart proxy policy
 
 - name: Render the proxy policy init script
+  when: external_proxy_cfg.enable | bool
   ansible.builtin.template:
     src: external-proxy.init.j2
     dest: /etc/init.d/external-proxy
@@ -237,12 +240,20 @@
     not (external_proxy_cfg.enable | bool
          and external_proxy_cfg.failover.enable | bool)
 
+- name: Check the proxy policy init script
+  ansible.builtin.stat:
+    path: /etc/init.d/external-proxy
+  register: external_proxy_init_state
+  changed_when: false
+
 - name: Stop and disable the proxy policy route
   community.general.openwrt_init:
     name: external-proxy
     enabled: false
     state: stopped
-  when: not (external_proxy_cfg.enable | bool)
+  when:
+    - not (external_proxy_cfg.enable | bool)
+    - external_proxy_init_state.stat.exists
 
 - name: Remove the proxy policy ifup hook
   ansible.builtin.file:
