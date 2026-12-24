@@ -21,7 +21,7 @@ opennds_defaults:
     gatewayport: 2050
     fasport: 2080
     faspath: /fas-aes.php
-    fas_secure_enable: 2
+    fas_secure_enabled: 2
     walledgarden_fqdn_list: []
     walledgarden_port_list: []
     sessiontimeout: 1440

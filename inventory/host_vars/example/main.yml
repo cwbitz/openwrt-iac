@@ -476,7 +476,7 @@ opennds:
     gatewayname: Guest WiFi
     gatewayfqdn: status.client
     gatewayport: 2050
-    fas_secure_enable: 2
+    fas_secure_enabled: 2
     fasport: 2080
     faspath: /fas-aes.php
     walledgarden_fqdn_list: []
