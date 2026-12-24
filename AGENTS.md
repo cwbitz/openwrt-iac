@@ -122,22 +122,22 @@ into the semantic `*_cfg` values the roles consume and rejects unknown keys:
   `timezone`), `system.ntp.server` (list), `system.luci.mediaurlbase` and
   `system.dropbear` (`manage` project gate, `PasswordAuth`; the role writes both
   dropbear `PasswordAuth` and `RootPasswordAuth` from that single derived value).
-- `network:` — slice gate/topology extensions (`enabled`, `mode`, `devices`,
+- `network:` — slice gate/topology extensions (`enable`, `mode`, `devices`,
   `globals`, `ipv6`, `checks`) plus raw `network.interface.<zone>` sections.
   A VLAN carries `device: br-lan.<id>`, `proto: static`, `ipaddr`, `netmask`,
-  `ip6assign` and the per-zone `enabled` gate; `wan` carries `proto`, `ipaddr`,
+  `ip6assign` and the per-zone `enable` gate; `wan` carries `proto`, `ipaddr`,
   `netmask`, `gateway`, `dns` (`none` is forced in AP mode). `devices` holds
   `ports`/`blackhole_vlan` (`port`/`role`/`vlan`/`native`, where `native` is a
   trunk-only VLAN name), `globals.steering_ram_percent`, `ipv6.enable`/
   `wan6_prefix_length` and `checks.require_wan`/`require_ipv6`.
-- `dhcp:` — slice gate `enabled`, raw dnsmasq options (`port`, `domain`,
+- `dhcp:` — slice gate `enable`, raw dnsmasq options (`port`, `domain`,
   `server`, `address`) and raw `host`/`lease` section lists (`name`, `ip`,
   `domain`/`mac`, `interface`, `dns`, `leasetime`).
-- `firewall:` — slice gate `enabled` plus raw `rule` and `redirect` section
+- `firewall:` — slice gate `enable` plus raw `rule` and `redirect` section
   lists (`sid`, `name`, `src`, `dest`, `proto`, `dest_port`, `target`,
   `family`, `enabled`, `icmp_type`, `limit`, `src_ip`, `dest_ip`;
   `redirect` uses `src_dport`, `dest_ip`, `dest_port`).
-- `wireless:` — slice gate `enabled`, `country`, raw `wifi-device.<band>`
+- `wireless:` — slice gate `enable`, `country`, raw `wifi-device.<band>`
   options (`disabled`, `htmode`, `channel`, `acs_exclude_dfs`, `acs_chan_bias`,
   `legacy_rates`, `txpower`, `cell_density`, `distance`, `frag`, `rts`,
   `noscan`, `beacon_int`, `rxldpc`, `ldpc`) and raw
@@ -155,7 +155,7 @@ into the semantic `*_cfg` values the roles consume and rejects unknown keys:
   `usteer.usteer`, `mdns_repeater.main`, `monitoring.system` +
   `monitoring.prometheus-node-exporter-lua.main`; `traffic` groups nlbwmon/vnstat package
   options. Project-only services without a UCI config (`honk`, `snort3`,
-  `sqm`, `external_proxy`) keep their own project-level keys, with `enabled`
+  `sqm`, `external_proxy`) keep their own project-level keys, with `enable`
   as the slice gate.
 
 The defaults and the adapter calls live in a committed

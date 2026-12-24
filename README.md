@@ -181,10 +181,12 @@ Bake into the image only a first-boot management IP/interface, the packages the
 operator chose and LuCI. The management credential is not baked: set the root
 password once via LuCI/console, then put the same value in
 `vault_user_root_pam_password` if Ansible should fall back to password auth.
-The `system` slice installs the root SSH public key
-(`users.root.ssh.public_key`) and sets the root password from
+The `system` slice installs the root SSH public key when
+`users.root.ssh.public_key` is set, or accepts an already-installed key named by
+`users.root.ssh.private_key`; it sets the root password from
 `vault_user_root_pam_password` only when the device has none (empty, locked or
-`*` hash in `/etc/shadow`); an existing root password is left untouched.
+`*` hash in `/etc/shadow`) and no root key path is configured. An existing root
+password is left untouched. `users.root` itself is optional (`users: {}`).
 Everything else
 — PPPoE, VLANs, hostname/timezone, IPv6, firewall, wireless, DHCP/DNS, AdGuard
 Home, honk, openNDS and extra packages — is owned by the slice roles. See
@@ -265,4 +267,4 @@ The `network` slice applies `network.interface.lan.ipaddr` and does **not** foll
 changed LAN management IP: the run fails with an actionable message, you set
 `ansible_host` in the gitignored `inventory/hosts.yml` and re-run (`make
 hostkeys` then trusts the new address). The roles never edit the inventory.
-`system` refuses to disable password auth unless `users.root.ssh.public_key` is set.
+`system` refuses to disable password auth unless `users.root.ssh.public_key` or `users.root.ssh.private_key` is set.

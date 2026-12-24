@@ -11,7 +11,7 @@ interface (`lan`, `kid`, ..., `wan`). Every non-WAN entry with a
 `device: br-lan.<id>` carries the 802.1Q tag `<id>` in its raw device name and
 its own raw options: `proto: static`, `ipaddr`, `netmask` and `ip6assign`
 (`0`/`none` turns IPv6 off for that VLAN, any other value enables it when the
-global switch is on). `enabled` is the per-zone project gate: it controls
+global switch is on). `enable` is the per-zone project gate: it controls
 whether the network/dhcp/wireless/firewall slices configure the VLAN (`lan` is
 always on). A disabled VLAN is never configured, so it leaves no stale address,
 zone or rule behind. The optional `dhcp`/`dhcpv4` raw options pass through to
