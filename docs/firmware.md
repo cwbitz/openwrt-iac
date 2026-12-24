@@ -9,11 +9,14 @@ The image must only:
 
 The management credential is user-provided: set the root password once via
 LuCI/console and put the same value in `vault_user_root_pam_password` for
-Ansible's SSH login, or rely on the root SSH public key at
-`users.root.ssh.public_key` in `host_vars/<host>/main.yml`. Neither is baked.
-The `system` slice installs the public key and sets the root password from
-`vault_user_root_pam_password` only when the device has no password (empty,
-locked or `*` hash in `/etc/shadow`); it leaves an existing password untouched.
+Ansible's SSH login, or rely on the root SSH key configured under
+`users.root.ssh` in `host_vars/<host>/main.yml`. `users.root` is optional;
+`users.root.ssh.public_key` installs a public key, while
+`users.root.ssh.private_key` points at an already-installed key. Neither key
+nor password is baked into the image. The `system` slice installs the public
+key and sets the root password from `vault_user_root_pam_password` only when
+the device has no password (empty, locked or `*` hash in `/etc/shadow`) and no
+root key path is configured; it leaves an existing password untouched.
 The first Ansible run
 installs the Python runtime (`roles/bootstrap`) unless the image already bakes
 it; bake it only to avoid that first download. Everything else — PPPoE, VLANs,
