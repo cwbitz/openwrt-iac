@@ -76,7 +76,13 @@ def test_network_derives_the_vlan_from_the_raw_device_and_ip6assign():
 def test_dhcp_converts_raw_dnsmasq_and_host_lease_sections():
     cfg = FILTERS["uci_dhcp"](
         {
-            "dnsmasq": {"port": 54, "domain": "internal", "server": ["192.0.2.1"], "address": ["/example.com/192.0.2.10"]},
+            "dnsmasq": {
+                "port": 54,
+                "domain": "internal",
+                "server": ["192.0.2.1"],
+                "address": ["/example.com/192.0.2.10"],
+                "domain_search": ["lan.internal", "dev.internal"],
+            },
             "host": [{"name": "printer", "ip": "192.0.2.50", "domain": "iot.internal"}],
             "lease": [{"name": "nas", "ip": "192.0.2.20", "mac": "02:00:00:00:00:20", "interface": "lan"}],
         },
@@ -84,6 +90,7 @@ def test_dhcp_converts_raw_dnsmasq_and_host_lease_sections():
     )
     assert cfg["dnsmasq"]["upstreams"] == ["192.0.2.1"]
     assert cfg["dnsmasq"]["addresses"] == [{"domain": "example.com", "address": "192.0.2.10"}]
+    assert cfg["dnsmasq"]["domain_search"] == ["lan.internal", "dev.internal"]
     assert cfg["dnsmasq"]["hosts"][0]["hostname"] == "printer"
     assert cfg["dnsmasq"]["leases"][0]["vlan"] == "lan"
 

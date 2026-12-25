@@ -1,0 +1,59 @@
+---
+vault_external_proxy_ntfy_password:
+  owner: operator
+  rotate: never
+  set: manual
+  verify: manual
+vault_honk_ui_secret:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: honk.enable
+vault_opennds_accounts:
+  owner: operator
+  rotate: never
+  set: manual
+  verify: manual
+vault_opennds_faskey:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: opennds.enable
+vault_opennds_vouchers:
+  owner: operator
+  rotate: never
+  set: manual
+  verify: manual
+vault_pppoe_password:
+  owner: operator
+  rotate: never
+  set: apply
+  verify: deploy
+vault_pppoe_username:
+  owner: operator
+  rotate: never
+  set: apply
+  verify: deploy
+vault_snort3_forward_token:
+  owner: operator
+  rotate: never
+  set: manual
+  verify: manual
+vault_snort3_oinkcode:
+  owner: operator
+  rotate: never
+  set: manual
+  verify: manual
+vault_user_root_pam_password:
+  owner: operator
+  rotate: never
+  set: manual
+  verify: manual
+vault_wifi_key:
+  owner: project
+  rotate: delete-redeploy
+  set: apply
+  verify: deploy
+  gate: wireless.enable

@@ -201,13 +201,19 @@ mapping. Every sub-knob of a service takes effect only through that service's
   `vault_opennds_faskey` only when
   `opennds.enable`, and `vault_honk_ui_secret` only when `honk.enable` — see
   [docs/wireless.md](docs/wireless.md) and [docs/services.md](docs/services.md).
+  Explicit rotation is policy-driven by `rotate_policy.yml`: only project-owned
+  `delete-redeploy` keys are eligible by default, while operator-supplied keys are
+  `rotate: never` and refused.
 - Configuration deployment goes through `roles/helpers/tasks/seed_config.yml` in
   one mode, `converge`: every managed artifact is rebuilt from the per-host
   source on every run, so the project owns it and device/UI edits are overwritten.
   Use `format: file` for a single file (AdGuard Home, Snort3), `format:
   copy` for a directory of operator files (honk's split `*.dae`), and `format:
   text`/`yaml` for a rendered artifact (`experimental.dae`). Do not hand-roll
-  stat/copy/stamp blocks in a role.
+  stat/copy/stamp blocks in a role. The `adguardhome` role merges the
+  local-zone `[/<domain>/]127.0.0.1:<dnsmasq port>` upstream entries derived
+  from the parsed `dhcp` mapping into the operator AdGuardHome YAML before
+  passing it to `seed_config`.
 - Operator-set keys: `vault_user_root_pam_password`, `vault_pppoe_username` and
   `vault_pppoe_password`. The root SSH key PATHS are non-secret and live in
   `inventory/host_vars/<host>/main.yml` (`users.root.ssh.public_key`,

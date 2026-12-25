@@ -6,21 +6,29 @@ include {
     05-self-protection.dae
     1*-routing.dae
     2*-routing.dae
-    99-custom-routing.dae
+    3*-routing.dae
+    4*-routing.dae
+    5*-routing.dae
+    99-general-routing.dae
 }
 
 # Per-host honk entry configuration. The functional blocks live in sibling
 # files and are composed here. experimental.dae is the restart-owned native API
 # block; 00-default-routing.dae holds the DNS base and the safety rules;
-# 2*-routing.dae is the operator's exact-host slot (DNS is optional and merges
-# when present); 99-custom-routing.dae holds the operator catch-alls and loads
-# last, so a custom exact-host rule can override them.
+# 1*-routing.dae holds priority source rules; 2*-routing.dae holds the finance
+# rules; 3*-routing.dae holds the operator exact-host/AI rules (DNS is optional
+# and merges when present); 4*-routing.dae and 5*-routing.dae hold the generated
+# IPTV fragments; 99-general-routing.dae holds the broad catch-alls and loads
+# last, so earlier rules override them.
 #
 # This entry file owns the mandatory prefix of the routing rules and their
 # fallback: honk merges the entry file's own sections before every included
 # file, and Doona's outbound-mode card can only edit the main source, so it
 # writes its catch-all right below these `(must)` rules. Keep this block to
-# `(must)` rules plus the fallback; ordinary rules belong in 99-custom-routing.dae.
+# `(must)` rules plus the fallback; priority rules belong in 1*-routing.dae,
+# finance rules in 2*-routing.dae, exact-host/AI rules in 3*-routing.dae,
+# IPTV rules in 4*-routing.dae / 5*-routing.dae, and broad catch-alls in
+# 99-general-routing.dae.
 #
 # Copy this directory to inventory/host_vars/<host>/.config/honk/ and replace
 # every <PLACEHOLDER>. The honk role deploys every top-level *.dae file from

@@ -78,6 +78,9 @@ config dhcp '{{ iface }}'
 	list dhcp_option '3,{{ vlan.ipv4 }}'
 	list dhcp_option '6,{{ vlan.ipv4 }}'
 	list dhcp_option '15,{{ iface }}.{{ network_domain_suffix }}'
+{% if dhcp_domain_search | default([]) | length > 0 %}
+	list dhcp_option_force '119,{{ dhcp_domain_search | join(",") }}'
+{% endif %}
 	option dhcpv6 'disabled'
 {% if iface == opennds_interface and opennds_enable | bool %}
 	list dhcp_option_force '114,http://{{ opennds_gateway_fqdn }}:{{ opennds_gateway_port }}'

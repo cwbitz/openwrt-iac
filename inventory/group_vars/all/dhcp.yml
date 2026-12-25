@@ -7,6 +7,7 @@ dhcp_defaults:
     domain: internal
     server: []
     address: []
+    domain_search: []
   host: []
   lease: []
 
@@ -16,3 +17,4 @@ network_dnsmasq_port: "{{ dhcp_cfg.dnsmasq.port }}"
 network_domain_suffix: "{{ dhcp_cfg.dnsmasq.domain }}"
 dhcp_zone_addresses: "{{ dhcp_cfg.dnsmasq.addresses }}"
 dhcp_dnsmasq_upstreams: "{{ dhcp_cfg.dnsmasq.upstreams | default([]) }}"
+dhcp_domain_search: "{{ dhcp_cfg.dnsmasq.domain_search | default([]) }}"

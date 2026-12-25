@@ -1,0 +1,6 @@
+# Broad routing rules. Loaded after every operator fragment, so an exact-host
+# rule in a 1*-routing.dae through 5*-routing.dae fragment overrides these.
+routing {
+    l4proto(udp) && dport(443) -> block
+    domain(geosite: cn) -> direct
+}

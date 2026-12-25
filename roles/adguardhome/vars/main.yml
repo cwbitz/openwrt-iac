@@ -1,2 +1,3 @@
 ---
 adguardhome_config_source: "{{ inventory_dir }}/host_vars/{{ inventory_hostname }}/.config/adguardhome/AdGuardHome.yaml"
+adguardhome_upstream_endpoint: "127.0.0.1:{{ network_dnsmasq_port | default(54) }}"

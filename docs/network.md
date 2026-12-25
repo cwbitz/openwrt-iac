@@ -246,9 +246,14 @@ sizes the `steering_flows` table. `dhcp.dnsmasq.port` and
 `dhcp.dnsmasq.domain` feed the DHCP/DNS slice. Internal
 service zones are operator knobs, not resolver rewrites:
 `dhcp.dnsmasq.address` renders one raw `list address '/<domain>/<address>'` per
-entry into every dnsmasq instance, which covers the apex and every subdomain,
-and AdGuard Home forwards each zone to `127.0.0.1:54` instead of synthesizing
-answers.
+entry into every dnsmasq instance, which covers the apex and every subdomain;
+the `adguardhome` role merges each such zone into AdGuard Home's
+`dns.upstream_dns` as `[/<domain>/]127.0.0.1:<dnsmasq port>` automatically
+instead of synthesizing answers. `dhcp.dnsmasq.domain_search` renders
+`list dhcp_option_force
+'119,<comma-separated domains>'` in every `config dhcp` section, so clients
+receive the internal DNS search list (option 119) in addition to their own
+VLAN's option 15 domain.
 
 ## Management address change
 

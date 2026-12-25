@@ -4,20 +4,71 @@
     name: helpers
     tasks_from: dns_resolver
 
-- name: Converge /etc/adguardhome/adguardhome.yaml
-  ansible.builtin.include_role:
-    name: helpers
-    tasks_from: seed_config
-  vars:
-    seed_config_tag: adguardhome
-    seed_config_mode: converge
-    seed_config_format: file
-    seed_config_source: "{{ adguardhome_config_source }}"
-    seed_config_dest: /etc/adguardhome/adguardhome.yaml
-    seed_config_owner: root
-    seed_config_group: root
-    seed_config_file_mode: "0600"
-    seed_config_secret: true
+- name: Validate the local resolver endpoint
+  tags: [adguardhome]
+  ansible.builtin.assert:
+    that:
+      - (network_dnsmasq_port | default('') | string) is match('^[0-9]+$')
+    fail_msg: >-
+      adguardhome needs a single dnsmasq port for its local-zone upstreams,
+      but dhcp.dnsmasq.port is {{ network_dnsmasq_port | default('<unset>') }}.
+      Set one integer port (for example 54) before enabling AdGuard Home.
+    quiet: true
+
+- name: Render and deploy the AdGuard Home configuration
+  tags: [adguardhome]
+  block:
+    - name: Create a temporary rendered AdGuard Home configuration
+      tags: [adguardhome]
+      ansible.builtin.tempfile:
+        state: file
+        suffix: ".AdGuardHome.yaml"
+      register: adguardhome_rendered_file
+      changed_when: false
+      check_mode: false
+      delegate_to: localhost
+      become: false
+
+    - name: Merge the derived local-zone upstreams into the operator configuration
+      tags: [adguardhome]
+      ansible.builtin.template:
+        src: AdGuardHome.yaml.j2
+        dest: "{{ adguardhome_rendered_file.path }}"
+        mode: "0600"
+      changed_when: false
+      check_mode: false
+      delegate_to: localhost
+      become: false
+      no_log: true
+
+    - name: Converge /etc/adguardhome/adguardhome.yaml
+      tags: [adguardhome]
+      ansible.builtin.include_role:
+        name: helpers
+        tasks_from: seed_config
+      vars:
+        seed_config_tag: adguardhome
+        seed_config_mode: converge
+        seed_config_format: file
+        seed_config_source: "{{ adguardhome_rendered_file.path }}"
+        seed_config_dest: /etc/adguardhome/adguardhome.yaml
+        seed_config_owner: root
+        seed_config_group: root
+        seed_config_file_mode: "0600"
+        seed_config_secret: true
+  always:
+    - name: Remove the temporary rendered AdGuard Home configuration
+      tags: [adguardhome]
+      ansible.builtin.file:
+        path: "{{ adguardhome_rendered_file.path }}"
+        state: absent
+      changed_when: false
+      check_mode: false
+      delegate_to: localhost
+      become: false
+      when:
+        - adguardhome_rendered_file is defined
+        - adguardhome_rendered_file.path is defined
 
 - name: Read the AdGuard Home process
   ansible.builtin.command:

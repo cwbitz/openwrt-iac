@@ -51,6 +51,9 @@ not a reason to skip.
       trusts the new address.
 - [ ] dnsmasq answers DHCP and DNS on the LAN, odhcpd announces RAs, and AdGuard
       Home answers on its port when enabled.
+- [ ] With `dhcp.dnsmasq.domain_search` non-empty, every `config dhcp` section
+      carries `list dhcp_option_force '119,...'`; a LAN client after a DHCP
+      renew resolves a `dev.internal` host by its bare name as well as its FQDN.
 - [ ] Each `dhcp.dnsmasq.address` zone answers its A record and returns NODATA
       for AAAA (`dig @<lan-ip> AAAA <zone>` shows `NOERROR` with no answer), so
       IPv4-only resolvers (musl/Alpine containers) still use the A record.
@@ -92,9 +95,9 @@ not a reason to skip.
       a client on each active VLAN reaches a proxied site through the proxy exit
       (not the WAN address), and `honk.config.enabled` is `1` so honk runs after
       a reboot.
-- [ ] A `20-iptv-routing.dae` (or `wifi-call-routing.dae`) fragment copied into
+- [ ] A `40-iptv-major-routing.dae` (or `wifi-call-routing.dae`) fragment copied into
       `inventory/host_vars/<host>/.config/honk/` is deployed and loaded after
-      `00-default-routing.dae` and before `99-custom-routing.dae`; a routing-only
+      `00-default-routing.dae` and before `99-general-routing.dae`; a routing-only
       change reloads honk (SIGHUP) without a restart, while a `global.dae`/`experimental.dae` change restarts it.
 - [ ] A domain routed to a proxy group resolves through that group's DoH
       upstream (`dns.routing.request` mirrors `routing`); a direct/CN domain
