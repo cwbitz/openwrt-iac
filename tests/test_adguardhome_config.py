@@ -54,8 +54,8 @@ def test_dnsmasq_local_zones_are_merged_once_and_keep_manual_entries():
 
     assert result["dns"]["upstream_dns"] == [
         "[/lan/]127.0.0.1:54",
-        "[/example.com/]127.0.0.1:54",
         "[/dev.internal/]127.0.0.1:54",
+        "[/example.com/]127.0.0.1:54",
         "[/internal/]127.0.0.1:54",
         "[/lan.internal/]127.0.0.1:54",
         "[/prod.internal/]127.0.0.1:54",
