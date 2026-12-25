@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/cwbitz/openwrt-iac/compare/v0.6.1...v0.7.0) (2026-12-25)
+
+
+### Features
+
+* add vault policy tooling, AdGuard Home config, and qemu agent gating ([#31](https://github.com/cwbitz/openwrt-iac/issues/31)) ([e89b50b](https://github.com/cwbitz/openwrt-iac/commit/e89b50becbea0752c9c179c316ca58a9d196feda))
+
 ## [0.6.1](https://github.com/cwbitz/openwrt-iac/compare/v0.6.0...v0.6.1) (2026-12-24)
 
 
