@@ -14,7 +14,7 @@ openwrt`:
 | `packages` | `packages` | `packages_enable` | AdGuard Home/extra packages, SQM shaping |
 | `wireless` | `wireless` | `wireless.enable` | radio Device Configuration, per-band SSID/security/advanced/roaming |
 | `usteer` | `usteer` | `usteer.enable` | 802.11k/v/BTM client and band steering; requires a full wpad |
-| `adguardhome` | `adguardhome` | `adguardhome_enable` | converges `.config/adguardhome/AdGuardHome.yaml` to `/etc/adguardhome/adguardhome.yaml` on every run (device edits overwritten); owns the AGH service state and the resolver switch |
+| `adguardhome` | `adguardhome` | `adguardhome_enable` | converges `.config/adguardhome/AdGuardHome.yaml` to `/etc/adguardhome/adguardhome.yaml` on every run (device edits overwritten), merging dnsmasq-backed local-zone upstream routes derived from the DHCP plan; owns the AGH service state and the resolver switch |
 | `dhcp` | `dhcp` | `dhcp.enable` | per-zone dnsmasq instances; renders the resolver port when it owns `/etc/config/dhcp` |
 | `firewall` | `firewall` | `firewall.enable` | default-deny zones + `firewall.rule` |
 | `mdns_repeater` | `mdns_repeater` | `mdns_repeater.enable` | installs `mdns-repeater` and repeats mDNS between the selected VLANs |

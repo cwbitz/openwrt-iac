@@ -128,12 +128,18 @@
   failed_when: false
   check_mode: false
 
+- name: Check whether the QEMU guest agent channel exists
+  ansible.builtin.stat:
+    path: /dev/virtio-ports/org.qemu.guest_agent.0
+  register: packages_qemu_channel
+
 - name: Install the QEMU guest agent on virtual machines
   community.general.apk:
     name: qemu-ga
     state: present
   when:
     - packages_vm.rc == 0
+    - packages_qemu_channel.stat.exists
     - not (ansible_check_mode | default(false))
 
 - name: Find the QEMU guest agent init script
@@ -153,6 +159,7 @@
     label: "{{ item.item }}"
   when:
     - packages_vm.rc == 0
+    - packages_qemu_channel.stat.exists
     - item.stat.exists
 
 - name: Compute the SQM shaping values

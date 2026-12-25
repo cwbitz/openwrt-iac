@@ -121,17 +121,30 @@ A client that ignores BTM simply keeps its current band.
 Installs AdGuard Home and **converges** `/etc/adguardhome/adguardhome.yaml` from
 `inventory/host_vars/<host>/.config/adguardhome/AdGuardHome.yaml` on every run
 (template: `inventory/host_vars/example/.config/adguardhome/AdGuardHome.yaml`).
-The project owns the file, so upstreams, the private PTR resolver, filters,
-rewrites and the admin account are edited in the per-host source, not in the UI. The
-seeded YAML's `schema_version` MUST be >= the schema the installed AGH ships, or
-it crash-loops on startup. Enable it together with `dhcp.enable` (the dhcp
-slice moves dnsmasq off `:53`).
+The project owns the file, so static upstreams, the private PTR resolver,
+filters, rewrites and the admin account are edited in the per-host source, not
+in the UI. The role merges the dnsmasq-backed local zones from the parsed DHCP
+plan (`dhcp.dnsmasq.address` domains, `dhcp.dnsmasq.domain`,
+`dhcp.dnsmasq.domain_search` and `dhcp.host[].domain`) into `dns.upstream_dns`
+as `[/<zone>/]127.0.0.1:<dnsmasq port>` entries before deploying; a
+split-horizon zone therefore needs only its `dhcp.dnsmasq.address` declaration,
+while static suffixes not backed by dnsmasq (`corp`, `home`, `lan`, `private`,
+...) remain in the operator YAML. The seeded YAML's `schema_version` MUST be >=
+the schema the installed AGH ships, or it crash-loops on startup. Enable it
+together with `dhcp.enable` (the dhcp slice moves dnsmasq off `:53`).
 
 With `adguardhome_enable: false` and `honk.enable: false`, dnsmasq owns `:53`
 but has no public upstream. Set `dhcp.dnsmasq.server` (for example
 `[223.5.5.5, 119.29.29.29]`, or the external resolver's `host#port`) so LAN
 resolution keeps working; the dhcp slice fails the run when the list is empty.
 When honk is enabled it owns the upstream and the list can stay empty.
+
+`dhcp.dnsmasq.domain_search` is the internal DNS search-suffix list (for
+example `[lan.internal, dev.internal, ...]`). When non-empty, the dhcp role
+adds `list dhcp_option_force '119,<list>'` to every DHCP section so a client
+whose primary DHCP suffix is one VLAN domain still resolves bare hostnames in
+the other internal zones. The primary per-VLAN domain remains option 15
+(`<iface>.<dhcp.dnsmasq.domain>`).
 
 
 ## honk (`honk.enable`)
@@ -200,7 +213,10 @@ include {
     00-default-routing.dae
     1*-routing.dae
     2*-routing.dae
-    99-custom-routing.dae
+    3*-routing.dae
+    4*-routing.dae
+    5*-routing.dae
+    99-general-routing.dae
 }
 
 dns {
@@ -225,23 +241,32 @@ routing {
   from their nodes.
 - `00-default-routing.dae` — `dns` and the safety rules that must run before every
   fragment (private destinations, the router's own daemons). The broad
-  domain/geoip catch-alls live in `99-custom-routing.dae`.
-- `1*-routing.dae` — the operator's finance-rule slot (for example
-  `10-finance-routing.dae`). It loads after the safety rules and before the
+  domain/geoip catch-alls live in `99-general-routing.dae`.
+- `1*-routing.dae` — the priority-rule slot (for example
+  `10-priority-routing.dae`). It loads first after the safety rules, ahead of
+  every domain/group fragment; put rules that must override the normal
+  domain, finance, AI and IPTV policy here.
+- `2*-routing.dae` — the operator's finance-rule slot (for example
+  `20-finance-routing.dae`). It loads after the priority rules and before the
   exact-host and broad rules. Banking domains with per-country entities route
   to the country group; multi-country unified-domain institutions route to
   `FIN` and `googledns_fin`.
-- `2*-routing.dae` — the operator's exact-host slot. It loads after the safety
-  rules and before the broad rules, so a measured host wins even when it is also
+- `3*-routing.dae` — the operator's exact-host/AI slot (for example
+  `30-ai-routing.dae`). It loads after the safety and finance rules and before
+  the IPTV and broad rules, so a measured or AI host wins even when it is also
   in `geosite:cn`. DNS is optional: a `dns` block in this file is merged by
   honk; a `domain(full:)` without a `qname` is only a warning.
-- `99-custom-routing.dae` — the broad catch-alls. It loads last, so an exact-host
-  rule in a `1*` or `2*` fragment overrides it. DNS is allowed here too; if
+- `4*-routing.dae` and `5*-routing.dae` — the generated IPTV fragments:
+  `4*-iptv-major-routing.dae` carries the major-country splits and
+  `50-iptv-minor-routing.dae` the minor-country rules. They load before the
+  broad catch-alls so an IPTV host wins over a generic category.
+- `99-general-routing.dae` — the broad catch-alls. It loads last, so a rule in
+  a `1*` through `5*` fragment overrides it. DNS is allowed here too; if
   omitted, the name follows the regular DNS fallback.
 
 The role fails with an actionable message when a required file is missing;
-`1*-routing.dae`, `2*-routing.dae` and `99-custom-routing.dae` extension files
-are optional.
+`1*-routing.dae` through `5*-routing.dae` and `99-general-routing.dae` extension
+files are optional.
 
 ### LAN interfaces
 
@@ -273,7 +298,9 @@ that fragment from the router's own global IPv4/IPv6 addresses as the ISP
 prefix delegation renews and reloads honk only when the content changes.
 The committed example `config.dae` includes `05-self-protection.dae` before the
 operator routing rules (`1*-routing.dae` / `2*-routing.dae` /
-`99-custom-routing.dae`); keep that include on every router-mode host so the
+`3*-routing.dae` / `4*-routing.dae` / `5*-routing.dae` /
+`99-general-routing.dae`); keep that
+include on every router-mode host so the
 gateway's own addresses stay `direct(must)` across a prefix change. The updater is not installed in AP mode or while honk is
 disabled, and the generated file is excluded from the operator-config prune.
 
@@ -282,29 +309,40 @@ disabled, and the generated file is excluded from the operator-config prune.
 honk merges the entry file's own sections first, then the includes in
 declaration order. Every routing-rule fragment ends in `-routing.dae`:
 
-- `1*-routing.dae` is the operator's finance-rule slot. It loads before the
+- `1*-routing.dae` is the priority slot (for example `10-priority-routing.dae`).
+  It loads first after `00-default-routing.dae` (and `05-self-protection.dae`
+  in router mode), ahead of every domain/group fragment. Put rules that must
+  win over the normal domain, finance, AI and IPTV policy here.
+- `2*-routing.dae` is the operator's finance-rule slot. It loads before the
   exact-host and broad slots and carries DNS pairing for every finance domain.
   Multi-country unified-domain institutions use the `FIN` group (manual select,
   `final: HK`) through `googledns_fin`; per-country banks and split-domain
   groups pin their country group.
-- `2*-routing.dae` is the operator's exact-host slot. It may contain any
-  routing rules, and it may carry a `dns` block or not. The operator chooses:
-  if the DNS pairing is written, honk merges it and the name resolves through
-  that region; if it is omitted, the name uses the normal DNS fallback. The
-  checker only warns about a missing pairing.
-- `99-custom-routing.dae` is the broad catch-all slot. It loads after every `1*`
-  and `2*` fragment, so those exact rules override it. It may also carry DNS;
-  the checker only verifies that any resolver named there is declared in
+- `3*-routing.dae` is the operator's exact-host/AI slot (for example
+  `30-ai-routing.dae`). It may contain any routing rules, and it may carry a
+  `dns` block or not. The operator chooses: if the DNS pairing is written, honk
+  merges it and the name resolves through that region; if it is omitted, the
+  name uses the normal DNS fallback. The checker only warns about a missing
+  pairing.
+- `4*-routing.dae` and `5*-routing.dae` are the IPTV slots: `4*-iptv-major-
+  routing.dae` fragments for major-country splits and `50-iptv-minor-routing.dae`
+  for minor-country rules. They load after the operator exact-host rules and
+  before the broad catch-alls.
+- `99-general-routing.dae` is the broad catch-all slot. It loads after every
+  `1*` through `5*` fragment, so those rules override it. It may also carry
+  DNS; the checker only verifies that any resolver named there is declared in
   `00-default-routing.dae`.
 
 All are copied into `inventory/host_vars/<host>/.config/honk/` and deployed
-like any other file. A new finance fragment starts with `1` (for example
-`10-finance-routing.dae`); a new operator fragment starts with `2` (for example
-`22-iptv-routing.dae`); a new broad fragment starts with `99` (for example
-`99-custom-routing.dae`).
+like any other file. A new priority fragment starts with `1` (for example
+`10-priority-routing.dae`); a new finance fragment starts with `2` (for example
+`20-finance-routing.dae`); a new operator exact-host/AI fragment starts with
+`3` (for example `30-ai-routing.dae`); a new generated IPTV fragment starts
+with `4` (or `5` for the minor split); a new broad fragment starts with `99`
+(for example `99-general-routing.dae`).
 
-The IPTV fragments (`2*-iptv-major-routing.dae` and
-`40-iptv-minor-routing.dae`) are generated by the Dispatcharr project from the
+The IPTV fragments (`4*-iptv-major-routing.dae` and
+`50-iptv-minor-routing.dae`) are generated by the Dispatcharr project from the
 provider M3U: run its
 `inventory/host_vars/<host>/.config/dispatcharr/tools/build_iptv_routing.py`
 with `--m3u https://iptv-org.github.io/iptv/index.m3u --defaults <this host's
@@ -356,23 +394,24 @@ that `00-default-routing.dae` does not declare, declares a `fallback`/`(must)`, 
 functional section. honk rejects a configuration that routes to an unknown
 group, so add the resolver first when a new group appears.
 
-The generator splits its output into `2*` chunks of at most 200 kB
+The generator splits its output into `4*` chunks of at most 200 kB
 (`--max-bytes`). rpcd's `file read` refuses any file of 256 KiB or more
 (`RPC_FILE_MAX_SIZE`), and LuCI reads every `.dae` in the entry file's include
 tree through it, so one oversized fragment makes the honk *Configuration* tab
 report `Unable to read /etc/honk/config.dae: Not supported`. The first chunk
 keeps the `--out` name and every later chunk increments the two-digit prefix
-(`22-iptv-routing.dae`, `23-iptv-routing.dae`, `24-iptv-routing.dae`, ...),
-which keeps the load order inside the `2*-routing.dae` glob. Each chunk is a
-standalone file with its own `dns` and `routing` blocks; honk merges them like
-any other include. A shrinking catalog removes the stale chunks this generator
-wrote and leaves hand-written fragments alone.
+(`42-iptv-major-routing.dae`, `43-iptv-major-routing.dae`,
+`44-iptv-major-routing.dae`, ...), which keeps the load order inside the
+`4*-routing.dae` glob. Each chunk is a standalone file with its own `dns` and
+`routing` blocks; honk merges them like any other include. A shrinking catalog
+removes the stale chunks this generator wrote and leaves hand-written fragments
+alone.
 
-The `2*` slot is what makes an exact host rule stick: a host the catalog assigns
-to `TW` still wins even when its name is also listed in `geosite: cn` (the
-fragment runs before `99-custom-routing.dae`).
+The `4*` slot is what makes an IPTV exact-host rule stick: a host the catalog
+assigns to `TW` still wins even when its name is also listed in `geosite: cn`
+(the fragment runs before `99-general-routing.dae`).
 
-`2*-routing.dae` has a short contract:
+`1*-routing.dae` through `5*-routing.dae` have a short contract:
 
 - No `fallback`. It is a field, so a fragment's `fallback` silently replaces the
   one in `config.dae`.
@@ -383,7 +422,7 @@ fragment runs before `99-custom-routing.dae`).
 - Every `.dae` file must be reachable from `config.dae`. A copy under
   `config.d/` is not included by the current entry file and never takes effect.
 
-`99-custom-routing.dae` keeps the same no-fallback/no-must/no-functional-section
+`99-general-routing.dae` keeps the same no-fallback/no-must/no-functional-section
 contract. It is the place for `geosite`/`geoip` catch-alls; a DNS block is
 allowed but unnecessary unless the operator wants a region-specific answer.
 
@@ -407,7 +446,7 @@ router itself carries CN QUIC (Douyin, live video) that works fine.
 
 Not every subscription node carries outbound SSH. The `SSH` group in
 `subscription.dae` holds the nodes verified to reach an HTTP service on port 22,
-and `99-custom-routing.dae` routes port 22 to it last:
+and `99-general-routing.dae` routes port 22 to it last:
 
 ```dae
 l4proto(tcp) && dport(22) -> SSH
@@ -436,8 +475,10 @@ than the one carrying the traffic yields the wrong edge, the wrong catalogue,
 or a rejected token.
 
 `00-default-routing.dae` declares the DoH upstreams and the DNS fallback;
-`1*-routing.dae` and `99-custom-routing.dae` pair every country or finance
-group that carries domain-routed traffic with its upstream
+`1*-routing.dae`, `2*-routing.dae`, `3*-routing.dae` (including
+`30-ai-routing.dae`), `4*-routing.dae`, `5*-routing.dae` and
+`99-general-routing.dae` pair every
+country, service or finance group that carries domain-routed traffic with its upstream
 (`googledns_hk/us/uk/de/tw/sg/br/in/kr/my/ph/th/tr/ua/fin`) and mirror the
 routing list in `dns.routing.request`. When adding a rule for such a site, add
 both:
@@ -485,7 +526,7 @@ changes such as the outbound-mode card; with it `false` the native API refuses
 writes. honk's config provider stores the editable sources on disk and reports
 their state. With the split deployed, `GET /api/v1/config` lists `config.dae`
 as `kind: main`, `global.dae`, `subscription.dae`, `00-default-routing.dae`,
-`22-iptv-routing.dae` and `99-custom-routing.dae` as `kind: include`, with only
+`40-iptv-major-routing.dae` and `99-general-routing.dae` as `kind: include`, with only
 `experimental.dae` read-only (`listener_secret_source`).
 
 `experimental.native_api.ui` must be `embedded`/`embedded-lite` or an existing
@@ -494,11 +535,11 @@ directory. A stale path such as `/usr/share/doona` makes honk exit with
 crash-loops the service and takes the LAN proxy down with it.
 
 The broad routing catch-alls and their `qname` pairs live in
-`99-custom-routing.dae`, which loads after every operator fragment. The
+`99-general-routing.dae`, which loads after every operator fragment. The
 upstreams, local-zone qnames and the DNS fallback stay in
 `00-default-routing.dae`. The `fallback` is still a field in the entry file, not
 a positional rule. Do not split the DNS fallback into a separate
-`99-fallback-dns.dae`; a DNS block in `99-custom-routing.dae` is for the broad
+`99-fallback-dns.dae`; a DNS block in `99-general-routing.dae` is for the broad
 rules it carries, not a substitute for the DNS catch-alls or the fallback.
 
 Reload semantics: `config.dae`, `subscription.dae`, `00-default-routing.dae` and every
@@ -523,7 +564,7 @@ device-local: the next deploy restores the inventory copy.
 LuCI's **Configuration** tab edits the main file and every file it pulls in with
 `include` — one tab per file, each saved to its own file — so a `.dae` file that
 is not included gets no tab. The tab labels are the paths relative to
-`/etc/honk` (`config.dae`, `00-default-routing.dae`, `22-iptv-routing.dae`, ...). Saving
+`/etc/honk` (`config.dae`, `00-default-routing.dae`, `30-ai-routing.dae`, ...). Saving
 while the service is on reloads it, but the next deploy overwrites the device
 copies, so treat the inventory files as the source of truth.
 
@@ -737,21 +778,27 @@ with AdGuard Home disabled, dnsmasq takes :53):
 There is no "all local domains" form: suffix matching needs every zone spelled
 out, so add one `suffix:` per zone the router answers. This is an edit to
 `00-default-routing.dae` in the per-host inventory directory; the template
-forwards `corp`, `home`, `home.arpa`, `internal`, `intranet`, `lan` and
-`private` to dnsmasq in AdGuard Home, and routes the special-use suffixes
-(`local`, `localdomain`, `localhost`, `invalid`, `test`) there as well without
-claiming them in AdGuard Home. A query for a special-use name that reaches honk
-therefore stays with dnsmasq instead of going to a public resolver; AdGuard Home
-answers only the private zones it explicitly forwards.
+routes the special-use suffixes (`local`, `localdomain`, `localhost`, `invalid`,
+`test`) there as well without claiming them in AdGuard Home. A query for a
+special-use name that reaches honk therefore stays with dnsmasq instead of
+going to a public resolver; AdGuard Home answers only the private zones it
+forwards. For AdGuard Home, the local routes for zones declared in the DHCP
+plan are generated automatically by the `adguardhome` role; static suffixes
+(`corp`, `home`, `lan`, `private`, ...) remain explicit in the operator's
+AdGuard YAML.
 
 An internal service zone the operator owns (a public domain used split-horizon,
 for example) belongs to dnsmasq as well: declare it in `dhcp.dnsmasq.address`,
-which renders `address=/<domain>/<address>` into every dnsmasq instance, and add
-`[/<domain>/]127.0.0.1:54` to AdGuard Home's upstreams plus one `suffix:` to the
-honk `local` routing rule. Write the zone once, in the authoritative server; a
-`$dnsrewrite` user rule is for a single ad-hoc pin, not a zone — it carries one
-record type, duplicates addresses dnsmasq already owns, and is easy to get
-subtly wrong (`||*.example.com^` does not match `example.com`).
+which renders `address=/<domain>/<address>` into every dnsmasq instance; the
+`adguardhome` role adds the matching `[/<domain>/]127.0.0.1:<dnsmasq port>`
+route to AdGuard Home's upstreams automatically. Add one `suffix:` to the honk
+`local` routing rule only when the zone must also be routed when a query reaches
+honk directly; a dnsmasq address or host zone is answered before a query reaches
+honk on both the AdGuard Home and dnsmasq-resolver paths, and must not be
+duplicated in AdGuard Home's `upstream_dns`. A `$dnsrewrite` user rule is for a single ad-hoc pin, not a
+zone — it carries one record type, duplicates addresses dnsmasq already owns,
+and is easy to get subtly wrong (`||*.example.com^` does not match
+`example.com`).
 
 Upgrades arrive through the feed (`apk upgrade honk`); the LuCI page is
 `Services → honk`.

@@ -37,7 +37,10 @@ def test_example_is_split_into_function_blocks():
         "05-self-protection.dae",
         "1*-routing.dae",
         "2*-routing.dae",
-        "99-custom-routing.dae",
+        "3*-routing.dae",
+        "4*-routing.dae",
+        "5*-routing.dae",
+        "99-general-routing.dae",
     ]
     for name in ("global.dae", "subscription.dae", "00-default-routing.dae", "experimental.dae"):
         assert (HONK / name).is_file()
@@ -69,8 +72,8 @@ def test_checker_accepts_an_explicit_honk_tree():
     assert namespace["honk_roots"]([]) == namespace["honk_roots"]()
 
 
-def test_four_star_fragments_are_checked(tmp_path):
-    """4*-routing.dae is an operator fragment too, not just 2*."""
+def test_five_star_fragments_are_checked(tmp_path):
+    """5*-routing.dae is an operator fragment too, not just 3*."""
     namespace = load_checker()
     root = tmp_path / "honk"
     root.mkdir()
@@ -82,8 +85,10 @@ def test_four_star_fragments_are_checked(tmp_path):
         "    00-default-routing.dae\n"
         "    1*-routing.dae\n"
         "    2*-routing.dae\n"
+        "    3*-routing.dae\n"
         "    4*-routing.dae\n"
-        "    99-custom-routing.dae\n"
+        "    5*-routing.dae\n"
+        "    99-general-routing.dae\n"
         "}\n",
         encoding="utf-8",
     )
@@ -91,11 +96,11 @@ def test_four_star_fragments_are_checked(tmp_path):
         "dns {\n    upstream {\n        alidns: 'https://223.5.5.5/dns-query' -> direct\n    }\n}\n",
         encoding="utf-8",
     )
-    (root / "40-routing.dae").write_text(
+    (root / "50-routing.dae").write_text(
         'routing {\n    domain(full: "x.example") -> HK (must)\n}\n', encoding="utf-8"
     )
     problems = namespace["check_root"](root)
-    assert any("40-routing.dae" in problem for problem in problems)
+    assert any("50-routing.dae" in problem for problem in problems)
 
 
 def test_entry_owns_the_routing_prefix():
@@ -130,13 +135,15 @@ def test_entry_owns_the_dns_listener():
 
 
 def test_extension_globs_cover_generated_fragments():
-    assert fnmatch.fnmatch("10-finance-routing.dae", "1*-routing.dae")
-    assert fnmatch.fnmatch("22-iptv-routing.dae", "2*-routing.dae")
-    assert fnmatch.fnmatch("23-iptv-routing.dae", "2*-routing.dae")
-    assert fnmatch.fnmatch("20-iptv-routing.dae", "2*-routing.dae")
-    assert fnmatch.fnmatch("99-custom-routing.dae", "*-routing.dae")
+    assert fnmatch.fnmatch("10-priority-routing.dae", "1*-routing.dae")
+    assert fnmatch.fnmatch("20-finance-routing.dae", "2*-routing.dae")
+    assert fnmatch.fnmatch("30-ai-routing.dae", "3*-routing.dae")
+    assert fnmatch.fnmatch("40-iptv-major-routing.dae", "4*-routing.dae")
+    assert fnmatch.fnmatch("42-iptv-major-routing.dae", "4*-routing.dae")
+    assert fnmatch.fnmatch("50-iptv-minor-routing.dae", "5*-routing.dae")
+    assert fnmatch.fnmatch("99-general-routing.dae", "*-routing.dae")
     assert not fnmatch.fnmatch("00-default-routing.dae", "1*-routing.dae")
-    assert not fnmatch.fnmatch("00-default-routing.dae", "2*-routing.dae")
+    assert not fnmatch.fnmatch("30-ai-routing.dae", "4*-routing.dae")
 
 
 def honk_roots() -> list[pathlib.Path]:
@@ -149,7 +156,7 @@ def honk_roots() -> list[pathlib.Path]:
 def test_append_only_routing_fragments_are_rules_only():
     forbidden = ("fallback:", "(must)", "group {", "global {", "subscription {")
     for root in honk_roots():
-        for path in root.glob("99-custom-routing.dae"):
+        for path in root.glob("99-general-routing.dae"):
             text = path.read_text(encoding="utf-8")
             assert sum(1 for line in text.splitlines() if line.startswith("routing {")) <= 1, \
                 f"{path}: more than one top-level routing block"

@@ -186,7 +186,7 @@ def _uci_dhcp(raw: object, defaults: object) -> dict:
     _check_keys(cfg, {"enable", "dnsmasq", "host", "lease"}, "dhcp")
     dnsmasq = _check_keys(
         cfg.get("dnsmasq", {}),
-        {"port", "domain", "server", "address"},
+        {"port", "domain", "server", "address", "domain_search"},
         "dhcp.dnsmasq",
     )
     hosts = []
@@ -215,6 +215,7 @@ def _uci_dhcp(raw: object, defaults: object) -> dict:
             "domain": dnsmasq.get("domain", ""),
             "upstreams": list(dnsmasq.get("server", []) or []),
             "addresses": _parse_address_option(dnsmasq.get("address", [])),
+            "domain_search": list(dnsmasq.get("domain_search", []) or []),
             "hosts": hosts,
             "leases": leases,
         },

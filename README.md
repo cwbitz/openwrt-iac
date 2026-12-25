@@ -44,7 +44,8 @@ Each concern is a slice with its own enable toggle and `--tags` value:
 - **adguardhome / honk / opennds** — opt-in services. `adguardhome` installs its
   package and converges `/etc/adguardhome/adguardhome.yaml` from
   `inventory/host_vars/<host>/.config/adguardhome/AdGuardHome.yaml` on every run
-  (device-side edits are overwritten); `honk` deploys the split per-host
+  (device-side edits are overwritten), merging local-zone upstream routes
+  derived from `dhcp.dnsmasq.*`; `honk` deploys the split per-host
   configuration from `inventory/host_vars/<host>/.config/honk/*.dae` on every
   run (managed, `config.dae` is the include manifest); `opennds` injects/commits
   its config. The hidden `.config/<application>/` layout keeps Ansible from
@@ -115,8 +116,9 @@ without `HOST` fails instead of guessing. `make view` shows every inventory
 host's vault when `HOST` is omitted, or only the named host(s).
 
 Wi-Fi keys are generated on the first run and printed once; they are then stored
-in the encrypted vault and never rotated. Set them in the vault beforehand to
-choose your own values.
+in the encrypted vault and are not rotated implicitly. Set them in the vault
+beforehand to choose your own values, or rotate policy-eligible keys explicitly
+with `make rotate [SECRET...] HOST=<host>`.
 
 ## Multiple devices
 
@@ -154,7 +156,10 @@ Every device keeps its secrets in its own encrypted vault
 files through its own `roles/<name>/vars/main.yml` bridge (e.g. `wifi_*_key` in
 `roles/wireless`, `pppoe_password` in `roles/network`). The shared `roles/helpers`
 role generates missing secrets with `openssl` on the control node and never
-rotates existing values. The vault password lives outside the repo at
+rotates existing values implicitly. `make rotate` follows `rotate_policy.yml`:
+project-generated `vault_wifi_key`, `vault_opennds_faskey` and
+`vault_honk_ui_secret` may be deleted/redeployed; operator-supplied keys are
+`rotate: never` and refused. The vault password lives outside the repo at
 `~/.config/projects/openwrt-iac/ansible_vault_password` (created by
 `make prep`). See `AGENTS.md` for the full contract.
 
@@ -205,6 +210,7 @@ Home, honk, openNDS and extra packages — is owned by the slice roles. See
 | `make edit` / `make view` | Edit / view a per-host vault (`view` shows all inventory hosts when `HOST=` is omitted; `edit` implies the host when the inventory holds one device) |
 | `make hostkeys` | Trust/refresh SSH host keys in `~/.ssh/known_hosts` for deployable inventory hosts (`is_test_host: true` skipped unless named with `HOST=`) |
 | `make print` | Print the resolved host vars (vault decrypted); `HOST=` if not single-host |
+| `make rotate [SECRET...]` | Rotate policy-eligible vault secrets (`rotate_policy.yml`), backing up the vault first; `HOST=<name>` required for multi-host inventories |
 
 Validation is the internal `make lint` (playbook syntax check + `ansible-lint`
 in the production profile + `yamllint`) and the internal `make test` (the helper

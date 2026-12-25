@@ -1,0 +1,2 @@
+{% set config = lookup('ansible.builtin.file', adguardhome_config_source) | from_yaml %}
+{{ config | adguardhome_config(dhcp_cfg, adguardhome_upstream_endpoint) | to_nice_yaml(indent=2, sort_keys=false) }}

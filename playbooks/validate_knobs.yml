@@ -85,7 +85,33 @@
           - dhcp_cfg.dnsmasq.addresses is sequence
           - not (dhcp_cfg.dnsmasq.addresses is string)
           - not (dhcp_cfg.dnsmasq.addresses is mapping)
+          - dhcp_cfg.dnsmasq.domain_search is sequence
+          - not (dhcp_cfg.dnsmasq.domain_search is string)
+          - not (dhcp_cfg.dnsmasq.domain_search is mapping)
         fail_msg: "{{ inventory_hostname }}: invalid dhcp mapping"
+        quiet: true
+
+    - name: Validate each DHCP domain search suffix
+      ansible.builtin.assert:
+        that:
+          - item is string
+          - item is match('^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$')
+        fail_msg: >-
+          {{ inventory_hostname }}: invalid dhcp.dnsmasq.domain_search entry
+          {{ item | default('') | to_json }}; every suffix must be a valid DNS
+          domain (for example dev.internal).
+        quiet: true
+      loop: "{{ dhcp_cfg.dnsmasq.domain_search | default([]) }}"
+      loop_control:
+        label: "{{ item | default('?') }}"
+
+    - name: Reject duplicate DHCP domain search suffixes
+      ansible.builtin.assert:
+        that:
+          - dhcp_cfg.dnsmasq.domain_search | unique | length == dhcp_cfg.dnsmasq.domain_search | length
+        fail_msg: >-
+          {{ inventory_hostname }}: dhcp.dnsmasq.domain_search contains duplicate
+          domains.
         quiet: true
 
     - name: Validate each public DNS upstream

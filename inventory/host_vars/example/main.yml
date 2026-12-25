@@ -259,6 +259,10 @@ dhcp:
     domain: internal
     server: []
     address: []
+    domain_search:
+      - lan.internal
+      - kid.internal
+      - guest.internal
   host: []
   lease: []
 wireless:
