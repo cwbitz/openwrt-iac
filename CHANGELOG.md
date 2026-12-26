@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.1](https://github.com/cwbitz/openwrt-iac/compare/v0.7.0...v0.7.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **vault:** accept the admin key as an independent PAM bootstrap fallback ([#35](https://github.com/cwbitz/openwrt-iac/issues/35)) ([1f2f7f1](https://github.com/cwbitz/openwrt-iac/commit/1f2f7f15f7868fd5c392d644c8dda947fe1990bf))
+
 ## [0.7.0](https://github.com/cwbitz/openwrt-iac/compare/v0.6.1...v0.7.0) (2026-12-25)
 
 
