@@ -87,7 +87,7 @@ endef
         agent-needed agent-fallback agent-ensure \
         agent-check ssh-agent-load agent-setup lint
 
-HELP_TARGETS := install prep edit view rotate \
+HELP_TARGETS := install prep edit view rotate set \
                 deploy dry-run print \
                 help
 

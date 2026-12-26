@@ -86,7 +86,9 @@ Each concern is a slice with its own enable toggle and `--tags` value:
   installed. `openssl` (auto-generates vault secrets) comes from the OS package
   manager.
 
-## Quick start
+## Quick Start
+
+Run `make help` for the public target list. A minimal first deployment:
 
 ```sh
 make install                     # pinned toolchain, collections, sshpass, Keychain
@@ -196,31 +198,33 @@ Everything else
 Home, honk, openNDS and extra packages — is owned by the slice roles. See
 [docs/firmware.md](docs/firmware.md).
 
-## Validation & Make targets
+## Makefile Targets
 
-`make help` lists the main operator targets; helper and maintenance targets are
-hidden from it but remain directly runnable.
+`make help` lists the public targets below; internal and maintenance targets
+are hidden from it and documented in `AGENTS.md` / the runbooks.
 
 | Target | Purpose |
 | --- | --- |
 | `make install` | Install the pinned toolchain, prerequisites and collections |
-| `make deploy` | Configure the device(s); `HOST=<name>`, `TAGS=<tags>` |
-| `make dry-run` | `--check --diff` preview (templates and modules; bootstrap/package installs/Python service helpers are skipped) |
 | `make prep` | Scaffold `host_vars/<HOST>` from `example/` and its inventory entry (`IP=`); `HOST` is implied when the inventory holds one device; creates the vault password on first use |
 | `make edit` / `make view` | Edit / view a per-host vault (`view` shows all inventory hosts when `HOST=` is omitted; `edit` implies the host when the inventory holds one device) |
-| `make hostkeys` | Trust/refresh SSH host keys in `~/.ssh/known_hosts` for deployable inventory hosts (`is_test_host: true` skipped unless named with `HOST=`) |
-| `make print` | Print the resolved host vars (vault decrypted); `HOST=` if not single-host |
 | `make rotate [SECRET...]` | Rotate policy-eligible vault secrets (`rotate_policy.yml`), backing up the vault first; `HOST=<name>` required for multi-host inventories |
 | `make set <VAULT>... HOST=<name>` | Replace vault secrets from a hidden prompt, back up and atomically write the vault, then deploy; keys declared `set: manual` (including persistent state) are refused |
+| `make deploy` | Configure the device(s); `HOST=<name>`, `TAGS=<tags>` |
+| `make dry-run` | `--check --diff` preview (templates and modules; bootstrap/package installs/Python service helpers are skipped) |
+| `make print` | Print the resolved host vars (vault decrypted); `HOST=` if not single-host |
+| `make help` | Show the public target list |
+
+## Validation
 
 Validation is the internal `make lint` (playbook syntax check + `ansible-lint`
 in the production profile + `yamllint`) and the internal `make test` (the helper
 unit suite), plus `sh -n roles/*/files/*.sh` and `python3 -m py_compile
-library/*.py roles/*/files/*.py`. CI
-(`.github/workflows/ci.yml`) installs the same `.tool-versions` with
-`jdx/mise-action` and runs the same checks plus `make verify-keychain-pin`,
-against the vault-free `ci/` inventory, so local and CI share one toolchain and
-never touch a real device.
+library/*.py roles/*/files/*.py`; both make targets are hidden from `make help`
+and run in CI. CI (`.github/workflows/ci.yml`) installs the same
+`.tool-versions` with `jdx/mise-action` and runs the same checks plus
+`make verify-keychain-pin`, against the vault-free `ci/` inventory, so local and
+CI share one toolchain and never touch a real device.
 
 ## Layout
 
