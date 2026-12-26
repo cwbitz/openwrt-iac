@@ -89,24 +89,23 @@ Each concern is a slice with its own enable toggle and `--tags` value:
 ## Quick start
 
 ```sh
-mise install                     # pinned toolchain
+make install                     # pinned toolchain, collections, sshpass, Keychain
 
-make prep                  # vault password, kept outside the repo
+make prep HOST=<host> IP=<ip>    # scaffold host_vars/<host>/ (encrypted vault, .config)
+                                 # and write the inventory entry
 
-cp inventory/hosts.yml.example inventory/hosts.yml
-cp -r inventory/host_vars/example \
-   inventory/host_vars/<host>
-
-# Fill in hosts.yml and host_vars/<host>/main.yml, then set vault_user_root_pam_password
+# Fill in host_vars/<host>/main.yml, then set vault_user_root_pam_password
 # and (for PPPoE) vault_pppoe_username / vault_pppoe_password:
 make edit HOST=<host>
 
+make dry-run HOST=<host>         # optional --check --diff preview
 make deploy                      # configure the device(s)
 make deploy HOST=<host>          # ...or a single device
 ```
 
-`make prep HOST=<host> IP=<ip>` scaffolds `host_vars/<host>/` from
-the example and registers the host, as an alternative to copying it by hand.
+`make prep` creates `inventory/hosts.yml` from the example when absent and keeps
+existing files; `FORCE=1` overwrites a differing inventory entry. The vault
+password file lives outside the repo and is created on first use.
 
 Devices marked `is_test_host: true` are skipped by `make deploy`/`dry-run`
 unless named explicitly with `HOST=<host>`.
@@ -199,7 +198,8 @@ Home, honk, openNDS and extra packages — is owned by the slice roles. See
 
 ## Validation & Make targets
 
-`make help` lists the public targets; internal helpers are hidden from it.
+`make help` lists the main operator targets; helper and maintenance targets are
+hidden from it but remain directly runnable.
 
 | Target | Purpose |
 | --- | --- |
@@ -211,6 +211,7 @@ Home, honk, openNDS and extra packages — is owned by the slice roles. See
 | `make hostkeys` | Trust/refresh SSH host keys in `~/.ssh/known_hosts` for deployable inventory hosts (`is_test_host: true` skipped unless named with `HOST=`) |
 | `make print` | Print the resolved host vars (vault decrypted); `HOST=` if not single-host |
 | `make rotate [SECRET...]` | Rotate policy-eligible vault secrets (`rotate_policy.yml`), backing up the vault first; `HOST=<name>` required for multi-host inventories |
+| `make set <VAULT>... HOST=<name>` | Replace vault secrets from a hidden prompt, back up and atomically write the vault, then deploy; keys declared `set: manual` (including persistent state) are refused |
 
 Validation is the internal `make lint` (playbook syntax check + `ansible-lint`
 in the production profile + `yamllint`) and the internal `make test` (the helper
@@ -247,8 +248,15 @@ never touch a real device.
 │   ├── dhcp/                                   # slice: per-zone dnsmasq
 │   ├── firewall/                               # slice: zones, forwarding, rules
 │   ├── adguardhome/                            # slice: AdGuard Home
+│   ├── external_proxy/                         # slice: external proxy policy routing + failover
+│   ├── fluent_bit/                             # slice: IDS log forwarder
 │   ├── honk/                                   # slice: honk install + geo data
+│   ├── mdns_repeater/                          # slice: mDNS repeater
 │   ├── opennds/                                # slice: captive portal
+│   ├── snort3/                                 # slice: passive IDS
+│   ├── teardown/                               # teardown for disabled slices
+│   ├── traffic/                                # slice: nlbwmon + vnstat2 accounting
+│   ├── usteer/                                 # slice: 802.11k/v/BTM client steering
 │   └── monitoring/                             # slice: node-exporter-lua
 │       ├── defaults/main.yml                   # operator-knob fallbacks
 │       ├── vars/main.yml                       # secret bridge + role constants (where needed)
