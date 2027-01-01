@@ -57,7 +57,8 @@ def decrypt(vault_bin, path):
 
 def encrypt(vault_bin, text, vault_path):
     """Encrypt *text* into a sibling temp file and take the vault's place atomically."""
-    directory = os.path.dirname(os.path.abspath(vault_path))
+    target = os.path.realpath(vault_path)
+    directory = os.path.dirname(target)
     handle, plain = tempfile.mkstemp(dir=directory, prefix=".vault-edit-", suffix=".yml")
     handle_out, encrypted = tempfile.mkstemp(dir=directory, prefix=".vault-", suffix=".tmp")
     os.close(handle_out)
@@ -71,9 +72,9 @@ def encrypt(vault_bin, text, vault_path):
             return result.returncode, result.stderr.decode("utf-8", "replace").strip()
         if subprocess.run([vault_bin, "view", encrypted], capture_output=True).stdout.decode() != text:
             return 1, "the encrypted result did not decrypt back to the edited text"
-        mode = os.stat(vault_path).st_mode & 0o777
+        mode = os.stat(target).st_mode & 0o777
         os.chmod(encrypted, mode)
-        os.replace(encrypted, vault_path)
+        os.replace(encrypted, target)
         return 0, ""
     finally:
         for leftover in (plain, encrypted):
